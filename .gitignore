@@ -17,3 +17,7 @@ site/api/*/
 # root as "Holmdel <date> <time>/Products/...", which is inside the working
 # tree and would otherwise show up as untracked on every archive.
 Holmdel */
+
+# Command-line archives, exports and logs from `xcodebuild archive` and
+# `-exportArchive` when uploading TestFlight builds by hand.
+build-archives/
