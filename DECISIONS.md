@@ -1,5 +1,57 @@
 # Decisions
 
+## 2026-11-29 (AirPlay on the Mac: AudioStreaming from a fork until upstream PR 158 merges)
+
+**The problem.** On Mac Catalyst, picking an AirPlay device in the player's route picker
+does not move AudioStreaming's output audio unit there, so the Mac build goes silent and
+multi-room AirPlay cannot work. iPhone, iPad and tvOS are unaffected: there the output unit
+follows the session route. This was read from the upstream PR and matched against our setup
+(output unit, `AVRoutePickerView`, `.longFormAudio`), not reproduced here.
+
+**The fix is upstream and unmerged.** AudioStreaming's open PR 158
+(an outside contributor, no tests) adds `outputMode: .sampleBufferRenderer(maxBufferedSeconds:)`,
+which feeds the engine's manually rendered output to `AVSampleBufferAudioRenderer` and an
+`AVSampleBufferRenderSynchronizer`. The engine still renders the audio, so the EQ, spatial
+audio and the tap stay in the path. `volume` and `muted` move to the renderer. Progress and
+item callbacks are delayed by the buffered latency.
+
+**Why a fork this time.** The 2026-09-07 and 2026-09-21 entries said a fixed timer bug was
+"not a reason to fork", because a fork reopens the shape #124 parked. This case is different:
+`AudioPlayer` exposes no public seam for its output, so unlike the 2026-11-14 single-request
+source there is no way to do this from our side. The fork is the PR plus one commit, and
+the pin goes back to an upstream tag as soon as one carries PR 158. The fork's manifest is
+unchanged from upstream: same platforms, same `exact: "0.1.2"` sbooth binaries. So no new
+binary artifact enters the graph.
+
+- **Pin:** `KevinTCoughlin/AudioStreaming`, branch `shoutkit/sample-buffer-output`, revision
+  `b6b34843`, in `Packages/PlaybackEngineAudioStreaming/Package.swift` and all three
+  `Package.resolved` files.
+- **What else we accepted:** the PR is based on upstream `main`, which is three merged PRs past
+  1.4.5: 140 (`audioDataLengthBytes` underflow), 152 (seek while paused) and 148 (stop
+  the hardware before freeing render buffers in deinit). All three are fixes on paths we use.
+- **Our commit on top of the PR:** ICY metadata goes through the same "when heard" delay.
+  Without it, titles change up to `maxBufferedSeconds` before the song does. On a seek or a
+  new item, pending metadata is dropped rather than delivered. It also adds the first tests
+  for the PR: notifier ordering and cancel, plus a playback test in renderer mode, which
+  fails without the PR's progress compensation (2.7 s reported after 1.05 s heard).
+
+**Scope: Mac Catalyst only.** `AudioStreamingPlaybackEngine.makePlayer()` builds the player
+with the renderer under `#if targetEnvironment(macCatalyst)` and with `AudioPlayer()` everywhere
+else. iOS and tvOS behavior is unchanged. `maxBufferedSeconds: 4` is the value the PR's author
+runs with, and the only one known to work with AirPlay.
+
+**Known costs on the Mac.**
+
+- The audio taps (the level meter) see audio when it is rendered, up to 4 s before it is
+  heard, and are not delayed.
+- The volume ramp now sets the renderer's volume, after the mixer. So the meter no longer
+  sees the fade-in that the `+AudioLevels` doc comment describes.
+
+**Not verified with AirPlay.** The Catalyst app builds and links the renderer path. The
+renderer-mode playback test passes on the Mac's default output. Nobody has yet picked an
+AirPlay 2 speaker, or several, from the Mac build and heard it play. Do that before calling
+this fixed.
+
 ## 2026-11-28 (tests that depend on task order run on one serial queue)
 
 After the clock change, the tests that still leaned on scheduling luck were

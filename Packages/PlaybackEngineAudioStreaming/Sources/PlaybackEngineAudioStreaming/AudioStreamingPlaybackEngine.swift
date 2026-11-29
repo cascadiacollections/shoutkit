@@ -28,7 +28,7 @@ public final class AudioStreamingPlaybackEngine: RadioPlaybackEngine {
     /// `var`, not `let`: a media-services reset invalidates every audio object in
     /// the process (including the `AVAudioEngine` inside this player), so
     /// recovering means building a new one — see `handleMediaServicesReset()`.
-    var player = AudioPlayer()
+    var player = makePlayer()
     let streamGeneration = OSAllocatedUnfairLock(initialState: UInt64.zero)
     var sessionDeactivationTask: Task<Void, Never>?
     var sessionActivationTask: Task<Void, Never>?

@@ -57,7 +57,14 @@ let package = Package(
         // dependabot `factory` group spans all of them for that reason, and this
         // directory is in its list.
         .package(url: "https://github.com/hmlongco/Factory.git", exact: "3.5.3"),
-        .package(url: "https://github.com/dimitris-c/AudioStreaming.git", exact: "1.4.5"),
+        // 1.4.5 plus upstream PR 158 (AirPlay output on Mac Catalyst)
+        // and our follow-up on it, from KevinTCoughlin/AudioStreaming branch
+        // `shoutkit/sample-buffer-output`. Back to an upstream tag once PR 158 ships
+        // (DECISIONS.md 2026-11-29).
+        .package(
+            url: "https://github.com/KevinTCoughlin/AudioStreaming.git",
+            revision: "b6b348436ad2aca2246c085684fffc65d7be70ec",
+        ),
     ],
     targets: [
         .target(

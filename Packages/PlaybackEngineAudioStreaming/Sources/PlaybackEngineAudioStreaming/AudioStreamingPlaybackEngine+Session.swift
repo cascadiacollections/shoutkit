@@ -292,8 +292,39 @@ extension AudioStreamingPlaybackEngine {
         // player-identity check in the delegate methods. (The 1.4.4 workaround
         // this replaces — `stop()` plus a one-second `withExtendedLifetime` — is
         // in DECISIONS.md 2026-09-07 and 2026-09-21.)
-        player = AudioPlayer()
+        player = Self.makePlayer()
         player.delegate = self
         reattachAudioTapsIfNeeded()
+    }
+
+    /// Builds every player the engine uses.
+    ///
+    /// On Mac Catalyst the output goes through `AVSampleBufferAudioRenderer`
+    /// instead of an output audio unit: picking an AirPlay device in the route
+    /// picker does not reroute an output unit there, so playback went silent and
+    /// multi-room could not work (upstream AudioStreaming PR 158, carried in our
+    /// fork until it merges; DECISIONS.md 2026-11-29). iPhone, iPad and tvOS keep
+    /// the output unit, where the session route already covers AirPlay.
+    ///
+    /// The renderer is fed up to `maxBufferedSeconds` ahead of what is heard.
+    /// Progress, item callbacks and ICY titles are delayed to match; the audio
+    /// taps (level meter) are not, so on the Mac they run up to that far ahead.
+    nonisolated static func makePlayer() -> AudioPlayer {
+        #if targetEnvironment(macCatalyst)
+            // `AudioPlayerConfiguration.default`'s values (its fields are not
+            // public), changing only the output. 4 s is the value the PR's
+            // author runs with; it is the only one tested against AirPlay.
+            AudioPlayer(configuration: AudioPlayerConfiguration(
+                flushQueueOnSeek: false,
+                bufferSizeInSeconds: 10,
+                secondsRequiredToStartPlaying: 1,
+                gracePeriodAfterSeekInSeconds: 0.5,
+                secondsRequiredToStartPlayingAfterBufferUnderrun: 7,
+                enableLogs: false,
+                outputMode: .sampleBufferRenderer(maxBufferedSeconds: 4),
+            ))
+        #else
+            AudioPlayer()
+        #endif
     }
 }

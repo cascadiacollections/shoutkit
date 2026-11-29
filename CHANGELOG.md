@@ -68,6 +68,11 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **AirPlay from the Mac.** On the Mac, choosing an AirPlay speaker in the player could
+  leave playback silent, and several speakers at once could not work. The Mac version now
+  plays through an output that takes part in AirPlay 2, including multi-room. On the Mac,
+  the level meter can run a few seconds ahead of what you hear. iPhone and iPad are
+  unchanged.
 - **Background refresh is not reported as failed when only the station list fails.**
   A directory error while fetching popular stations marked the whole background wake as
   failed, even when your favorites and the Quick Play widget had refreshed. iOS uses that
