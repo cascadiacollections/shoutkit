@@ -22,18 +22,18 @@ Two paths, and they cover different code:
 
 ```sh
 # 1. Mac host — the fast loop. Per package, from its directory.
-cd Packages/RadioDirectory && swift test --disable-xctest
+cd Packages/RadioDirectory && swift test
 
 # 2. Simulator — the only way to run the iOS-only suites and the app target.
 xcodebuild -workspace Holmdel.xcworkspace -scheme Holmdel \
   -destination 'platform=iOS Simulator,name=iPhone 17' test
 ```
 
-- **`--disable-xctest` is load-bearing**, not a style choice. Every package suite is Swift
-  Testing (the only `import XCTest` is the app's UI test target, because UI automation is
-  XCTest-only), but `swift test` still runs a legacy XCTest pass,
-  and Xcode 27 beta's agent segfaults doing it. Drop the flag only when a stable Xcode 27
-  is on the runner image.
+- **`--disable-xctest` is no longer needed.** Every package suite is Swift Testing (the
+  only `import XCTest` is the app's UI test target, because UI automation is XCTest-only),
+  but `swift test` still runs an empty legacy XCTest pass. An Xcode 27 beta's agent
+  segfaulted during it; GA Xcode 27.2 does not (all twelve host packages, 2026-11-29). If a
+  future beta crashes there, add the flag back first.
 - **`HolmdelUITests` has two jobs, in two test plans.** `FirstLaunchUITests` runs in the
   main plan and fails if a system alert appears over onboarding; it only proves anything
   on a fresh install, so uninstall the app or `xcrun simctl privacy booted reset all
