@@ -1,5 +1,40 @@
 # Decisions
 
+## 2026-11-29 (`--disable-xctest` comes out; MetricKit stays on `MXMetricManager` for now)
+
+**The flag.** `swift test --disable-xctest` skipped the empty legacy XCTest pass because Xcode 27
+beta 3's xctest agent segfaulted in it on the macOS 26 runner. The condition the notes gave for
+dropping it, a stable Xcode 27 on the image, holds for the `xcode-27` image: the 2026-11-28 `main`
+run selected Xcode 27.2 (27B52), a GA build. With that same build, all twelve host-tested
+packages pass with the pass enabled (582 tests, no crash). That was on a macOS 27 host, though,
+and the crash was on macOS 26, so this PR's own `host-tests` run on the runner is the check that
+counts. If it crashes, put the flag back.
+
+What did **not** change: the jobs stay on the billed `xcode-27` label. The free `macos-26` image
+(20261123) still stops at Xcode 26.6, and `runner-image-watch.yml` already opens an issue the
+week that changes.
+
+**MetricKit: flagged, not migrated.** The iOS 27 SDK marks `MXMetricManager`, its subscriber
+protocol and the payload classes `API_TO_BE_DEPRECATED` ("Use MetricManager instead"). That is
+a soft deprecation: no compiler warning and no removal date. We are not moving yet, for four
+reasons:
+
+- **The old path stays either way.** `MetricManager` (`metricReports` and `diagnosticReports`
+  as `AsyncSequence`s of `Codable` `MetricReport`/`DiagnosticReport`) is iOS 27 only, and the
+  floor is iOS 26. Adopting it adds a second ingestion path; it removes nothing.
+- **The stored format would change.** `diagnostic_payloads` holds `MXMetricPayload` JSON, and
+  `DiagnosticsMetricSummaryExtractor` parses those keys (`applicationLaunchMetrics`,
+  `histogrammedTimeToFirstDraw`). The new reports encode a different schema, so the store needs
+  a format marker and the extractor needs a second parser.
+- **It cannot be verified here.** MetricKit does not deliver in the simulator, and on a
+  device it delivers about once a day.
+- **Part of the extractor matches nothing.** The `networkTransactionMetrics` branch has no
+  counterpart in either API in the 27.2 SDK, old or new. Remove it or explain it when this is
+  revisited.
+
+Revisit when the iOS floor reaches 27, or when the old API gets a hard deprecation, whichever
+comes first.
+
 ## 2026-11-28 (tests that depend on task order run on one serial queue)
 
 After the clock change, the tests that still leaned on scheduling luck were
