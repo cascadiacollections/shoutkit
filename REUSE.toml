@@ -44,8 +44,9 @@ SPDX-FileCopyrightText = "2026 Kevin T. Coughlin and ShoutKit contributors"
 SPDX-License-Identifier = "MIT"
 
 # Code adapted from AudioStreaming 1.4.5 (MIT), whose originals are `internal`
-# there and so can't be referenced (DECISIONS.md, 2026-11-14). Each file keeps
-# the upstream notice in its header alongside this project's.
+# there and so can't be referenced (DECISIONS.md, 2026-11-14). Rechecked at
+# c5ce6c5: the ICY sources are unchanged; the MIME table gained m4b. Each file
+# keeps the upstream notice in its header alongside this project's.
 [[annotations]]
 path = "Packages/PlaybackEngineAudioStreaming/Sources/PlaybackEngineAudioStreaming/Vendored/**"
 precedence = "override"

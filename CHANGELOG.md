@@ -68,6 +68,10 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **Switching stations no longer risks crashing while the previous player is torn down.**
+  A live stream that advertises a length shorter than its own header no longer does
+  either, and a reconnect whose first request fails is retried. The playback engine
+  is pinned to an unreleased AudioStreaming commit past 1.4.5 for those fixes.
 - **Background refresh is not reported as failed when only the station list fails.**
   A directory error while fetching popular stations marked the whole background wake as
   failed, even when your favorites and the Quick Play widget had refreshed. iOS uses that

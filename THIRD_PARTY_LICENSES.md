@@ -3,17 +3,18 @@
 Holmdel's runtime dependencies are listed here with their licenses. Every
 entry must be GPL-3.0-compatible (MIT, Apache-2.0, BSD); GPL/LGPL/AGPL and
 unlicensed code are not accepted. Dependencies are pinned to stable semver
-releases — never branch references. When adding one, record it here and, since
-it ships in the binary, add its license text to the in-app Licenses screen
-(`SettingsFeature`).
+releases — never branch references — except AudioStreaming, which is pinned to
+a commit on `main` until the fixes below that commit are tagged (DECISIONS.md,
+2026-12-01). When adding one, record it here and, since it ships in the binary,
+add its license text to the in-app Licenses screen (`SettingsFeature`).
 
 | Name | Version | License | Used in | URL |
 | ---- | ------- | ------- | ------- | --- |
 | Nuke | 13.2.3 (`exact: "13.2.3"`) | MIT | ArtworkPipelineNuke (app-side; registered into DesignSystem at launch, which does not depend on it) — `ImagePipeline` fetches, decodes, and caches station logos and Now Playing artwork (memory and disk) | <https://github.com/kean/Nuke> |
 | Factory | 3.5.3 (`exact: "3.5.3"` in every manifest) | MIT | RadioDirectory, Playback, PlaybackEngineAudioStreaming, Persistence, FeatureFlags, BrowseFeature, BrowseFeatureCore, SearchFeature, SearchFeatureCore — `Container`-based dependency injection | <https://github.com/hmlongco/Factory> |
-| AudioStreaming | 1.4.5 (`exact: "1.4.5"`) | MIT | PlaybackEngineAudioStreaming — `AudioStreamingPlaybackEngine`, the `AVAudioEngine`-backed production playback engine (iOS only). Its ICY metadata parsers and MIME-type table are also copied, adapted, into `PlaybackEngineAudioStreaming/Sources/…/Vendored/` with the upstream notice kept | <https://github.com/dimitris-c/AudioStreaming> |
-| ogg-binary-xcframework | 0.1.2 (transitive via AudioStreaming) | BSD (Xiph.org) | PlaybackEngineAudioStreaming — libogg, linked by AudioStreaming's Ogg Vorbis codec support | <https://github.com/sbooth/ogg-binary-xcframework> |
-| vorbis-binary-xcframework | 0.1.2 (transitive via AudioStreaming) | BSD (Xiph.org) | PlaybackEngineAudioStreaming — libvorbis, linked by AudioStreaming's Ogg Vorbis codec support | <https://github.com/sbooth/vorbis-binary-xcframework> |
+| AudioStreaming | `c5ce6c5a` (revision pin; latest tag is still 1.4.5) | MIT | PlaybackEngineAudioStreaming — `AudioStreamingPlaybackEngine`, the `AVAudioEngine`-backed production playback engine (iOS and tvOS). Its ICY metadata parsers and MIME-type table are also copied, adapted, into `PlaybackEngineAudioStreaming/Sources/…/Vendored/` with the upstream notice kept | <https://github.com/dimitris-c/AudioStreaming> |
+| libogg | 1.3.6 (binary target inside AudioStreaming, from dimitris-c/AudioXCFrameworks 1.0.0) | BSD (Xiph.org) | PlaybackEngineAudioStreaming — libogg, linked by AudioStreaming's Ogg Vorbis codec support | <https://github.com/dimitris-c/AudioXCFrameworks> |
+| libvorbis | 1.3.7 (binary target inside AudioStreaming, from dimitris-c/AudioXCFrameworks 1.0.0) | BSD (Xiph.org) | PlaybackEngineAudioStreaming — libvorbis, linked by AudioStreaming's Ogg Vorbis codec support | <https://github.com/dimitris-c/AudioXCFrameworks> |
 
 ## Development-only tools
 
