@@ -187,6 +187,8 @@ struct AudioStreamFileTypeTests {
         ("Audio/MPEG; charset=utf-8", kAudioFileMP3Type),
         ("application/ogg", AudioStreamFileType.ogg),
         ("audio/mp4", kAudioFileMPEG4Type),
+        ("audio/m4b", kAudioFileM4AType),
+        ("audio/x-m4b", kAudioFileM4AType),
         ("text/html", 0),
     ])
     func `MIME types map like AudioStreaming's table`(mime: String, expected: AudioFileTypeID) {
@@ -204,6 +206,7 @@ struct AudioStreamFileTypeTests {
         #expect(SingleRequestStreamSource.canStream(kexp))
         #expect(try SingleRequestStreamSource.canStream(#require(URL(string: "http://example.com/stream"))))
         #expect(try SingleRequestStreamSource.canStream(#require(URL(string: "https://example.com/show.m4a"))) == false)
+        #expect(try SingleRequestStreamSource.canStream(#require(URL(string: "https://example.com/show.m4b"))) == false)
         #expect(try SingleRequestStreamSource.canStream(#require(URL(string: "file:///tmp/a.mp3"))) == false)
     }
 }

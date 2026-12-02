@@ -49,7 +49,7 @@ struct LicensesView: View {
                 Text("""
                 Nuke (kean/Nuke), MIT — station logos and Now Playing artwork. \
                 Factory (hmlongco/Factory) and AudioStreaming (dimitris-c/AudioStreaming), MIT. \
-                AudioStreaming's bundled libogg/libvorbis (sbooth's xcframework builds), BSD. \
+                AudioStreaming's bundled libogg/libvorbis (dimitris-c/AudioXCFrameworks), BSD. \
                 Pulse (kean/Pulse), MIT — a debug-only network inspector, not included in \
                 Release builds. \
                 The full inventory lives in THIRD_PARTY_LICENSES.md in the repository.

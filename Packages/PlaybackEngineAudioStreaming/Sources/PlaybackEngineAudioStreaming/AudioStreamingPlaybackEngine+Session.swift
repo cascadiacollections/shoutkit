@@ -288,7 +288,9 @@ extension AudioStreamingPlaybackEngine {
         // `DispatchTimerSource.deinit` now resumes only a *suspended* source, so
         // an abandoned reading entry whose `RemoteAudioSource` still holds an
         // activated retry timer no longer over-resumes and aborts inside
-        // libdispatch. Late callbacks from the replaced player are dropped by the
+        // libdispatch. The pinned commit also stops the hardware in
+        // `AudioPlayer.deinit` before freeing the buffers the IO thread renders
+        // into (#148). Late callbacks from the replaced player are dropped by the
         // player-identity check in the delegate methods. (The 1.4.4 workaround
         // this replaces — `stop()` plus a one-second `withExtendedLifetime` — is
         // in DECISIONS.md 2026-09-07 and 2026-09-21.)

@@ -1,5 +1,6 @@
 //
-//  Adapted from AudioStreaming 1.4.5 (MIT), `MetadataStreamProcessor.swift` and
+//  Adapted from AudioStreaming 1.4.5 (MIT), unchanged at c5ce6c5,
+//  `MetadataStreamProcessor.swift` and
 //  `MetadataParser.swift`, which are `internal` there and so can't be referenced
 //  (DECISIONS.md, 2026-11-14). Changes: a value type with no delegate or
 //  `AnyParser`, and parsed metadata returned instead of called back.

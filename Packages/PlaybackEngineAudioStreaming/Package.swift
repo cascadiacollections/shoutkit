@@ -32,12 +32,13 @@ let optimizeForSize: SwiftSetting = .unsafeFlags(["-Osize"], .when(configuration
 /// missing architecture rather than the real cause. The watch supplies its own
 /// `AVPlayer`-backed `WatchRadioPlaybackEngine` and must keep doing so.
 ///
-/// `.tvOS` is here because the whole chain genuinely supports it, checked at the
-/// exact tags in `Package.resolved` rather than taken from the manifests: both
+/// `.tvOS` is here because the whole chain genuinely supports it, checked against
+/// the pinned AudioStreaming commit rather than taken from the manifests: both
 /// xcframeworks carry real `tvos-arm64` and `tvos-arm64_x86_64-simulator` slices,
-/// and AudioStreaming 1.4.5 declares `.tvOS(.v16)`. That is the difference from
-/// watchOS, and it is why `ShoutKitTVApp` can link this product and drop its own
-/// AVPlayer engine (DECISIONS.md 2026-08-12).
+/// and AudioStreaming still declares `.tvOS(.v16)`. That is the difference from
+/// watchOS — those xcframeworks still have no watchOS slice — and it is why
+/// `ShoutKitTVApp` can link this product and drop its own AVPlayer engine
+/// (DECISIONS.md 2026-08-12, rechecked 2026-12-01).
 let package = Package(
     name: "PlaybackEngineAudioStreaming",
     platforms: [
@@ -57,7 +58,12 @@ let package = Package(
         // dependabot `factory` group spans all of them for that reason, and this
         // directory is in its list.
         .package(url: "https://github.com/hmlongco/Factory.git", exact: "3.5.3"),
-        .package(url: "https://github.com/dimitris-c/AudioStreaming.git", exact: "1.4.5"),
+        // Latest tag is still 1.4.5. The fixes this pin exists for are only on
+        // main; `c5ce6c5a` is that commit (DECISIONS.md, 2026-12-01).
+        .package(
+            url: "https://github.com/dimitris-c/AudioStreaming.git",
+            revision: "c5ce6c5a113bc12e6e176e12a89f3bcb876b4a2e",
+        ),
     ],
     targets: [
         .target(

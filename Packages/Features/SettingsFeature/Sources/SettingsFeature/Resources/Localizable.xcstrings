@@ -84,7 +84,7 @@
     "Most stations stream continuously and never end, so this changes nothing for them. A station that broadcasts a fixed-length programme — an hourly newscast, say — stops when it reaches the end; turn this on to have it start over instead." : {
 
     },
-    "Nuke (kean/Nuke), MIT — station logos and Now Playing artwork. Factory (hmlongco/Factory) and AudioStreaming (dimitris-c/AudioStreaming), MIT. AudioStreaming's bundled libogg/libvorbis (sbooth's xcframework builds), BSD. Pulse (kean/Pulse), MIT — a debug-only network inspector, not included in Release builds. The full inventory lives in THIRD_PARTY_LICENSES.md in the repository." : {
+    "Nuke (kean/Nuke), MIT — station logos and Now Playing artwork. Factory (hmlongco/Factory) and AudioStreaming (dimitris-c/AudioStreaming), MIT. AudioStreaming's bundled libogg/libvorbis (dimitris-c/AudioXCFrameworks), BSD. Pulse (kean/Pulse), MIT — a debug-only network inspector, not included in Release builds. The full inventory lives in THIRD_PARTY_LICENSES.md in the repository." : {
       "comment" : "A list of the licenses that ship with the app."
     },
     "Nuke — MIT" : {
