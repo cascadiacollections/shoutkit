@@ -2,6 +2,8 @@
 //  Adapted from AudioStreaming 1.4.5 (MIT), `AudioFileType.swift`, whose
 //  lookup functions are `internal` there (DECISIONS.md, 2026-11-14). Changes:
 //  namespaced, and the MIME type's parameters (`; charset=…`) are ignored.
+//  Rechecked at c5ce6c5 (2026-12-01): the table gained `audio/m4b`,
+//  `audio/x-m4b` and the `m4b` extension, mapped the same way as m4a.
 //
 //  Copyright (c) 2020 Dimitris C. Copyright (c) 2012-2014 Thong Nguyen.
 //
@@ -45,6 +47,8 @@ enum AudioStreamFileType {
         "audio/x-m4a": kAudioFileM4AType,
         "audio/x-mp4": kAudioFileMPEG4Type,
         "audio/m4a": kAudioFileM4AType,
+        "audio/m4b": kAudioFileM4AType,
+        "audio/x-m4b": kAudioFileM4AType,
         "audio/mp4": kAudioFileMPEG4Type,
         "video/mp4": kAudioFileMPEG4Type,
         "audio/caf": kAudioFileCAFType,
@@ -70,6 +74,7 @@ enum AudioStreamFileType {
         "aifc": kAudioFileAIFCType,
         "aiff": kAudioFileAIFFType,
         "m4a": kAudioFileM4AType,
+        "m4b": kAudioFileM4AType,
         "mp4": kAudioFileMPEG4Type,
         "caf": kAudioFileCAFType,
         "aac": kAudioFileAAC_ADTSType,

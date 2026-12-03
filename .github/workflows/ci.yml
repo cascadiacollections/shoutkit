@@ -167,8 +167,10 @@ jobs:
     # iOS 27 SDK to compile. This is a *toolchain* requirement and not the
     # deployment floor, which is iOS 26 — lowering the floor did not lower what
     # CI has to build with (see DECISIONS.md 2026-07-13 and 2026-08-12).
-    # `xcode-27` is GitHub's dedicated Xcode 27 beta image (arm64, macOS 26
-    # base); switch back to plain `macos-26` once Xcode 27 GA lands there.
+    # `xcode-27` is GitHub's dedicated Xcode 27 image (arm64, macOS 26 base),
+    # billed as a larger runner. It carries GA Xcode 27 now; the free
+    # `macos-26` image still stops at 26.6, and runner-image-watch.yml opens an
+    # issue the week that changes.
     runs-on: xcode-27
     needs: lint
     # Runs on drafts, unlike `build`: at ~4 minutes this is the cheap signal,
@@ -191,7 +193,7 @@ jobs:
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer"
           swift --version
           # Folded into the SwiftPM cache key below: `xcode-27` is a rotating
-          # beta image, and SwiftPM's manifest-compile cache is toolchain
+          # image that also picks up betas, and SwiftPM's manifest-compile cache is toolchain
           # specific. Artifacts and clones aren't, but keying the whole store on
           # the toolchain is cheaper than reasoning about which parts survive an
           # image bump.
@@ -224,19 +226,19 @@ jobs:
           restore-keys: |
             spm-host-${{ steps.toolchain.outputs.id }}-
 
-      # --disable-xctest: every package test suite is Swift Testing (no
-      # `import XCTest` anywhere), but `swift test` still runs a legacy XCTest
-      # pass over each bundle — and Xcode 27 beta 3's xctest agent segfaults
-      # (SIGSEGV in type-metadata completion) doing that on the macOS 26
-      # runner. The Swift Testing pass runs all the real tests either way.
-      # Drop the flag once a stable Xcode 27 lands on the runner image.
+      # No `--disable-xctest` any more. It skipped the legacy XCTest pass that
+      # `swift test` runs beside Swift Testing, because Xcode 27 beta 3's xctest
+      # agent segfaulted there on the macOS 26 runner. This job now gets GA
+      # Xcode 27.2 (27B52), and every host package passes with that pass on
+      # (DECISIONS.md 2026-11-29). No package imports XCTest, so it finds nothing
+      # to run; if it starts crashing again, the flag is the first thing to try.
       - name: RadioDirectory tests
         working-directory: Packages/RadioDirectory
-        run: swift test --disable-xctest --enable-code-coverage
+        run: swift test --enable-code-coverage
 
       - name: Playback tests
         working-directory: Packages/Playback
-        run: swift test --disable-xctest --enable-code-coverage
+        run: swift test --enable-code-coverage
 
       # Regression guard for #122. Before the engine moved out, resolving
       # Packages/Playback downloaded the ogg and vorbis xcframeworks — SwiftPM
@@ -266,17 +268,17 @@ jobs:
 
       - name: Persistence tests
         working-directory: Packages/Persistence
-        run: swift test --disable-xctest --enable-code-coverage
+        run: swift test --enable-code-coverage
 
       - name: ImageIODownsample tests
         working-directory: Packages/ImageIODownsample
-        run: swift test --disable-xctest --enable-code-coverage
+        run: swift test --enable-code-coverage
 
       # App-side (GPL-3.0) and the only manifest that declares Nuke. It does
       # not depend on DesignSystem, which is what lets it run here.
       - name: ArtworkPipelineNuke tests
         working-directory: Packages/ArtworkPipelineNuke
-        run: swift test --disable-xctest --enable-code-coverage
+        run: swift test --enable-code-coverage
 
       # DesignSystem is MIT and reusable, so it must not pull Nuke back in
       # (CLAUDE.md; DECISIONS.md 2026-11-28). Reads the manifest and lockfile
@@ -300,12 +302,12 @@ jobs:
         working-directory: Packages/AudioLevels
         run: |
           mkdir -p "$RUNNER_TEMP/test-attachments/AudioLevels"
-          swift test --disable-xctest --enable-code-coverage \
+          swift test --enable-code-coverage \
             --attachments-path "$RUNNER_TEMP/test-attachments/AudioLevels"
 
       - name: FeatureFlags tests
         working-directory: Packages/FeatureFlags
-        run: swift test --disable-xctest --enable-code-coverage
+        run: swift test --enable-code-coverage
 
       # The *FeatureCore packages hold the view-model logic and decision rules
       # split out of the feature packages specifically so they can run here:
@@ -313,23 +315,23 @@ jobs:
       # `.iOS(.v26)` alone and so doesn't build for the mac host at all.
       - name: BrowseFeatureCore tests
         working-directory: Packages/BrowseFeatureCore
-        run: swift test --disable-xctest --enable-code-coverage
+        run: swift test --enable-code-coverage
 
       - name: SearchFeatureCore tests
         working-directory: Packages/SearchFeatureCore
-        run: swift test --disable-xctest --enable-code-coverage
+        run: swift test --enable-code-coverage
 
       - name: PlayerFeatureCore tests
         working-directory: Packages/PlayerFeatureCore
-        run: swift test --disable-xctest --enable-code-coverage
+        run: swift test --enable-code-coverage
 
       - name: LibraryFeatureCore tests
         working-directory: Packages/LibraryFeatureCore
-        run: swift test --disable-xctest --enable-code-coverage
+        run: swift test --enable-code-coverage
 
       - name: SettingsFeatureCore tests
         working-directory: Packages/SettingsFeatureCore
-        run: swift test --disable-xctest --enable-code-coverage
+        run: swift test --enable-code-coverage
 
       - name: Upload test attachments
         if: failure()

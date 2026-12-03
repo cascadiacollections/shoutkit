@@ -6,7 +6,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/KevinTCoughlin/AudioStreaming.git",
       "state" : {
-        "revision" : "b6b348436ad2aca2246c085684fffc65d7be70ec"
+        "revision" : "f514c49eef400bc9f82f5342881895b262843bde"
       }
     },
     {
@@ -28,30 +28,12 @@
       }
     },
     {
-      "identity" : "ogg-binary-xcframework",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/sbooth/ogg-binary-xcframework",
-      "state" : {
-        "revision" : "c0e822e18738ad913864e98d9614927ac1e9337c",
-        "version" : "0.1.2"
-      }
-    },
-    {
       "identity" : "pulse",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/kean/Pulse.git",
       "state" : {
         "revision" : "94b92731d370c129bb771e9c18f69b0a44ccca5c",
         "version" : "5.2.3"
-      }
-    },
-    {
-      "identity" : "vorbis-binary-xcframework",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/sbooth/vorbis-binary-xcframework",
-      "state" : {
-        "revision" : "842020eabcebe410e698c68545d6597b2d232e51",
-        "version" : "0.1.2"
       }
     }
   ],

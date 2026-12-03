@@ -30,13 +30,14 @@ These package suites run on the mac host — the same set CI's `host-tests` job 
 for pkg in RadioDirectory Playback Persistence ImageIODownsample FeatureFlags \
            ArtworkPipelineNuke BrowseFeatureCore SearchFeatureCore PlayerFeatureCore \
            LibraryFeatureCore SettingsFeatureCore; do
-  (cd "Packages/$pkg" && swift test --disable-xctest)
+  (cd "Packages/$pkg" && swift test)
 done
 ```
 
-(CI passes `--disable-xctest` to skip the legacy XCTest pass, which segfaults under the current
-Xcode 27 beta xctest agent; every suite is Swift Testing, so the real tests run either way — see
-the note in `.github/workflows/ci.yml`.)
+(Every suite is Swift Testing. `swift test` also runs an empty legacy XCTest pass; CI used to skip
+it with `--disable-xctest` because an Xcode 27 beta's xctest agent segfaulted there. That is fixed
+in GA Xcode 27, so the flag is gone; if the crash comes back with a new beta, it is the first thing
+to try. See the note in `.github/workflows/ci.yml`.)
 
 The iOS-only production types (`AudioStreamingPlaybackEngine`, `NowPlayingCenter`) are gated behind
 `#if canImport(UIKit)`, so the Playback controller/state-machine tests execute against fakes on

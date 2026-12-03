@@ -1,5 +1,6 @@
 //
-//  Adapted from AudioStreaming 1.4.5 (MIT), `IcycastHeadersProcessor.swift` and
+//  Adapted from AudioStreaming 1.4.5 (MIT), unchanged at c5ce6c5,
+//  `IcycastHeadersProcessor.swift` and
 //  `IcycastHeaderParser.swift`, which are `internal` there (DECISIONS.md,
 //  2026-11-14). Changes: one value type, returning the parsed fields directly.
 //

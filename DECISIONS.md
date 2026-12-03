@@ -1,5 +1,29 @@
 # Decisions
 
+## 2026-12-01 (AudioStreaming moves off 1.4.5 onto main `c5ce6c5`, because the crash fixes are untagged)
+
+**The latest tag is still the pin we had.** `1.4.5` is `e28a74b7` (14 Sep 2026). Nothing newer is tagged. `main` is 17 commits ahead, at `c5ce6c5a113bc12e6e176e12a89f3bcb876b4a2e` (1 Dec 2026, [the compare](https://github.com/dimitris-c/AudioStreaming/compare/1.4.5...c5ce6c5a113bc12e6e176e12a89f3bcb876b4a2e)). `THIRD_PARTY_LICENSES.md` says dependencies are pinned to stable releases and never to a branch. This pin is a commit, not a branch: the two fixes below abort the process, and waiting on a tag leaves them out. When upstream tags, the pin goes back to `exact:`.
+
+**Why this commit, checked in the source rather than the titles.**
+
+- [#148](https://github.com/dimitris-c/AudioStreaming/pull/148) stops the audio hardware in `AudioPlayer.deinit` before the render buffers are freed. `replacePlayer()` drops the previous player on every `start()`, every rejoin, and every media-services reset, and it does not call `stop()` first. That is the discard path the 2026-09-21 entry already decided was safe for the timer bug. It was not safe for this one: the IO thread keeps pulling until the hardware stops.
+- [#140](https://github.com/dimitris-c/AudioStreaming/pull/140) guards `AudioEntry.audioDataLengthBytes()`. 1.4.5 already returns 0 when `source.length` is 0, which is what `SingleRequestStreamSource` reports, so the single-request path does not hit it. A stream that reports a positive length shorter than the parsed header offset still traps on the unsigned subtraction. That is `play(url:)` — the MP4 fallback and anything `canStream` declines.
+- [#143](https://github.com/dimitris-c/AudioStreaming/pull/143) sends a failed reconnect probe into the retry path. `RemoteAudioSource.performOpen` still starts with `Range: bytes=0-1` and cancels it; the comment added there says every reconnect starts with that request. The single-request source stays. The retry matters for the fallback.
+- [#142](https://github.com/dimitris-c/AudioStreaming/pull/142) resets the converter before raising a codec error, so the next stream is not handed a converter left mid-failure.
+- [#164](https://github.com/dimitris-c/AudioStreaming/pull/164) stops `stop()`'s deferred teardown from clearing a `play` that arrived in between. We still replace the player on `start()`, so this is not load-bearing here. It is the right behavior for any path that reuses one.
+
+The MP4 commits ([#151](https://github.com/dimitris-c/AudioStreaming/pull/151), [#154](https://github.com/dimitris-c/AudioStreaming/pull/154), [#160](https://github.com/dimitris-c/AudioStreaming/pull/160), [#161](https://github.com/dimitris-c/AudioStreaming/pull/161), [#163](https://github.com/dimitris-c/AudioStreaming/pull/163), [#147](https://github.com/dimitris-c/AudioStreaming/pull/147)) are on the fallback path: find `moov` without buffering the whole `mdat`, accept `m4b`, stop misaligned loads, ignore trailing bytes after `mdat`. [#152](https://github.com/dimitris-c/AudioStreaming/pull/152) and [#141](https://github.com/dimitris-c/AudioStreaming/pull/141) are seek fixes. Live radio does not seek.
+
+**Gapless ([#162](https://github.com/dimitris-c/AudioStreaming/pull/162)) is accepted, not enabled.** Trimming from a packet table (MP4 edit list, LAME tag, ALAC) is unconditional. `assumeEncoderDelay` defaults to `false`, and `AudioPlayer()` is still constructed with that default, so a stream with no packet table — a live ICY stream — is not trimmed and holds nothing back. `playedToEndOfContent` already tolerates `max(3, duration * 0.02)`, which covers the few milliseconds a real table removes. A live stream that falsely advertises a short packet table would look finished and reconnect. That is the residual. There is no public switch to turn table trimming off.
+
+**The codec binaries moved, and the slices were checked, not assumed.** [#165](https://github.com/dimitris-c/AudioStreaming/pull/165) deletes the `sbooth/ogg-binary-xcframework` and `sbooth/vorbis-binary-xcframework` `exact: "0.1.2"` packages and vendors binary targets from [dimitris-c/AudioXCFrameworks 1.0.0](https://github.com/dimitris-c/AudioXCFrameworks/releases/tag/1.0.0): libogg 1.3.6 and libvorbis 1.3.7, still dynamic frameworks. The zips match the checksums in that `Package.swift` (`73417f0f…` and `4efebfe7…`). Both carry `ios-arm64`, the iOS simulator, Mac Catalyst, macOS, `tvos-arm64` and the tvOS simulator. Neither carries watchOS, and AudioStreaming's manifest is still `.iOS(.v15)`, `.macOS(.v13)`, `.tvOS(.v16)`. The watch app stays on `WatchRadioPlaybackEngine`. The Xiph BSD texts in the Licenses screen are unchanged (ogg's notice, vorbis `Copyright (c) 2002-2020`). What changed is who built them and where CI downloads them: `github.com/dimitris-c/AudioXCFrameworks/releases/download/1.0.0/`. The 2026-08-05 availability note now applies to that release, not sbooth's. libogg 1.3.6 is the bump the 2026-11-01 entry left behind because 1.4.5 pinned ogg 0.1.2.
+
+**What did not come out.** The probe is still there, so `SingleRequestStreamSource` stays. The ICY parsers and the MIME table are still `internal`; `git diff 1.4.5 c5ce6c5` does not touch them except `audio/m4b`, `audio/x-m4b` and the `m4b` extension in `AudioFileType.swift`. The vendored table gained those three, mapped to `kAudioFileM4AType` like upstream, so an `m4b` response hands back to `play(url:)` instead of being parsed as an unknown stream. The volume-ramp arm, the stop-classification grace, and `replacePlayer()` stay; none of the commits removes the reason for them. `streamOutputFormat()` is still 44.1 kHz stereo float, matching `AudioPlayer.outputAudioFormat`, which is still private and still that value.
+
+**Public API.** `AudioPlayerConfiguration` gained `assumeEncoderDelay` with a default of `false`. Every existing call compiles. Nothing else we call changed signature. No Swift 6 or tools-version change: the manifest is still `swift-tools-version:5.10`.
+
+**Lockfiles were hand-edited.** No Swift toolchain here. The three resolved files that pin AudioStreaming (`Packages/PlaybackEngineAudioStreaming`, the workspace, the nested project workspace) now record revision `c5ce6c5a113bc12e6e176e12a89f3bcb876b4a2e` and no `version`, and drop the two sbooth pins. `originHash` is a hash of identities and locations, not versions, so it is stale and the first resolve on a toolchain will rewrite it. That is a re-resolution, not a failure; commit the churn when it appears. Same note as 2026-09-21.
+
 ## 2026-11-29 (AirPlay on the Mac: AudioStreaming from a fork until upstream PR 158 merges)
 
 **The problem.** On Mac Catalyst, picking an AirPlay device in the player's route picker
@@ -19,16 +43,24 @@ item callbacks are delayed by the buffered latency.
 "not a reason to fork", because a fork reopens the shape #124 parked. This case is different:
 `AudioPlayer` exposes no public seam for its output, so unlike the 2026-11-14 single-request
 source there is no way to do this from our side. The fork is the PR plus one commit, and
-the pin goes back to an upstream tag as soon as one carries PR 158. The fork's manifest is
-unchanged from upstream: same platforms, same `exact: "0.1.2"` sbooth binaries. So no new
-binary artifact enters the graph.
+the pin goes back to upstream as soon as it carries PR 158. The fork's manifest is
+unchanged from upstream at the commit it sits on: same platforms, same binary targets. So
+the fork adds no binary artifact of its own to the graph.
 
-- **Pin:** `KevinTCoughlin/AudioStreaming`, branch `shoutkit/sample-buffer-output`, revision
-  `b6b34843`, in `Packages/PlaybackEngineAudioStreaming/Package.swift` and all three
+- **Pin:** `KevinTCoughlin/AudioStreaming`, branch `shoutkit/sample-buffer-output-c5ce6c5`,
+  revision `f514c49e`, in `Packages/PlaybackEngineAudioStreaming/Package.swift` and all three
   `Package.resolved` files.
-- **What else we accepted:** the PR is based on upstream `main`, which is three merged PRs past
-  1.4.5: 140 (`audioDataLengthBytes` underflow), 152 (seek while paused) and 148 (stop
-  the hardware before freeing render buffers in deinit). All three are fixes on paths we use.
+- **What it sits on (updated 2026-12-02).** This entry first pinned `b6b34843`, the PR as
+  its author based it: three merged PRs past 1.4.5 (140, 152 and 148). `main` then moved to
+  upstream `c5ce6c5a` (the 2026-12-01 entry), so the two commits were rebased onto
+  `c5ce6c5a` and the pin is that rebase. Everything the 2026-12-01 entry says about
+  `c5ce6c5a` applies here unchanged, including the codec binaries now coming from
+  dimitris-c/AudioXCFrameworks. The rebase had two conflicts, resolved by hand with no Swift
+  toolchain: `AudioPlayerConfiguration` keeps both `assumeEncoderDelay` and `outputMode`,
+  and `AudioPlayer.stop` keeps upstream 164's "clear only the entries that were stopped",
+  resetting the renderer's previous-entry marker only when no `play` arrived in between.
+  The old branch and revision are still on the fork. As on 2026-12-01, the lockfiles were
+  hand-edited and `originHash` is stale until a toolchain re-resolves.
 - **Our commit on top of the PR:** ICY metadata goes through the same "when heard" delay.
   Without it, titles change up to `maxBufferedSeconds` before the song does. On a seek or a
   new item, pending metadata is dropped rather than delivered. It also adds the first tests
@@ -51,6 +83,41 @@ runs with, and the only one known to work with AirPlay.
 renderer-mode playback test passes on the Mac's default output. Nobody has yet picked an
 AirPlay 2 speaker, or several, from the Mac build and heard it play. Do that before calling
 this fixed.
+
+## 2026-11-29 (`--disable-xctest` comes out; MetricKit stays on `MXMetricManager` for now)
+
+**The flag.** `swift test --disable-xctest` skipped the empty legacy XCTest pass because Xcode 27
+beta 3's xctest agent segfaulted in it on the macOS 26 runner. The condition the notes gave for
+dropping it, a stable Xcode 27 on the image, holds for the `xcode-27` image: the 2026-11-28 `main`
+run selected Xcode 27.2 (27B52), a GA build. With that same build, all twelve host-tested
+packages pass with the pass enabled (582 tests, no crash). That was on a macOS 27 host, though,
+and the crash was on macOS 26, so this PR's own `host-tests` run on the runner is the check that
+counts. If it crashes, put the flag back.
+
+What did **not** change: the jobs stay on the billed `xcode-27` label. The free `macos-26` image
+(20261123) still stops at Xcode 26.6, and `runner-image-watch.yml` already opens an issue the
+week that changes.
+
+**MetricKit: flagged, not migrated.** The iOS 27 SDK marks `MXMetricManager`, its subscriber
+protocol and the payload classes `API_TO_BE_DEPRECATED` ("Use MetricManager instead"). That is
+a soft deprecation: no compiler warning and no removal date. We are not moving yet, for four
+reasons:
+
+- **The old path stays either way.** `MetricManager` (`metricReports` and `diagnosticReports`
+  as `AsyncSequence`s of `Codable` `MetricReport`/`DiagnosticReport`) is iOS 27 only, and the
+  floor is iOS 26. Adopting it adds a second ingestion path; it removes nothing.
+- **The stored format would change.** `diagnostic_payloads` holds `MXMetricPayload` JSON, and
+  `DiagnosticsMetricSummaryExtractor` parses those keys (`applicationLaunchMetrics`,
+  `histogrammedTimeToFirstDraw`). The new reports encode a different schema, so the store needs
+  a format marker and the extractor needs a second parser.
+- **It cannot be verified here.** MetricKit does not deliver in the simulator, and on a
+  device it delivers about once a day.
+- **Part of the extractor matches nothing.** The `networkTransactionMetrics` branch has no
+  counterpart in either API in the 27.2 SDK, old or new. Remove it or explain it when this is
+  revisited.
+
+Revisit when the iOS floor reaches 27, or when the old API gets a hard deprecation, whichever
+comes first.
 
 ## 2026-11-28 (tests that depend on task order run on one serial queue)
 

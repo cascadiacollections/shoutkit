@@ -304,10 +304,11 @@ they are not exclusive:
   that small diff. Until then the code is dead weight in the binary. See `DECISIONS.md`,
   2026-09-06.
 - Self-hosted static libogg/libvorbis xcframeworks. The evaluation issue (#124) is closed
-  by #154: parked (see `DECISIONS.md`, 2026-08-07). AudioStreaming still resolves the sbooth
-  packages at `exact: "0.1.2"` (unchanged at the 1.4.5 pin), so this needs a fork or SwiftPM
-  substitution scoped first, and the rest is moot until that is answered. Revisit if app
-  size or the provenance concession actually bites.
+  by #154: parked (see `DECISIONS.md`, 2026-08-07). AudioStreaming no longer resolves the
+  sbooth 0.1.2 packages; `c5ce6c5` vendors dynamic xcframeworks from its own
+  AudioXCFrameworks 1.0.0 fork (libogg 1.3.6, libvorbis 1.3.7). Replacing those with
+  static builds still means a fork or a binary-target override. Revisit if app size or
+  the provenance concession actually bites.
 - On-device ambient-noise generation for the ad-detection feature, only after the
   bundled-loop v1 proves the feature earns its complexity.
 - Home Screen widget variants beyond quick-play (recents, currently playing).
