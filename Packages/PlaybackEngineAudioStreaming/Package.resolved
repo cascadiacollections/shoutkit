@@ -1,12 +1,12 @@
 {
-  "originHash" : "dcfe4951a60a582f17beb718e633359a0e5957dae9f40d8121afa8ea644695b9",
+  "originHash" : "6ad941ec731935de6544874d923ef874c9b73cc67636a7b35dd30f1331e07a67",
   "pins" : [
     {
       "identity" : "audiostreaming",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/dimitris-c/AudioStreaming.git",
+      "location" : "https://github.com/KevinTCoughlin/AudioStreaming.git",
       "state" : {
-        "revision" : "c5ce6c5a113bc12e6e176e12a89f3bcb876b4a2e"
+        "revision" : "f514c49eef400bc9f82f5342881895b262843bde"
       }
     },
     {

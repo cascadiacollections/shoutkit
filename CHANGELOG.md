@@ -68,6 +68,11 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **AirPlay from the Mac.** On the Mac, choosing an AirPlay speaker in the player could
+  leave playback silent, and several speakers at once could not work. The Mac version now
+  plays through an output that takes part in AirPlay 2, including multi-room. On the Mac,
+  the level meter can run a few seconds ahead of what you hear. iPhone and iPad are
+  unchanged.
 - **Switching stations no longer risks crashing while the previous player is torn down.**
   A live stream that advertises a length shorter than its own header no longer does
   either, and a reconnect whose first request fails is retried. The playback engine
