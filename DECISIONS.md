@@ -1,5 +1,22 @@
 # Decisions
 
+## 2026-12-03 (AudioStreaming goes back to a release: `exact: "1.4.6"`)
+
+**Upstream tagged.** `1.4.6` is `3e484f78eb7a68dacedbf19f51df22aa9699b22b` (3 Dec 2026). The 2026-12-01 entry pinned `main` at `c5ce6c5a` because the crash fixes were untagged, and said the pin goes back to `exact:` when upstream tags. It has, so `PlaybackEngineAudioStreaming` declares `exact: "1.4.6"` and `THIRD_PARTY_LICENSES.md` drops its exception.
+
+**What 1.4.6 adds over `c5ce6c5a`: two commits, one in the library** ([the compare](https://github.com/dimitris-c/AudioStreaming/compare/c5ce6c5a113bc12e6e176e12a89f3bcb876b4a2e...1.4.6)).
+
+- [#146](https://github.com/dimitris-c/AudioStreaming/pull/146) adds `AudioPlayerConfiguration.outputSampleRate`, default 44100, and builds the player's output format from it once, in `init`. `play(source:entryId:format:)` and `queue(source:entryId:format:)` keep their signatures but now ignore `format` and decode to the player's own format. We call `AudioPlayer()` with the default configuration and pass `streamOutputFormat()`, which is that same 44.1 kHz stereo float format, so nothing changes for us: no source edit, same audio. `streamOutputFormat()` is now an argument nobody reads; it stays until the parameter is removed upstream.
+- [#166](https://github.com/dimitris-c/AudioStreaming/pull/166) reworks the sample app. Nothing under `AudioStreaming/` but the three files of #146.
+
+The vendored ICY parsers and MIME table were rechecked at `c5ce6c5a`; neither commit touches their originals, so their headers stand. The codec binaries are the same AudioXCFrameworks 1.0.0 as on 2026-12-01.
+
+**Not taken up: `outputSampleRate`.** Upstream's note is that a 48 kHz device resamples twice when the player stays at 44100 (source to 44100, then 44100 to the hardware rate). Matching `AVAudioSession.sampleRate` would remove one conversion, but the rate is fixed for the player's lifetime and the route can change under it, so it needs the player replaced on a rate change and a listen on real hardware. A separate change, if it is worth it.
+
+**Lockfiles were hand-edited again.** No Swift toolchain here. The three resolved files that pin AudioStreaming now record the tag's revision and `"version" : "1.4.6"`. `originHash` is left as it was; if a toolchain rewrites it, commit the churn.
+
+**The AirPlay branch still needs a fork.** #298 pins `KevinTCoughlin/AudioStreaming` for upstream PR 158, which is open and not in 1.4.6. Before it merges, its branch wants rebasing from `c5ce6c5a` onto 1.4.6 so it does not move the app back off the release's two commits.
+
 ## 2026-12-01 (AudioStreaming moves off 1.4.5 onto main `c5ce6c5`, because the crash fixes are untagged)
 
 **The latest tag is still the pin we had.** `1.4.5` is `e28a74b7` (14 Sep 2026). Nothing newer is tagged. `main` is 17 commits ahead, at `c5ce6c5a113bc12e6e176e12a89f3bcb876b4a2e` (1 Dec 2026, [the compare](https://github.com/dimitris-c/AudioStreaming/compare/1.4.5...c5ce6c5a113bc12e6e176e12a89f3bcb876b4a2e)). `THIRD_PARTY_LICENSES.md` says dependencies are pinned to stable releases and never to a branch. This pin is a commit, not a branch: the two fixes below abort the process, and waiting on a tag leaves them out. When upstream tags, the pin goes back to `exact:`.
