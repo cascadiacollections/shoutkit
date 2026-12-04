@@ -8,6 +8,7 @@ struct WatchRootView: View {
     @Environment(\.playbackController) private var playback
     @Environment(\.settingsStore) private var settings
     @Query(sort: \RecentStation.playedAt, order: .reverse) private var recents: [RecentStation]
+    @State private var syncStatus: CloudSyncStatus?
 
     var body: some View {
         List {
@@ -85,7 +86,8 @@ struct WatchRootView: View {
     }
 
     /// The watch has no Settings screen, so the one setting it needs lives at
-    /// the bottom of the list.
+    /// the bottom of the list, with a line saying whether sync is running in
+    /// this launch.
     @ViewBuilder
     private var iCloudSection: some View {
         if let settings {
@@ -98,11 +100,28 @@ struct WatchRootView: View {
                     ),
                 )
             } footer: {
-                Text("""
-                Shares favorites and recent stations with your other devices. \
-                Takes effect the next time you open ShoutKit.
-                """)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("""
+                    Shares favorites and recent stations with your other devices. \
+                    Takes effect the next time you open ShoutKit.
+                    """)
+                    if let syncStatusText {
+                        Text(syncStatusText)
+                    }
+                }
             }
+            .task {
+                syncStatus = await CloudSyncStatus.current(requestedAtLaunch: settings.isICloudSyncEnabledAtLaunch)
+            }
+        }
+    }
+
+    private var syncStatusText: String? {
+        switch syncStatus {
+        case .syncing: "Syncing with iCloud."
+        case .signedOut: "Not syncing: this Apple Watch is not signed in to iCloud."
+        case .unavailable: "Not syncing: iCloud is not available to this copy of ShoutKit."
+        case nil: nil
         }
     }
 

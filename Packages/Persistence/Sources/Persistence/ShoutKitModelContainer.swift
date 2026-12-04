@@ -20,6 +20,12 @@ public enum ShoutKitModelContainer {
     @MainActor
     public private(set) static var isCloudSyncActive = false
 
+    /// The iCloud container the last `makeContainer` call opened the store
+    /// with, or `nil` when ``isCloudSyncActive`` is `false`. The only
+    /// container it is safe to ask CloudKit about (``CloudSyncStatus``).
+    @MainActor
+    public private(set) static var activeCloudKitContainerIdentifier: String?
+
     #if canImport(OSLog)
         private static let logger = Logger(subsystem: "ShoutKit.Persistence", category: "ShoutKitModelContainer")
     #endif
@@ -41,6 +47,7 @@ public enum ShoutKitModelContainer {
         cloudKitContainerIdentifier: String? = nil,
     ) -> ModelContainer {
         isCloudSyncActive = false
+        activeCloudKitContainerIdentifier = nil
         if inMemory {
             let configuration = inMemoryConfiguration()
             return makeContainer(opens: [{ try openWithMigrationPlan(configuration) }])
@@ -52,6 +59,7 @@ public enum ShoutKitModelContainer {
             opens.insert({
                 let container = try openWithMigrationPlan(synced)
                 isCloudSyncActive = true
+                activeCloudKitContainerIdentifier = cloudKitContainerIdentifier
                 return container
             }, at: 0)
         }
