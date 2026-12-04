@@ -15,6 +15,10 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 ## [Unreleased]
 
 ### Added
+- **Search and Favorites on Apple TV.** A Search tab finds stations by name with the
+  on-screen keyboard. Hold Select on any station to add it to Favorites, or use the
+  button beside Play and Stop for the one that is playing. Favorites get their own
+  shelf at the top of Listen, and sync with your other devices when iCloud sync is on.
 - **A genre to start with.** The first time you open ShoutKit, the welcome screen
   offers Christmas, Talk, Rock, News, Jazz, or Country. Listen Now opens on the
   one you leave selected. From November 15 through December 31, Christmas starts
