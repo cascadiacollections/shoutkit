@@ -5,7 +5,8 @@ import RadioDirectory
 import SwiftData
 import SwiftUI
 
-/// The whole tvOS UI: a now-playing banner over two horizontal station shelves.
+/// The Listen tab: a now-playing banner over horizontal station shelves for
+/// Favorites, Recent Stations and Popular Stations.
 ///
 /// Written for the focus engine rather than adapted from the phone: no `List`, no
 /// `NavigationStack` drill-down, and nothing that depends on a gesture. Every control
@@ -16,6 +17,8 @@ import SwiftUI
 struct TVRootView: View {
     @Environment(\.playbackController) private var playback
     @Environment(\.tvDirectory) private var directory
+    @Environment(\.libraryStore) private var library
+    @Query(sort: \FavoriteStation.sortIndex) private var favorites: [FavoriteStation]
     @Query(sort: \RecentStation.playedAt, order: .reverse) private var recents: [RecentStation]
 
     @State private var topStations: [Station] = []
@@ -27,6 +30,11 @@ struct TVRootView: View {
             VStack(alignment: .leading, spacing: 48) {
                 nowPlayingBanner
                     .focusSection()
+
+                if !favorites.isEmpty {
+                    shelf(title: "Favorites", stations: favorites.map(\.station))
+                        .focusSection()
+                }
 
                 if !recentStations.isEmpty {
                     shelf(title: "Recent Stations", stations: recentStations)
@@ -48,7 +56,7 @@ struct TVRootView: View {
 
     private var nowPlayingBanner: some View {
         HStack(alignment: .top, spacing: 40) {
-            artwork(for: playback?.currentStation, size: 220)
+            TVStationArtwork(station: playback?.currentStation, size: 220)
 
             VStack(alignment: .leading, spacing: 16) {
                 Text(playback?.currentStation?.name ?? "ShoutKit")
@@ -98,6 +106,10 @@ struct TVRootView: View {
             } label: {
                 Label("Stop", systemImage: "stop.fill")
             }
+
+            if let library, let station = playback.currentStation {
+                TVFavoriteButton(station: station, library: library)
+            }
         }
         .padding(.top, 8)
     }
@@ -142,7 +154,7 @@ struct TVRootView: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 40) {
                     ForEach(stations, id: \.id) { station in
-                        stationCard(station)
+                        TVStationCard(station: station)
                     }
                 }
                 .padding(.vertical, 20)
@@ -159,53 +171,6 @@ struct TVRootView: View {
                 .font(.title3)
                 .foregroundStyle(.secondary)
         }
-    }
-
-    private func stationCard(_ station: Station) -> some View {
-        Button {
-            playback?.toggle(station)
-        } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                artwork(for: station, size: 240)
-
-                Text(station.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                Text(station.genre)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .frame(width: 240)
-        }
-        .buttonStyle(.card)
-    }
-
-    // MARK: - Artwork
-
-    private func artwork(for station: Station?, size: CGFloat) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(.quaternary)
-
-            if let url = station?.artworkURL {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    stationSymbol
-                }
-            } else {
-                stationSymbol
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-    }
-
-    private var stationSymbol: some View {
-        Image(systemName: "dot.radiowaves.left.and.right")
-            .font(.system(size: 48))
-            .foregroundStyle(.secondary)
     }
 
     // MARK: - Data

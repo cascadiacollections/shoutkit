@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-03 (Apple TV gets Search and a Favorites shelf, without linking `SearchFeatureCore`)
+
+**What changed.** The tvOS app was one screen: Recent and Popular shelves, with no way to reach a station that was in neither. It is now two tabs. Listen is the old screen plus a Favorites shelf. Search is the system search tab (`Tab(role: .search)` hosting `.searchable`), with results in a grid of the same cards. A station is saved from its card's context menu, which the Siri Remote opens with a long press on Select, or from a button beside Play and Stop in the now-playing banner. Favorites are the same `FavoriteStation` rows the phone writes, so with iCloud sync on they are one list across devices.
+
+**Why the search is forty lines in `TVSearchView` and not `SearchViewModel`.** The view model's default initializer resolves its directory through Factory, and `TVAppDependencies` bypasses Factory on purpose so nothing on the TV can resolve a stub. Linking `SearchFeatureCore` would bring FactoryKit into the tvOS binary for one debounce. Genre chips and filters, the rest of what the model holds, have no surface on this screen. `task(id:)` on the trimmed query gives the same cancel-and-supersede behavior. If the TV grows genre browsing or filters, that is the point to link the package and pass `directory:` explicitly.
+
+**Two differences from the phone, both deliberate.** The debounce is 500 ms, not 300: a letter on the TV keyboard is a swipe and a click. And the previous results stay on screen while the next query loads, because a spinner replacing the grid on every keystroke moves focus off the results.
+
+**Not verified on hardware.** This was written on a machine with no Xcode. `swiftformat --lint` passes locally; SwiftLint and the tvOS compile run in CI (`release-checks`, dispatched by hand on the branch, since that job does not run on pull requests). Nobody has driven it with a remote yet: focus movement between the keyboard and the grid, and the long-press menu, are the things to try first.
+
 ## 2026-12-01 (AudioStreaming moves off 1.4.5 onto main `c5ce6c5`, because the crash fixes are untagged)
 
 **The latest tag is still the pin we had.** `1.4.5` is `e28a74b7` (14 Sep 2026). Nothing newer is tagged. `main` is 17 commits ahead, at `c5ce6c5a113bc12e6e176e12a89f3bcb876b4a2e` (1 Dec 2026, [the compare](https://github.com/dimitris-c/AudioStreaming/compare/1.4.5...c5ce6c5a113bc12e6e176e12a89f3bcb876b4a2e)). `THIRD_PARTY_LICENSES.md` says dependencies are pinned to stable releases and never to a branch. This pin is a commit, not a branch: the two fixes below abort the process, and waiting on a tag leaves them out. When upstream tags, the pin goes back to `exact:`.
