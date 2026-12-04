@@ -1,4 +1,5 @@
 import AudioLevelsUI
+import CloudKit
 import Persistence
 import Playback
 import RadioDirectory
@@ -203,8 +204,20 @@ struct TVRootView: View {
 
 /// The TV app has no Settings screen, so the one setting it needs sits under
 /// the shelves.
+///
+/// Below the switch is a line saying whether sync is actually running. The
+/// switch only records a wish: an unsigned build never asks for sync, a failed
+/// open falls back to a local store, and a TV with no iCloud account syncs
+/// nothing, all without an error anyone would see.
 private struct TVICloudToggle: View {
+    private enum Status {
+        case syncing
+        case signedOut
+        case unavailable
+    }
+
     @Environment(\.settingsStore) private var settings
+    @State private var status: Status?
 
     var body: some View {
         if let settings {
@@ -223,7 +236,35 @@ private struct TVICloudToggle: View {
                 """)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+                if let statusText {
+                    Text(statusText)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
+            .task { status = await currentStatus() }
         }
+    }
+
+    private var statusText: String? {
+        switch status {
+        case .syncing: "Syncing with iCloud."
+        case .signedOut: "Not syncing: sign in to iCloud in Settings on this Apple TV."
+        case .unavailable: "Not syncing: iCloud is not available to this copy of ShoutKit."
+        case nil: nil
+        }
+    }
+
+    /// Describes this launch, not the switch: a change to the switch does
+    /// nothing until the next one. `nil` when sync was off at launch, which
+    /// the switch already says.
+    private func currentStatus() async -> Status? {
+        guard TVAppDependencies.syncRequestedAtLaunch else { return nil }
+        // Only a container that opened with sync may be asked about the
+        // account. Without the entitlement, touching CloudKit ends the process.
+        guard ShoutKitModelContainer.isCloudSyncActive else { return .unavailable }
+        let container = CKContainer(identifier: TVAppDependencies.cloudKitContainerIdentifier)
+        let account = try? await container.accountStatus()
+        return account == .available ? .syncing : .signedOut
     }
 }
