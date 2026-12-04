@@ -6,7 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/dimitris-c/AudioStreaming.git",
       "state" : {
-        "revision" : "c5ce6c5a113bc12e6e176e12a89f3bcb876b4a2e"
+        "revision" : "3e484f78eb7a68dacedbf19f51df22aa9699b22b",
+        "version" : "1.4.6"
       }
     },
     {

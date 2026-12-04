@@ -58,12 +58,9 @@ let package = Package(
         // dependabot `factory` group spans all of them for that reason, and this
         // directory is in its list.
         .package(url: "https://github.com/hmlongco/Factory.git", exact: "3.5.3"),
-        // Latest tag is still 1.4.5. The fixes this pin exists for are only on
-        // main; `c5ce6c5a` is that commit (DECISIONS.md, 2026-12-01).
-        .package(
-            url: "https://github.com/dimitris-c/AudioStreaming.git",
-            revision: "c5ce6c5a113bc12e6e176e12a89f3bcb876b4a2e",
-        ),
+        // 1.4.6 tags the fixes the `c5ce6c5a` revision pin was for, so this is
+        // `exact` again (DECISIONS.md, 2026-12-03).
+        .package(url: "https://github.com/dimitris-c/AudioStreaming.git", exact: "1.4.6"),
     ],
     targets: [
         .target(
