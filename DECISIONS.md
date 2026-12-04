@@ -8,6 +8,8 @@
 
 **Two differences from the phone, both deliberate.** The debounce is 500 ms, not 300: a letter on the TV keyboard is a swipe and a click. And the previous results stay on screen while the next query loads, because a spinner replacing the grid on every keystroke moves focus off the results.
 
+**The iCloud switch now says whether sync is running.** Checked while adding the shelf, since a Favorites list is only one list if sync works. The wiring from 2026-11-22 is all there for the TV: the entitlement and container, `remote-notification`, `observeRemoteChanges()`, and the CI check that the six container names agree. What was missing is any sign of the outcome. `ShoutKitModelContainer.isCloudSyncActive` was written and never read, on any platform, so a build that fell back to a local store looked the same as one that synced. Under the TV's switch there is now one line: syncing, not signed in to iCloud (`CKContainer.accountStatus()`), or iCloud not available to this build. The account is only asked about when the container opened with sync, because CloudKit ends a process that has no entitlement. The phone and watch still show nothing; that is the same gap, left for its own change.
+
 **Not verified on hardware.** This was written on a machine with no Xcode. `swiftformat --lint` passes locally; SwiftLint and the tvOS compile run in CI (`release-checks`, dispatched by hand on the branch, since that job does not run on pull requests). Nobody has driven it with a remote yet: focus movement between the keyboard and the grid, and the long-press menu, are the things to try first.
 
 ## 2026-12-01 (AudioStreaming moves off 1.4.5 onto main `c5ce6c5`, because the crash fixes are untagged)
