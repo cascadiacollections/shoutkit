@@ -1,5 +1,4 @@
 import AudioLevelsUI
-import CloudKit
 import Persistence
 import Playback
 import RadioDirectory
@@ -210,14 +209,8 @@ struct TVRootView: View {
 /// open falls back to a local store, and a TV with no iCloud account syncs
 /// nothing, all without an error anyone would see.
 private struct TVICloudToggle: View {
-    private enum Status {
-        case syncing
-        case signedOut
-        case unavailable
-    }
-
     @Environment(\.settingsStore) private var settings
-    @State private var status: Status?
+    @State private var status: CloudSyncStatus?
 
     var body: some View {
         if let settings {
@@ -242,7 +235,9 @@ private struct TVICloudToggle: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .task { status = await currentStatus() }
+            .task {
+                status = await CloudSyncStatus.current(requestedAtLaunch: settings.isICloudSyncEnabledAtLaunch)
+            }
         }
     }
 
@@ -253,18 +248,5 @@ private struct TVICloudToggle: View {
         case .unavailable: "Not syncing: iCloud is not available to this copy of ShoutKit."
         case nil: nil
         }
-    }
-
-    /// Describes this launch, not the switch: a change to the switch does
-    /// nothing until the next one. `nil` when sync was off at launch, which
-    /// the switch already says.
-    private func currentStatus() async -> Status? {
-        guard TVAppDependencies.syncRequestedAtLaunch else { return nil }
-        // Only a container that opened with sync may be asked about the
-        // account. Without the entitlement, touching CloudKit ends the process.
-        guard ShoutKitModelContainer.isCloudSyncActive else { return .unavailable }
-        let container = CKContainer(identifier: TVAppDependencies.cloudKitContainerIdentifier)
-        let account = try? await container.accountStatus()
-        return account == .available ? .syncing : .signedOut
     }
 }
