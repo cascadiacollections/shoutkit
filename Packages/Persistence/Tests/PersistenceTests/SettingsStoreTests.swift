@@ -30,6 +30,16 @@ struct SettingsStoreTests {
         #expect(reloadedAgain.isPlayReportingEnabled == true)
     }
 
+    @Test func `the iCloud setting at launch does not follow the switch`() throws {
+        let defaults = try makeDefaults()
+        let store = SettingsStore(defaults: defaults)
+        let atLaunch = store.isICloudSyncEnabled
+
+        store.isICloudSyncEnabled = !atLaunch
+        #expect(store.isICloudSyncEnabledAtLaunch == atLaunch)
+        #expect(SettingsStore(defaults: defaults).isICloudSyncEnabledAtLaunch == !atLaunch)
+    }
+
     @Test func `visualizer defaults to enabled and persists`() throws {
         let defaults = try makeDefaults()
         let store = SettingsStore(defaults: defaults)
