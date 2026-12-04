@@ -13,12 +13,28 @@ struct HolmdelTVApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TVRootView()
+            TVTabs()
                 .modelContainer(services.container)
                 .libraryStore(services.libraryStore)
                 .playbackController(services.playbackController)
                 .settingsStore(services.settingsStore)
                 .environment(\.tvDirectory, services.directory)
+        }
+    }
+}
+
+/// Listen and Search, as the tab bar tvOS draws along the top edge. Search
+/// takes the system's search role so it gets the magnifying glass and sits
+/// where the platform puts it.
+private struct TVTabs: View {
+    var body: some View {
+        TabView {
+            Tab("Listen", systemImage: "dot.radiowaves.left.and.right") {
+                TVRootView()
+            }
+            Tab(role: .search) {
+                TVSearchView()
+            }
         }
     }
 }
