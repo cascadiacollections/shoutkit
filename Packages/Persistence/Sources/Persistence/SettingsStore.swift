@@ -98,7 +98,8 @@ public final class SettingsStore {
         isStreamLoopingEnabled = defaults.value(for: Keys.streamLooping)
         isSpatialAudioEnabled = defaults.value(for: Keys.spatialAudio)
         isVisualizerEnabled = defaults.value(for: Keys.visualizer)
-        isICloudSyncEnabled = defaults.value(for: Keys.iCloudSync)
-        isICloudSyncEnabledAtLaunch = isICloudSyncEnabled
+        let syncsWithICloud: Bool = defaults.value(for: Keys.iCloudSync)
+        isICloudSyncEnabled = syncsWithICloud
+        isICloudSyncEnabledAtLaunch = syncsWithICloud
     }
 }
