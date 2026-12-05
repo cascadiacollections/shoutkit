@@ -1,0 +1,119 @@
+import Foundation
+
+/// Stations the listener adds by pasting a stream URL, rather than finding them
+/// in a directory.
+///
+/// A custom station is an ordinary ``Station`` whose ``Station/preferredStreamURL``
+/// is the address the listener gave. Every directory honors that URL before
+/// asking its backend (``PreferredRadioDirectory`` wraps them all), so playback
+/// needs nothing new, and persisting one as a favorite keeps the URL. The id
+/// carries a fixed prefix so it never parses as a Radio-Browser UUID, which keeps
+/// play reports from being sent for it.
+public enum CustomStation {
+    /// Prefix of every custom station's id.
+    public static let idPrefix = "custom-"
+
+    /// Why text typed into the "stream URL" field can't be used.
+    public enum InputError: Error, Equatable, Sendable {
+        /// Nothing but whitespace.
+        case empty
+        /// A scheme other than http or https, such as `ftp:` or `file:`.
+        case unsupportedScheme
+        /// Not a URL with a host.
+        case invalidURL
+    }
+
+    /// Whether `id` names a station added by URL.
+    public static func isCustom(_ id: Station.ID) -> Bool {
+        id.rawValue.hasPrefix(idPrefix)
+    }
+
+    /// A fresh id for a new custom station.
+    public static func makeID() -> Station.ID {
+        Station.ID(rawValue: idPrefix + UUID().uuidString.lowercased())
+    }
+
+    /// Parses what the listener typed into a stream URL.
+    ///
+    /// Surrounding whitespace is ignored, and an address with no scheme
+    /// (`stream.example.com/live`) is read as https, which is what a browser's
+    /// address bar would do.
+    public static func streamURL(from input: String) throws(InputError) -> URL {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.isEmpty == false else { throw .empty }
+
+        let candidate = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        guard let components = URLComponents(string: candidate),
+              let scheme = components.scheme?.lowercased()
+        else {
+            throw .invalidURL
+        }
+        guard scheme == "http" || scheme == "https" else { throw .unsupportedScheme }
+        guard let host = components.host, host.isEmpty == false, let url = components.url else {
+            throw .invalidURL
+        }
+        return url
+    }
+
+    /// The station to save for a stream URL.
+    ///
+    /// - Parameters:
+    ///   - name: What the listener called it. When blank, the stream's host
+    ///     (without a leading `www.`) is used instead.
+    ///   - streamURL: The address to play, already resolved past any playlist.
+    ///   - id: Defaults to a fresh id from ``makeID()``.
+    public static func station(
+        name: String,
+        streamURL: URL,
+        id: Station.ID = makeID(),
+    ) -> Station {
+        let host = displayHost(of: streamURL)
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Station(
+            id: id,
+            name: trimmedName.isEmpty ? host : trimmedName,
+            // Shown as the row's subtitle, so the listener can tell where a
+            // station they named themselves actually plays from.
+            genre: host,
+            listenerCount: 0,
+            preferredStreamURL: streamURL,
+        )
+    }
+
+    /// Whether `url` names a PLS or M3U playlist rather than a stream.
+    ///
+    /// Station websites often link a `.pls` or `.m3u` file. The audio engine
+    /// can't play those, so they are resolved to the stream inside before
+    /// saving. `.m3u8` is HLS, which plays directly, and is not a playlist here.
+    public static func isPlaylistURL(_ url: URL) -> Bool {
+        let pathExtension = url.pathExtension.lowercased()
+        return pathExtension == "pls" || pathExtension == "m3u"
+    }
+
+    /// The stream to save for `url`: the first stream named inside it when it
+    /// is a playlist, otherwise `url` itself, without a request.
+    public static func resolveStreamURL(
+        for url: URL,
+        transport: any HTTPTransporting,
+        timeout: TimeInterval = 10,
+    ) async throws(RadioDirectoryError) -> URL {
+        guard isPlaylistURL(url) else { return url }
+
+        let data: Data
+        do {
+            data = try await transport.data(for: URLRequest(url: url, timeoutInterval: timeout))
+        } catch {
+            throw RadioDirectoryError(wrapping: error)
+        }
+        // Playlists are short text; decode totally, as the SHOUTcast client does.
+        // PlaylistParser rejects anything that names no http(s) stream.
+        // swiftlint:disable:next optional_data_string_conversion
+        let playlist = String(decoding: data, as: UTF8.self)
+        return try PlaylistParser.firstStreamURL(in: playlist, playlistURL: url)
+    }
+
+    private static func displayHost(of url: URL) -> String {
+        let host = url.host() ?? url.absoluteString
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+}

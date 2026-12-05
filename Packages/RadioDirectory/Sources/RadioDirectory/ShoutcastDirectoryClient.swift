@@ -138,22 +138,7 @@ public actor ShoutcastDirectoryClient: RadioDirectoryProviding {
     }
 
     private static func directoryError(from error: Error) -> RadioDirectoryError {
-        if let radioDirectoryError = error as? RadioDirectoryError {
-            return radioDirectoryError
-        }
-
-        if let transportError = error as? HTTPTransportError {
-            switch transportError {
-            case let .transport(message):
-                return .transport(message)
-            case .invalidResponse:
-                return .invalidResponse
-            case let .httpStatus(statusCode):
-                return .httpStatus(statusCode)
-            }
-        }
-
-        return .transport(error.localizedDescription)
+        RadioDirectoryError(wrapping: error)
     }
 }
 

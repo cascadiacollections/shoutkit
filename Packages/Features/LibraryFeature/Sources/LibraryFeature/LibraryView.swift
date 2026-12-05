@@ -31,6 +31,7 @@ public struct LibraryView: View {
     private var recentlyHeardTracks: [RecentlyHeardTrack]
 
     @State private var topTracksTimeframe: TopTracksTimeframe = .week
+    @State private var isAddingStation = false
 
     public init() {}
 
@@ -100,14 +101,24 @@ public struct LibraryView: View {
                 }
                 .listStyle(.insetGrouped)
                 .scrollEdgeEffectStyle(.soft, for: .top)
-                .toolbar {
-                    if favorites.isEmpty == false || recents.isEmpty == false {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            EditButton()
-                        }
-                    }
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    isAddingStation = true
+                } label: {
+                    Label(String(localized: "Add Station by URL", bundle: .module), systemImage: "plus")
                 }
             }
+            if favorites.isEmpty == false || recents.isEmpty == false {
+                ToolbarItem(placement: .topBarTrailing) {
+                    EditButton()
+                }
+            }
+        }
+        .sheet(isPresented: $isAddingStation) {
+            AddCustomStationView(existingStreamURLs: Set(favorites.compactMap(\.streamURLString)))
         }
         .background(Color.shoutKitBackground)
     }
@@ -129,6 +140,10 @@ public struct LibraryView: View {
             Label("No Favorites Yet", systemImage: "heart")
         } description: {
             Text("Favorites, recently played stations, and recently heard tracks appear here.")
+        } actions: {
+            Button(String(localized: "Add Station by URL", bundle: .module)) {
+                isAddingStation = true
+            }
         }
     }
 
