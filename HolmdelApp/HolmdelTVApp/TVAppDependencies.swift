@@ -38,6 +38,9 @@ enum TVAppDependencies {
     /// Has to match `HolmdelTVApp.entitlements` and the phone and watch apps;
     /// `.github/scripts/check-icloud-container.sh` holds them together.
     static let cloudKitContainerIdentifier = "iCloud.com.cascadiacollections.holmdel"
+    /// Whether the switch was on when the container was built. The setting is
+    /// read once, so this, not the live setting, is what the running app did.
+    private(set) static var syncRequestedAtLaunch = false
 
     @discardableResult
     static func bootstrap() -> TVAppServices {
@@ -46,6 +49,7 @@ enum TVAppDependencies {
         }
 
         let settingsStore = SettingsStore()
+        syncRequestedAtLaunch = settingsStore.isICloudSyncEnabled
         // An unsigned build has no iCloud entitlement, and CloudKit crashes a
         // process that asks for a container without one.
         let syncs = settingsStore.isICloudSyncEnabled && CloudSyncEntitlement.isPresent()

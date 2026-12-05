@@ -58,7 +58,7 @@ zero configuration. The app is built on this repo's MIT-licensed radio packages
 | iPad | A sidebar instead of the tab bar, multi-column layouts, Split View and Stage Manager |
 | Mac | The same app through Mac Catalyst |
 | Apple Watch | Native playback, recents, and a one-tap "Play Last" complication |
-| Apple TV | Recent and Popular shelves built for the Siri Remote, with live track titles (separate submission) |
+| Apple TV | Favorites, Recent and Popular shelves built for the Siri Remote, station search, and live track titles (separate submission) |
 | CarPlay | Built (`CPListTemplate` of favorites and recents over `CPNowPlayingTemplate`) but **not reachable**: Apple has not granted this team the restricted CarPlay audio entitlement (`DECISIONS.md`, 2026-09-06) |
 
 ## Privacy
