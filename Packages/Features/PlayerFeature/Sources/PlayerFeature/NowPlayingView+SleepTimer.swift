@@ -15,17 +15,13 @@ extension NowPlayingView {
     @ViewBuilder
     var sleepTimerButton: some View {
         if let sleepTimer {
-            if sleepTimer.isActive {
-                // The countdown text and the VoiceOver value now share one
-                // clock, so they can't disagree. Mounted only while the timer
-                // runs: a 1 Hz TimelineView behind a static moon glyph is a
-                // wakeup a second for nothing, which is the same class of
-                // background waste the 2026-08-03 power review removed.
-                TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                    sleepTimerMenu(sleepTimer, asOf: timeline.date)
-                }
-            } else {
-                sleepTimerMenu(sleepTimer, asOf: .now)
+            // The countdown and the VoiceOver value share one clock. The
+            // timeline exists only while the timer is running and the scene
+            // is foreground-active: a 1 Hz tick behind a locked screen is a
+            // wakeup a second that nobody can see. The fire itself is the
+            // timer's own task, not this view.
+            SleepTimerCountdown(isTimerActive: sleepTimer.isActive) { date in
+                sleepTimerMenu(sleepTimer, asOf: date)
             }
         } else {
             Color.clear.frame(width: 44, height: 44)
@@ -56,9 +52,9 @@ extension NowPlayingView {
         // This is the control the whole change is for: with the button's glass
         // registered in the row's container, the duration menu grows out of the
         // capsule and settles back into it, instead of cross-fading a separate
-        // panel over the top of it. The ID has to be stable across the
-        // `TimelineView` ticks above — it is, because it doesn't depend on
-        // `date` or on whether the timer is running.
+        // panel over the top of it. The ID has to be stable across countdown
+        // ticks — it is, because it doesn't depend on `date` or on whether
+        // the timer is running.
         .glassEffectID(TransportGlassID.sleepTimer, in: transportGlass)
         .accessibilityLabel(sleepTimer.isActive ? "Sleep timer running" : "Sleep timer")
         .accessibilityValue(sleepTimerValue(sleepTimer, asOf: date))
@@ -96,6 +92,26 @@ extension NowPlayingView {
         } else {
             Image(systemName: "moon.zzz")
                 .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Counts down only while the scene is foreground-active. While the app is
+/// backgrounded for audio the label stays on the last date it was given, and
+/// the timeline is not in the hierarchy, so it does not schedule a tick.
+private struct SleepTimerCountdown<Content: View>: View {
+    let isTimerActive: Bool
+    @ViewBuilder var content: (Date) -> Content
+
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        if isTimerActive, scenePhase == .active {
+            TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                content(timeline.date)
+            }
+        } else {
+            content(.now)
         }
     }
 }

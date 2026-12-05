@@ -33,8 +33,23 @@ extension AudioStreamingPlaybackEngine {
 
     public func setEqualizerPreset(_ preset: EqualizerPreset) {
         currentEqualizerPreset = preset
+        // `.normal` is flat by leaving the graph alone. A 0 dB parametric EQ
+        // still runs five biquads on every render slice, which is what
+        // selecting Normal used to leave in place until the next rebuild.
+        // `reattachEqualizerIfNeeded()` already skips the node for `.normal`.
+        guard preset != .normal else {
+            detachEqualizer()
+            return
+        }
         let equalizer = equalizerNode ?? attachEqualizer()
         applyGains(for: preset, to: equalizer)
+    }
+
+    /// Removes the equalizer from the current player. No-op when none is attached.
+    func detachEqualizer() {
+        guard let node = equalizerNode else { return }
+        player.detach(node: node)
+        equalizerNode = nil
     }
 
     /// Creates, attaches, and remembers the equalizer node. Called lazily from

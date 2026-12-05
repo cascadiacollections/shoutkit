@@ -1,5 +1,37 @@
 # Decisions
 
+## 2026-12-05 (background listen: match the route's sample rate, and wake the renderer less often)
+
+Reported from Settings > Battery on this date: ShoutKit at 4% over 36 minutes, 0 minutes on screen, 36 minutes in the background, and the phone hot, for one live station with the screen locked. Heat on a screen-off audio session is CPU on the render thread, not the radio by itself.
+
+**Checked, and not the steady-state cost.** Each of these already stops, or never starts, while the screen is locked:
+
+- The level meter. `LiveAudioLevelsView` meters only when `isActive && scenePhase == .active`, and cancelling that task ends the stream, which removes the mixer tap (`PlaybackController.audioLevels`). The DFT cost in the 2026-11-10 entry is while a meter is on screen.
+- `PlayingIndicator` pauses its timeline on `scenePhase != .active` (2026-08-03).
+- Now Playing is pushed on a track change and a playback-state change. Nothing writes `MPNowPlayingInfoPropertyElapsedPlaybackTime` on a timer. Lock-screen artwork is one fetch per URL.
+- Album art is one lookup per track, retried on a duplicate ICY title only when that lookup produced nothing (2026-11-25). A repeated title does not rewrite listening history.
+- ICY metadata arrives in the stream. It is not polled.
+- Watch connectivity sends one application context when a station is chosen. It does not poll.
+- There is no analytics SDK. MetricKit is the opt-in diagnostics subscriber; it delivers about once a day.
+- `DebugResourceMonitor` is `#if DEBUG`, every 30 seconds, and compiles out of Release.
+- The Quick Play widget heartbeat is a file write every five minutes and does not reload the widget.
+- The PCM ring is already 10 seconds (`AudioPlayerConfiguration.default`). A live station sends at realtime; a larger buffer does not let the radio sleep. `networkServiceType` is already `.avStreaming`. Reconnects stay bounded and run only after a failure.
+- AudioStreaming's latest release is still 1.4.6 (3 Dec 2026). `main` is one README commit past that tag. Nothing newer fixes CPU or energy. The lever 1.4.6 added is `outputSampleRate`, which the 2026-12-03 entry left unused.
+
+**The render thread was converting twice.** `AudioPlayer()` is `AudioPlayerConfiguration.default`: output rate 44.1 kHz, logs off. `play(source:format:)` ignores `format` and decodes to that rate. The iPhone playback route runs at 48 kHz, so the output unit resamples 44.1 → 48 on every hardware callback for the whole session. Upstream's note on #146 describes the 48 kHz source as worse (48 → 44.1 in the decoder, then 44.1 → 48 in the output unit). `streamOutputFormat()` was that same 44.1 kHz layout and is still passed, now at the player's rate, so the ignored argument cannot drift.
+
+The player is built at 44.1, 48, or 96 kHz, whichever the active session reports within 1 Hz. Anything else — 0 before activation, a voice rate — stays on 44.1. `sampleRate` is read after `setActive`, because it is 0 until then; if that differs from the player just built, the player is replaced before the stream starts. A resume whose route rate changed does the same and then rejoins, because the replacement is not in `.paused`. A same-rate resume still calls `player.resume()`. A route change during playback does not rebuild: that would cut a stream that is already coming out of the new route. The mismatch lasts until the next start, resume, or rejoin.
+
+The public initializer's defaults are not `.default` (`enableLogs` is `true` there). The configuration is spelled out and a test locks the 44.1 kHz case to `AudioPlayerConfiguration.default`, so logs stay off.
+
+**The hardware callback was whatever the route picked.** The 2026-08-03 power review left `setPreferredIOBufferDuration` open: a longer buffer is fewer render wakeups, and it trades against latency. It is now 40 ms, set in `configureSession` (launch and media-services reset), before the first `setActive`. Not on every resume — setting it on an active session can reconfigure the hardware. 40 ms is about 1920 frames at 48 kHz and 3840 at 96 kHz, under AudioStreaming's 8192-frame `maxFramesPerSlice`. The route may clamp it. Playback does not depend on the call succeeding. A route change can restore a shorter buffer until the next time the session is configured; that is accepted rather than re-set from the route notification, which would risk a notification loop.
+
+**`.normal` was leaving an equalizer in the graph.** `reattachEqualizerIfNeeded()` skips `.normal`, but `setEqualizerPreset(.normal)` attached a five-band unit and zeroed it. Those biquads stay on the render thread until the next rebuild. `.normal` now detaches the node. A listener who never leaves Normal is unchanged after the first `start()`, which already rebuilt without the node.
+
+**The sleep-timer countdown ticked while locked.** The 1 Hz `TimelineView` was mounted whenever the timer was running, including with Now Playing still up and the screen off. It now mounts only while the scene is foreground-active. `SleepTimer`'s task still fires the pause. The countdown freezes on the last date until the scene is active again.
+
+Not measured here. This environment has no iOS device. The numbers that matter — CPU time on the audio thread, wakeup count, thermal state, battery over 30 minutes of locked playback — are the on-device plan in the pull request. The values stand or get revised from that, before merge.
+
 ## 2026-12-03 (AudioStreaming goes back to a release: `exact: "1.4.6"`)
 
 **Upstream tagged.** `1.4.6` is `3e484f78eb7a68dacedbf19f51df22aa9699b22b` (3 Dec 2026). The 2026-12-01 entry pinned `main` at `c5ce6c5a` because the crash fixes were untagged, and said the pin goes back to `exact:` when upstream tags. It has, so `PlaybackEngineAudioStreaming` declares `exact: "1.4.6"` and `THIRD_PARTY_LICENSES.md` drops its exception.
