@@ -82,6 +82,11 @@ public final class SettingsStore {
         didSet { defaults.set(isICloudSyncEnabled, for: Keys.iCloudSync) }
     }
 
+    /// What ``isICloudSyncEnabled`` was when this store was created. The app
+    /// creates one store, at launch, just before it builds the model
+    /// container, so this is the value the running container was built from.
+    public let isICloudSyncEnabledAtLaunch: Bool
+
     @ObservationIgnored private let defaults: UserDefaults
 
     public init(defaults: UserDefaults = .standard) {
@@ -93,6 +98,8 @@ public final class SettingsStore {
         isStreamLoopingEnabled = defaults.value(for: Keys.streamLooping)
         isSpatialAudioEnabled = defaults.value(for: Keys.spatialAudio)
         isVisualizerEnabled = defaults.value(for: Keys.visualizer)
-        isICloudSyncEnabled = defaults.value(for: Keys.iCloudSync)
+        let syncsWithICloud: Bool = defaults.value(for: Keys.iCloudSync)
+        isICloudSyncEnabled = syncsWithICloud
+        isICloudSyncEnabledAtLaunch = syncsWithICloud
     }
 }
