@@ -13,7 +13,7 @@ import Foundation
 enum PlaybackRenderFormat {
     /// What `AudioPlayer()` decodes to, and what we use before the session has
     /// a rate (it reports 0 until activation).
-    static let fallbackSampleRate: Double = 44_100
+    static let fallbackSampleRate: Double = 44100
 
     /// Preferred hardware callback period while this app holds the session.
     ///
@@ -32,7 +32,7 @@ enum PlaybackRenderFormat {
     /// Rates a music playback route on iOS and tvOS actually runs. A voice
     /// route (8/16/32 kHz) is not one of these: matching it would throw away
     /// a music stream's highs, and the playback category does not stay there.
-    private static let supportedSampleRates: [Double] = [44_100, 48_000, 96_000]
+    private static let supportedSampleRates: [Double] = [44100, 48000, 96000]
 
     /// The rate to decode to for `hardwareSampleRate`, or ``fallbackSampleRate``
     /// when the hardware rate is not one this player should adopt.
