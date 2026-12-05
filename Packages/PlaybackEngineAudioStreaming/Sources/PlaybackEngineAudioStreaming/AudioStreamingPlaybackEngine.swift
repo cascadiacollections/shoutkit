@@ -29,6 +29,7 @@ public final class AudioStreamingPlaybackEngine: RadioPlaybackEngine {
     /// the process (including the `AVAudioEngine` inside this player), so
     /// recovering means building a new one — see `handleMediaServicesReset()`.
     var player = AudioPlayer()
+    var playerOutputSampleRate = PlaybackRenderFormat.fallbackSampleRate
     let streamGeneration = OSAllocatedUnfairLock(initialState: UInt64.zero)
     var sessionDeactivationTask: Task<Void, Never>?
     var sessionActivationTask: Task<Void, Never>?
@@ -141,13 +142,12 @@ public final class AudioStreamingPlaybackEngine: RadioPlaybackEngine {
         hasReportedEndOfStream = false
         stopClassificationTask?.cancel()
         silenceForUpcomingPlayback()
-        let player = self.player
+        let generation = streamGeneration
         withActiveSession { [weak self] in
-            // A newer start (or a stop) supersedes this one; the pending
-            // activation is cancelled for those, and this is the belt to that
-            // brace — never begin streaming a URL that is no longer current.
-            guard let self, self.player === player, self.currentURL == url else { return }
-            self.beginStreaming(url, on: player)
+            // A rebuild to match the route must not look like a superseded start.
+            guard let self, self.currentURL == url,
+                  self.streamGeneration.withLock({ $0 }) == generation else { return }
+            self.beginStreaming(url, on: self.player)
         }
     }
 

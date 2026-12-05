@@ -11,12 +11,13 @@ import Foundation
 // stream the source hands back, goes through `play(url:)` as before.
 
 extension AudioStreamingPlaybackEngine {
-    /// The player's own default output format (`AudioPlayer.outputAudioFormat`,
-    /// private there), which `play(source:)` needs spelled out.
-    static func streamOutputFormat() -> AVAudioFormat {
+    /// The format passed to `play(source:)`. AudioStreaming 1.4.6 ignores it and
+    /// decodes to the player's own rate; it is still passed at that same rate
+    /// so the two cannot drift if a later release starts reading it again.
+    static func streamOutputFormat(sampleRate: Double) -> AVAudioFormat {
         // Force-unwrap is safe: a fixed, standard PCM layout.
         // swiftlint:disable:next force_unwrapping
-        AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 44100, channels: 2, interleaved: true)!
+        AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 2, interleaved: true)!
     }
 
     /// Starts `url` on `player`, through the single-request source when it can.
@@ -47,6 +48,7 @@ extension AudioStreamingPlaybackEngine {
                 self.player.play(url: url)
             }
         }
-        player.play(source: source, entryId: url.absoluteString, format: Self.streamOutputFormat())
+        let format = Self.streamOutputFormat(sampleRate: playerOutputSampleRate)
+        player.play(source: source, entryId: url.absoluteString, format: format)
     }
 }

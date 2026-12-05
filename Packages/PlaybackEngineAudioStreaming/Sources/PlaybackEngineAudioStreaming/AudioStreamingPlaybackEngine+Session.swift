@@ -35,6 +35,7 @@ extension AudioStreamingPlaybackEngine {
     func configureSession() {
         let session = AVAudioSession.sharedInstance()
         configureCategory(of: session)
+        preferLongerIOBuffer(on: session)
         do {
             // Ordinary system alerts (messages, mail, most notification sounds)
             // then duck this stream instead of interrupting it. Without this a
@@ -74,7 +75,7 @@ extension AudioStreamingPlaybackEngine {
     /// bounded reconnect owns the next attempt.
     func withActiveSession(_ body: @escaping @MainActor () -> Void) {
         cancelPendingSessionActivation()
-        if activateSession() {
+        if activateAndAdoptRoute() {
             body()
             return
         }
@@ -83,7 +84,7 @@ extension AudioStreamingPlaybackEngine {
             for delay in Self.sessionActivationRetryDelays {
                 try? await Task.sleep(for: delay)
                 guard Task.isCancelled == false, let self else { return }
-                if self.activateSession() {
+                if self.activateAndAdoptRoute() {
                     self.sessionActivationTask = nil
                     body()
                     return
@@ -294,8 +295,32 @@ extension AudioStreamingPlaybackEngine {
         // player-identity check in the delegate methods. (The 1.4.4 workaround
         // this replaces — `stop()` plus a one-second `withExtendedLifetime` — is
         // in DECISIONS.md 2026-09-07 and 2026-09-21.)
-        player = AudioPlayer()
-        player.delegate = self
-        reattachAudioTapsIfNeeded()
+        let rate = PlaybackRenderFormat.outputSampleRate(
+            matching: AVAudioSession.sharedInstance().sampleRate,
+        )
+        installPlayer(outputSampleRate: rate)
+    }
+
+    /// Activates the session, then rebuilds the player if the route's rate is
+    /// not the one it was built at. The rebuild has to follow `setActive`:
+    /// `sampleRate` is 0 until then.
+    private func activateAndAdoptRoute() -> Bool {
+        guard activateSession() else { return false }
+        adoptActiveRouteSampleRate()
+        return true
+    }
+
+    /// Asks for a longer hardware callback before the session is activated.
+    /// Called from `configureSession` (launch and media-services reset), not
+    /// from every resume: setting it on an active session can reconfigure the
+    /// hardware. Failure leaves the route's own buffer.
+    private func preferLongerIOBuffer(on session: AVAudioSession) {
+        do {
+            try session.setPreferredIOBufferDuration(PlaybackRenderFormat.preferredIOBufferDuration)
+        } catch {
+            Self.logger.error(
+                "Could not prefer a longer IO buffer: \(String(describing: error), privacy: .public)",
+            )
+        }
     }
 }

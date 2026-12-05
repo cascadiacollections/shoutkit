@@ -68,6 +68,7 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **Background listening should warm the phone less.** A locked-screen stream was decoded at 44.1 kHz and then converted again to the iPhone's 48 kHz route, on every audio callback, for the whole session. Playback now decodes at the route's own rate, and the audio hardware is asked to wake less often. The level meter, the lock screen, and reconnects are unchanged. A sleep-timer countdown no longer ticks once a second while the screen is off, and choosing the Normal equalizer removes the equalizer instead of leaving it running flat.
 - **Switching stations no longer risks crashing while the previous player is torn down.**
   A live stream that advertises a length shorter than its own header no longer does
   either, and a reconnect whose first request fails is retried. The fixes are in
