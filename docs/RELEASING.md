@@ -24,7 +24,11 @@ In order, once the branch that carries this section is merged:
 3. **Delete the "Holmdel 0.4.0" draft release.** Leave the `v0.4.0` tag where it is.
 4. **Archive 0.5.1 with a build number above 31** (see "Version and tag" below), with
    `GIT_COMMIT_SHA` set, and upload it. The Xcode Cloud workflow on `main` does this for a
-   push that changes the app, which merging the ShoutKit rename is.
+   push that changes the app, which merging the ShoutKit rename is. Since 2026-12-05 its
+   post-clone hook stamps `GIT_COMMIT_SHA`. Xcode Cloud numbers its archives from its own
+   counter rather than the committed `CURRENT_PROJECT_VERSION`, so check in its workflow
+   settings that the next build number is above 31 before the first upload of 0.5.1.
+   Confirm Settings → About on the uploaded build reads `0.5.1 (N) · <sha>`.
 5. **In App Store Connect:** rename the record from "Squan" to "ShoutKit", fill in the
    listing from `docs/APP_STORE_LISTING.md`, add screenshots taken from that build, and
    submit for review.
@@ -393,11 +397,11 @@ roadmap has a habit of drifting on things nobody re-checks:
   already has 0.5.1 (31), so the next upload of that version must be build 32 or higher.
   The committed `2` is behind the upload on purpose; see the checklist above.
 - **iPhone icon is in place; watch and tvOS icons were not part of that swap.**
-- **The tag-vs-`MARKETING_VERSION` check only warns.** `release.yml` runs
-  `.github/scripts/check-marketing-version.sh`, which fails when the twelve entries disagree
-  with each other but only warns when they differ from the tag, because `v0.4.0` against
-  `0.5.1` is deliberate. Make the mismatch a failure once the tag and marketing version are
-  back in step (the first release after 0.5.1).
+- **The tag-vs-`MARKETING_VERSION` check fails on a mismatch** (2026-12-05).
+  `.github/scripts/check-marketing-version.sh` runs on every PR (every target agrees) and in
+  `release.yml` (and equals the tag). Only `v0.4.0` is still allowed to differ. It used to
+  expect exactly twelve entries; the UI-test target (#248) made it fourteen, so tagging
+  `v0.5.1` would have failed the release workflow.
 
 ## History note
 
