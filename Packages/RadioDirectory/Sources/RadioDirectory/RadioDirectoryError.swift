@@ -106,3 +106,27 @@ public enum RadioDirectoryError: Error, Equatable, LocalizedError, Sendable {
         }
     }
 }
+
+extension RadioDirectoryError {
+    /// Maps whatever a transport call threw into this package's vocabulary.
+    init(wrapping error: any Error) {
+        if let radioDirectoryError = error as? RadioDirectoryError {
+            self = radioDirectoryError
+            return
+        }
+
+        if let transportError = error as? HTTPTransportError {
+            switch transportError {
+            case let .transport(message):
+                self = .transport(message)
+            case .invalidResponse:
+                self = .invalidResponse
+            case let .httpStatus(statusCode):
+                self = .httpStatus(statusCode)
+            }
+            return
+        }
+
+        self = .transport(error.localizedDescription)
+    }
+}

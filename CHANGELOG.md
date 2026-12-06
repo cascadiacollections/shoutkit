@@ -15,6 +15,9 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 ## [Unreleased]
 
 ### Added
+- **Add a station by its URL.** In Favorites, tap + and paste a stream address, or a
+  `.pls` or `.m3u` playlist link, to listen to a station that isn't in the directory.
+  It is saved to Favorites and syncs with your other devices like any other favorite.
 - **Search and Favorites on Apple TV.** A Search tab finds stations by name with the
   on-screen keyboard. Hold Select on any station to add it to Favorites, or use the
   button beside Play and Stop for the one that is playing. Favorites get their own

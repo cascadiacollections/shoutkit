@@ -1,5 +1,21 @@
 # Decisions
 
+## 2026-12-05 (stations added by URL are favorites with their own stream URL)
+
+A station that isn't in Radio-Browser or SHOUTcast could not be played at all. Favorites now has an Add Station by URL sheet: paste a stream URL, or a `.pls`/`.m3u` playlist link, and optionally a name.
+
+**No schema change.** `FavoriteStation` already stores `streamURLString`, and every directory the app builds is wrapped in `PreferredRadioDirectory`, whose `streamEndpoint(for:)` plays `preferredStreamURL` before asking its backend. A custom station is therefore an ordinary `Station` saved through `LibraryStore.addFavorite`. It plays, reorders, syncs over iCloud, appears in recents, and resolves for Siri like any other favorite. A separate `CustomStation` model was considered and rejected: it would have been a CloudKit schema change (`docs/RELEASING.md`, "iCloud sync") for no behaviour the favorite row lacks.
+
+**Ids are `custom-<uuid>`.** The prefix means the id never parses as a UUID, so `RadioBrowserDirectoryClient.reportPlay` skips it and no play report is sent to the community directory for a stream it doesn't list. A test asserts that.
+
+**Playlists are resolved when the station is added, not when it plays.** The engine plays streams, not `.pls`/`.m3u` files. Resolving at add time stores a playable URL, reuses `PlaylistParser`, and puts the one network failure where the listener can see it and correct the address. The cost: if a station moves its stream behind the same playlist link, the listener re-adds it. `.m3u8` is HLS and is stored as given.
+
+**Input rules.** Whitespace is trimmed. An address with no scheme is read as https, as a browser would. Only http and https are accepted; http is allowed because many Icecast servers serve nothing else, and ATS already permits it for streams. A stream URL already saved as a favorite is refused instead of creating a second row.
+
+The parsing and resolution live in `RadioDirectory` (`CustomStation`, MIT), so they are host-testable; the sheet is `LibraryFeature/AddCustomStationView`. The transport-error mapping the SHOUTcast client had privately moved to `RadioDirectoryError(wrapping:)` so both use it.
+
+Not done: editing a custom station's name or URL (delete and re-add), and custom artwork. The Android client does not have this yet.
+
 ## 2026-12-05 (background listen: match the route's sample rate, and wake the renderer less often)
 
 Reported from Settings > Battery on this date: ShoutKit at 4% over 36 minutes, 0 minutes on screen, 36 minutes in the background, and the phone hot, for one live station with the screen locked. Heat on a screen-off audio session is CPU on the render thread, not the radio by itself.
