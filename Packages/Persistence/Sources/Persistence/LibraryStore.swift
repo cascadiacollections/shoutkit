@@ -160,8 +160,8 @@ public final class LibraryStore {
     /// Records a play. De-duplicates by station and trims to `recentsLimit`.
     ///
     /// Rows already duplicated for this station (from sync, see
-    /// ``mergeDuplicateStations()``) collapse into the most recently played one
-    /// before it is updated.
+    /// ``mergeDuplicateStations()``) collapse into one, chosen as the merge
+    /// chooses it, before it is updated.
     public func logRecent(_ station: Station) {
         let stationID = station.id
         let rawStationID = stationID.rawValue

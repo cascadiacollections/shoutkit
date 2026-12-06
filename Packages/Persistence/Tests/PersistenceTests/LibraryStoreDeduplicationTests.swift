@@ -97,6 +97,46 @@ struct LibraryStoreDeduplicationTests {
         #expect(store.mergeDuplicateStations() == 0)
     }
 
+    /// Phone A and Phone B each played KEXP before syncing, so each has a row.
+    /// A then played it again, and that play hasn't uploaded: A sees its own
+    /// row as the newest, B still sees B's. Keeping the newest made each device
+    /// keep its own row and delete the other's, and both deletes synced.
+    @Test func `two devices that disagree on the latest play keep the same recent`() throws {
+        struct Kept {
+            let syncID: String?
+            let playedAt: Date
+            let plays: Int
+        }
+
+        func survivor(playedAtOfPhoneA: TimeInterval) throws -> Kept {
+            let context = ModelContext(ShoutKitModelContainer.makeContainer(inMemory: true))
+            context.insert(RecentStation(
+                stationID: "kexp", name: "Phone A", genre: "",
+                playedAt: Date(timeIntervalSince1970: playedAtOfPhoneA), playCount: 2, syncID: "1-phone-a",
+            ))
+            context.insert(RecentStation(
+                stationID: "kexp", name: "Phone B", genre: "",
+                playedAt: Date(timeIntervalSince1970: 2000), playCount: 1, syncID: "2-phone-b",
+            ))
+            try context.save()
+            _ = LibraryStore(context: context)
+            let recents = try context.fetch(FetchDescriptor<RecentStation>())
+            #expect(recents.count == 1)
+            let kept = try #require(recents.first)
+            return Kept(syncID: kept.syncID, playedAt: kept.playedAt, plays: kept.playCount)
+        }
+
+        let onPhoneA = try survivor(playedAtOfPhoneA: 3000)
+        let onPhoneB = try survivor(playedAtOfPhoneA: 1000)
+        #expect(onPhoneA.syncID == "1-phone-a")
+        #expect(onPhoneB.syncID == "1-phone-a")
+        // Each keeps the newest play it has seen, and every play counted.
+        #expect(onPhoneA.playedAt == Date(timeIntervalSince1970: 3000))
+        #expect(onPhoneB.playedAt == Date(timeIntervalSince1970: 2000))
+        #expect(onPhoneA.plays == 3)
+        #expect(onPhoneB.plays == 3)
+    }
+
     @Test func `logging a play collapses duplicate recents into the latest row`() throws {
         let context = ModelContext(container)
         let store = LibraryStore(context: context)

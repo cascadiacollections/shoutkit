@@ -39,6 +39,7 @@ that shares the suite.
 - ``CloudSyncEntitlement``
 - ``ShoutKitSchemaV1``
 - ``ShoutKitSchemaV2``
+- ``ShoutKitSchemaV3``
 - ``ShoutKitMigrationPlan``
 
 ### SwiftData Models

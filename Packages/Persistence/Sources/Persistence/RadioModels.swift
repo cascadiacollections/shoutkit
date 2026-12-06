@@ -77,6 +77,13 @@ public final class RecentStation {
     /// recommendations rather than mere recency. A default value keeps this a
     /// lightweight additive migration, matching `isHiddenFromListenNow`.
     public var playCount: Int = 1
+    /// A random identifier written once, when the row is inserted, and never
+    /// changed. The duplicate-recents merge keeps the row with the smallest one,
+    /// so every device keeps the same row whatever its local `playedAt`
+    /// (``LibraryStore/mergeDuplicateStations()``). `nil` on rows written
+    /// before ``ShoutKitSchemaV3``, and on rows a build older than it inserts.
+    /// Optional, so the migration is lightweight and CloudKit accepts it.
+    public var syncID: String?
 
     public init(
         stationID: String,
@@ -94,6 +101,7 @@ public final class RecentStation {
         playedAt: Date = .now,
         isHiddenFromListenNow: Bool = false,
         playCount: Int = 1,
+        syncID: String? = UUID().uuidString,
     ) {
         self.stationID = stationID
         self.name = name
@@ -110,6 +118,7 @@ public final class RecentStation {
         self.playedAt = playedAt
         self.isHiddenFromListenNow = isHiddenFromListenNow
         self.playCount = playCount
+        self.syncID = syncID
     }
 
     public var station: Station {
