@@ -78,6 +78,10 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **A station played on two devices before they sync stays in Recently Played.** If one
+  device had played it again in the meantime, each device could keep its own copy and delete
+  the other's, and the station disappeared from recents on both. The newest play time and
+  every play are kept. Devices still on an older version can do this until they update.
 - **Track titles keep their apostrophes and semicolons.** "Don't Stop Believin'" no
   longer shows as "Dont Stop Believin", and "Earth; Wind & Fire" is no longer cut to "Earth".
 - **Unplugging headphones while a dropped stream reconnects pauses it.** The reconnect used

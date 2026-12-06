@@ -52,40 +52,86 @@ public extension LibraryStore {
         return deleted
     }
 
-    /// Keeps the most recently played row and adds the play counts of the
-    /// others to it: each row counted plays the other never saw.
+    /// Collapses each station's recents into one row, chosen the same way on
+    /// every device (``RecentStation/outranksAsSurvivor(_:)``).
     private func mergeDuplicateRecents() -> Int {
-        let descriptor = FetchDescriptor<RecentStation>(
-            sortBy: [SortDescriptor(\.playedAt, order: .reverse)],
-        )
-        guard let recents = fetch(descriptor, operation: "find duplicate recents") else { return 0 }
+        guard let recents = fetch(FetchDescriptor<RecentStation>(), operation: "find duplicate recents") else {
+            return 0
+        }
 
-        var keepers: [String: RecentStation] = [:]
         var deleted = 0
-        for recent in recents {
-            guard let keeper = keepers[recent.stationID] else {
-                keepers[recent.stationID] = recent
-                continue
-            }
-            keeper.playCount += recent.playCount
-            context.delete(recent)
-            deleted += 1
+        for group in Dictionary(grouping: recents, by: \.stationID).values where group.count > 1 {
+            collapseRecents(group)
+            deleted += group.count - 1
         }
         return deleted
     }
 }
 
 extension LibraryStore {
-    /// Collapses the rows for one station into the most recently played,
-    /// adding the others' play counts to it, and returns that row. Deletes the
+    /// Collapses the rows for one station into one and returns it. Deletes the
     /// others without saving. Nil when `recents` is empty.
+    ///
+    /// The row kept is not the most recently played one. Both devices must
+    /// keep the same row, or each deletes the other's and the station drops out
+    /// of recents everywhere once the deletes sync, and `playedAt` changes on
+    /// every play: a device that played the station again before the other's
+    /// row arrived disagrees about which is newest. The kept row is chosen by
+    /// `syncID`, which never changes, and then takes the newest play's time and
+    /// details, and the sum of the play counts: each row counted plays the
+    /// others never saw.
+    @discardableResult
     func collapseRecents(_ recents: [RecentStation]) -> RecentStation? {
-        guard let keeper = recents.max(by: { $0.playedAt < $1.playedAt }) else { return nil }
+        guard recents.count > 1 else { return recents.first }
+        guard let keeper = recents.min(by: { $0.outranksAsSurvivor($1) }),
+              let latest = recents.max(by: { $0.playedAt < $1.playedAt })
+        else { return nil }
+
+        let playCount = recents.reduce(0) { $0 + $1.playCount }
+        if latest !== keeper {
+            keeper.takePlayDetails(from: latest)
+        }
+        keeper.playCount = playCount
         for recent in recents where recent !== keeper {
-            keeper.playCount += recent.playCount
             context.delete(recent)
         }
         return keeper
+    }
+}
+
+extension RecentStation {
+    /// Whether the duplicate merge keeps this row rather than `other`.
+    ///
+    /// The smaller `syncID` wins. A row with one beats a row without, which
+    /// was written before ``ShoutKitSchemaV3`` or by a build older than it.
+    /// Only when neither has one does it fall back to the later `playedAt`,
+    /// the rule every build before version 3 used, which two devices can
+    /// disagree on.
+    func outranksAsSurvivor(_ other: RecentStation) -> Bool {
+        switch (syncID, other.syncID) {
+        case let (mine?, theirs?): mine < theirs
+        case (.some, nil): true
+        case (nil, .some): false
+        case (nil, nil): playedAt > other.playedAt
+        }
+    }
+
+    /// Copies everything a play writes from `latest`, leaving `syncID` and
+    /// `playCount` alone, so the kept row reads as the newest play did.
+    func takePlayDetails(from latest: RecentStation) {
+        playedAt = latest.playedAt
+        isHiddenFromListenNow = latest.isHiddenFromListenNow
+        name = latest.name
+        genre = latest.genre
+        tagsCSV = latest.tagsCSV
+        country = latest.country
+        codec = latest.codec
+        language = latest.language
+        clickTrend = latest.clickTrend
+        votes = latest.votes
+        bitrate = latest.bitrate
+        artworkURLString = latest.artworkURLString
+        streamURLString = latest.streamURLString
     }
 }
 

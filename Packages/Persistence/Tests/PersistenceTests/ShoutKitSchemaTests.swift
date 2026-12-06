@@ -75,17 +75,33 @@ struct ShoutKitSchemaTests {
         #expect(Array(Self.uniqueAttributes(of: ShoutKitSchemaV2.self).values.joined()).isEmpty)
     }
 
+    @Test func `version 3 adds only an optional syncID to recents`() throws {
+        var expected = Self.shippedShape
+        expected["RecentStation", default: []].append("syncID")
+        expected["RecentStation"]?.sort()
+        #expect(Self.attributeNames(of: ShoutKitSchemaV3.self) == expected)
+        #expect(Array(Self.uniqueAttributes(of: ShoutKitSchemaV3.self).values.joined()).isEmpty)
+
+        let recent = try #require(
+            Schema(versionedSchema: ShoutKitSchemaV3.self).entities.first { $0.name == "RecentStation" },
+        )
+        #expect(recent.attributes.first { $0.name == "syncID" }?.isOptional == true)
+    }
+
     /// CloudKit refuses a non-optional attribute that has no default.
-    @Test func `every required attribute in version 2 has a default`() {
-        for entity in Schema(versionedSchema: ShoutKitSchemaV2.self).entities {
-            for attribute in entity.attributes where attribute.isOptional == false {
-                #expect(attribute.defaultValue != nil, "\(entity.name).\(attribute.name) has no default")
+    @Test func `every required attribute in versions 2 and 3 has a default`() {
+        let versions: [any VersionedSchema.Type] = [ShoutKitSchemaV2.self, ShoutKitSchemaV3.self]
+        for version in versions {
+            for entity in Schema(versionedSchema: version).entities {
+                for attribute in entity.attributes where attribute.isOptional == false {
+                    #expect(attribute.defaultValue != nil, "\(entity.name).\(attribute.name) has no default")
+                }
             }
         }
     }
 
     @Test func `the migration plan ends at the schema the container opens`() {
-        #expect(ShoutKitMigrationPlan.schemas.last?.versionIdentifier == ShoutKitSchemaV2.versionIdentifier)
+        #expect(ShoutKitMigrationPlan.schemas.last?.versionIdentifier == ShoutKitSchemaV3.versionIdentifier)
         #expect(ShoutKitMigrationPlan.stages.count == ShoutKitMigrationPlan.schemas.count - 1)
     }
 
@@ -129,6 +145,47 @@ struct ShoutKitSchemaTests {
         context.insert(FavoriteStation(stationID: "kexp", name: "KEXP again", genre: "Eclectic"))
         try context.save()
         #expect(try context.fetchCount(FetchDescriptor<FavoriteStation>()) == 2)
+    }
+
+    /// Every store synced since 2026-11-22 is in the version 2 shape. Its rows
+    /// keep their values and get no `syncID`; a row inserted afterwards does.
+    @Test func `a version 2 store migrates to version 3 with its rows`() throws {
+        let url = try Self.temporaryStoreURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+
+        let playedAt = Date(timeIntervalSince1970: 1000)
+        do {
+            let old = Schema(versionedSchema: ShoutKitSchemaV2.self)
+            let container = try ModelContainer(for: old, configurations: [ModelConfiguration(schema: old, url: url)])
+            let context = ModelContext(container)
+            context.insert(ShoutKitSchemaV2.FavoriteStation(stationID: "wfmu", name: "WFMU", genre: "", sortIndex: 2))
+            context.insert(ShoutKitSchemaV2.RecentStation(
+                stationID: "kexp", name: "KEXP", genre: "Eclectic", playedAt: playedAt,
+                isHiddenFromListenNow: true, playCount: 7,
+            ))
+            try context.save()
+        }
+
+        let schema = ShoutKitModelContainer.schema
+        let container = try ModelContainer(
+            for: schema,
+            migrationPlan: ShoutKitMigrationPlan.self,
+            configurations: [ModelConfiguration(schema: schema, url: url)],
+        )
+        let context = ModelContext(container)
+
+        #expect(try context.fetch(FetchDescriptor<FavoriteStation>()).map(\.sortIndex) == [2])
+        let recent = try #require(try context.fetch(FetchDescriptor<RecentStation>()).first)
+        #expect(recent.stationID == "kexp")
+        #expect(recent.playCount == 7)
+        #expect(recent.playedAt == playedAt)
+        #expect(recent.isHiddenFromListenNow)
+        #expect(recent.syncID == nil)
+
+        context.insert(RecentStation(stationID: "wfmu", name: "WFMU", genre: ""))
+        try context.save()
+        let inserted = try context.fetch(FetchDescriptor<RecentStation>()).first { $0.stationID == "wfmu" }
+        #expect(inserted?.syncID != nil)
     }
 
     /// A store last written by a build older than V1 has a shape the plan does
