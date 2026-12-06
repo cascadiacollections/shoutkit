@@ -63,9 +63,21 @@ extension PlaybackController {
 
     /// Pauses a stream the listener can already hear, and remembers to bring
     /// it back when a route returns.
+    ///
+    /// `.buffering` also covers a reconnect waiting out its backoff, when the
+    /// output has already been torn down. There is no player to pause then, so
+    /// the pending reconnect is cancelled (it would restart the stream on the
+    /// speaker) and the state parks as paused directly, the way `pause()` does.
+    /// Leaving it in `.buffering` stranded the spinner, and `resume()` from the
+    /// returning route is a no-op in `.buffering`.
     private func pauseForRouteLoss() {
         resumeAfterRouteChange = true
         playbackRequested = false
+        isReconnecting = false
+        reconnectTimer.cancel()
+        if pauseTornDownOutputIfNeeded() {
+            return
+        }
         output.pause()
     }
 

@@ -77,6 +77,25 @@ struct ICYMetadataDemuxerTests {
         #expect(ICYMetadataDemuxer.parse(block)?["StreamTitle"] == "Kælan Mikla - Sólstöður")
     }
 
+    /// The upstream parser deleted every `'` and split on every `;`.
+    @Test func `apostrophes inside a title survive`() {
+        let block = Data("StreamTitle='Journey - Don't Stop Believin'';StreamUrl='';\0\0".utf8)
+        let fields = ICYMetadataDemuxer.parse(block)
+        #expect(fields?["StreamTitle"] == "Journey - Don't Stop Believin'")
+        #expect(fields?["StreamUrl"] == "")
+    }
+
+    @Test func `semicolons inside a title survive`() {
+        let block = Data("StreamTitle='Earth; Wind & Fire - September';StreamUrl='https://x.example/a;b';\0".utf8)
+        let fields = ICYMetadataDemuxer.parse(block)
+        #expect(fields?["StreamTitle"] == "Earth; Wind & Fire - September")
+        #expect(fields?["StreamUrl"] == "https://x.example/a;b")
+    }
+
+    @Test func `a block without a closing semicolon still parses`() {
+        #expect(ICYMetadataDemuxer.parse(Data("StreamTitle='Rock 'n' Roll'".utf8))?["StreamTitle"] == "Rock 'n' Roll")
+    }
+
     @Test func `an empty block parses to nothing`() {
         #expect(ICYMetadataDemuxer.parse(Data(count: 16)) == nil)
     }

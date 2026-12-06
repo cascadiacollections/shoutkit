@@ -21,4 +21,18 @@ struct StationSearchFiltersTests {
         #expect(filters.matches(missingCountry))
         #expect(filters.matches(mismatchedCountry) == false)
     }
+
+    /// Not locale-dependent: under a Turkish locale, localized folding maps
+    /// "I" to dotless "ı" and "Indie" stopped matching the tag `indie`. CI runs
+    /// in English, where both comparisons agree, so this pins the behavior
+    /// rather than reproducing the Turkish failure.
+    @Test
+    func `tag filter matches tags case-insensitively`() {
+        let filters = StationSearchFilters(tag: "Indie")
+        let tagged = Station(id: "a", name: "Tagged", genre: "Rock", tags: ["rock", "indie"], listenerCount: 0)
+        let untagged = Station(id: "b", name: "Untagged", genre: "Jazz", tags: ["jazz"], listenerCount: 0)
+
+        #expect(filters.matches(tagged))
+        #expect(filters.matches(untagged) == false)
+    }
 }

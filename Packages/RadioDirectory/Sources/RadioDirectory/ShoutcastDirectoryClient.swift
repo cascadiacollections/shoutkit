@@ -213,9 +213,12 @@ enum PlaylistParser {
         in playlist: String,
         playlistURL: URL? = nil,
     ) throws(RadioDirectoryError) -> URL {
+        // U+FEFF too: a byte-order mark (Windows Notepad saves one) survives
+        // UTF-8 decoding as its own character, and isn't whitespace, so the
+        // first line no longer started with `http`.
         let lines = playlist
             .split(whereSeparator: \.isNewline)
-            .map { line in line.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .map { line in line.trimmingCharacters(in: lineTrimCharacters) }
 
         // PLS entries are `FileN=<url>`. Match the key by prefix — a substring
         // match would also hit `Title1=filedrop.fm` — and case-insensitively
@@ -245,7 +248,32 @@ enum PlaylistParser {
             }
         }
 
+        // An M3U entry may also be a path relative to the playlist
+        // (`#EXTM3U` / `live.mp3`), the same as a PLS `FileN=` value. Not for a
+        // PLS body, whose other keys (`NumberOfEntries=0`) aren't entries, and
+        // only for a line that could be a path: an HTML error page served with
+        // a 200 must still read as no stream, not as a URL made of markup.
+        if let playlistURL, lines.first(where: { $0.isEmpty == false })?.lowercased() != "[playlist]" {
+            for line in lines where isRelativeEntryCandidate(line) {
+                if let url = streamURL(from: line, playlistURL: playlistURL) {
+                    return url
+                }
+            }
+        }
+
         throw RadioDirectoryError.emptyPlaylist
+    }
+
+    private static let lineTrimCharacters = CharacterSet.whitespacesAndNewlines
+        .union(CharacterSet(charactersIn: "\u{FEFF}"))
+
+    private static func isRelativeEntryCandidate(_ line: String) -> Bool {
+        guard line.isEmpty == false, line.hasPrefix("#") == false else { return false }
+        // A path has a `/` or a file extension; a bare word ("error") doesn't.
+        guard line.contains("/") || line.contains(".") else { return false }
+        return line.contains { character in
+            character.isWhitespace || character == "<" || character == ">" || character == "="
+        } == false
     }
 
     private static func streamURL(from value: String, playlistURL: URL?) -> URL? {

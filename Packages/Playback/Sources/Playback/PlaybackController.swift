@@ -267,6 +267,9 @@ public final class PlaybackController {
         // Likewise it must win over a pending interruption auto-resume: pausing
         // during a phone call means "stay paused" when the call ends.
         disarmInterruptionResume()
+        if case .failed = state { // Nothing to pause; `.paused` would hide the error and Retry.
+            return
+        }
         // Pausing while the stream endpoint is still resolving must cancel the
         // pending start, or audio would begin after the user asked it not to.
         if case let .loading(station) = state {

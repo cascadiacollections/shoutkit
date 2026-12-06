@@ -239,5 +239,79 @@ extension MainSerialExecutorTests {
                 #expect(controller.state == .playing(station()))
             }
         }
+
+        /// The output is torn down while a reconnect waits out its backoff, so
+        /// a route loss then has no player to pause. The controller stayed in
+        /// `.buffering` with the reconnect armed: the stream restarted on the
+        /// speaker, and if it didn't, the spinner never cleared.
+        @Test func `route loss during reconnect backoff parks paused and the returning route restarts`() async {
+            await withMainSerialExecutor {
+                let output = FakeAudioOutput()
+                let clock = TestClock()
+                let controller = makeController(
+                    stations: [station()], output: output,
+                    maxReconnectAttempts: 3, reconnectBaseDelay: .seconds(2), clock: clock,
+                )
+
+                controller.play(station())
+                await waitForStart(output)
+                output.onStatusChange?(.playing)
+                output.onStatusChange?(.failed(.streamFailed("drop")))
+                await expectSleeping(on: clock)
+                output.onStatusChange?(.routeLost)
+
+                #expect(controller.state == .paused(station()))
+                #expect(controller.isReconnecting == false)
+                await clock.advance(by: .seconds(2))
+                #expect(output.startedURLs.count == 1, "an unplugged route must not reconnect to the speaker")
+
+                output.onStatusChange?(.routeAvailable)
+                await waitForStart(output, count: 2)
+                #expect(output.startedURLs.count == 2)
+            }
+        }
+
+        /// The sleep timer and the lock screen call `pause()` whatever the state.
+        @Test func `pausing a failed stream keeps the failure`() async {
+            let output = FakeAudioOutput()
+            let controller = makeController(stations: [station()], output: output)
+
+            controller.play(station())
+            await waitForStart(output)
+            output.onStatusChange?(.playing)
+            output.onStatusChange?(.mediaServicesReset)
+            controller.pause()
+
+            #expect(controller.state == .failed(.audioServicesReset))
+            controller.resume()
+            await waitForStart(output, count: 2)
+            #expect(output.startedURLs.count == 2)
+        }
+
+        @Test func `resuming after a pause during backoff has a full reconnect budget`() async {
+            await withMainSerialExecutor {
+                let output = FakeAudioOutput()
+                let clock = TestClock()
+                let controller = makeController(
+                    stations: [station()], output: output,
+                    maxReconnectAttempts: 1, reconnectBaseDelay: Self.fastDelay, clock: clock,
+                )
+
+                controller.play(station())
+                await waitForStart(output)
+                output.onStatusChange?(.playing)
+                output.onStatusChange?(.failed(.streamFailed("drop"))) // spends the one attempt
+                await expectSleeping(on: clock)
+                controller.pause()
+                controller.resume()
+                await waitForStart(output, count: 2)
+
+                output.onStatusChange?(.failed(.streamFailed("drop again")))
+                #expect(controller.isReconnecting, "the resumed stream must get its own reconnect")
+                await clock.advance(by: Self.fastDelay)
+                await waitUntil { output.startedURLs.count == 3 }
+                #expect(output.startedURLs.count == 3)
+            }
+        }
     }
 }

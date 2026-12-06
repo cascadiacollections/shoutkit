@@ -37,6 +37,13 @@ func `stream URL trims whitespace and assumes https without a scheme`() throws {
 }
 
 @Test
+func `stream URL assumes https when a URL appears only later in the address`() throws {
+    let url = try CustomStation.streamURL(from: "radio.example.com/listen?ref=https://x.example.com")
+    #expect(url.host() == "radio.example.com")
+    #expect(url.scheme == "https")
+}
+
+@Test
 func `stream URL rejects empty input`() {
     #expect(throws: CustomStation.InputError.empty) {
         try CustomStation.streamURL(from: "   ")
@@ -147,6 +154,36 @@ func `an M3U playlist with a relative entry resolves against the playlist`() asy
     let resolved = try await CustomStation.resolveStreamURL(for: url, transport: transport)
 
     #expect(resolved.absoluteString == "https://cdn.example.com/live.mp3")
+}
+
+@Test
+func `an M3U playlist with a path entry resolves against the playlist`() async throws {
+    let url = try #require(URL(string: "https://radio.example.com/streams/listen.m3u"))
+    let transport = FixedTransport(body: "#EXTM3U\n#EXTINF:-1,Example\nlive.mp3\n")
+
+    let resolved = try await CustomStation.resolveStreamURL(for: url, transport: transport)
+
+    #expect(resolved.absoluteString == "https://radio.example.com/streams/live.mp3")
+}
+
+@Test
+func `a playlist that starts with a byte-order mark still resolves`() async throws {
+    let url = try #require(URL(string: "https://radio.example.com/listen.m3u"))
+    let transport = FixedTransport(body: "\u{FEFF}https://cdn.example.com/live.mp3\r\n")
+
+    let resolved = try await CustomStation.resolveStreamURL(for: url, transport: transport)
+
+    #expect(resolved.absoluteString == "https://cdn.example.com/live.mp3")
+}
+
+@Test
+func `an HTML page served as a playlist is still an empty playlist`() async throws {
+    let url = try #require(URL(string: "https://radio.example.com/listen.m3u"))
+    let transport = FixedTransport(body: "<!DOCTYPE html>\n<html>\n<body>Not found</body>\n</html>\nerror\n")
+
+    await #expect(throws: RadioDirectoryError.emptyPlaylist) {
+        try await CustomStation.resolveStreamURL(for: url, transport: transport)
+    }
 }
 
 @Test

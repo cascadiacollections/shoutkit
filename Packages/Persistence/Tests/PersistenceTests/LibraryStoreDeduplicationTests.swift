@@ -35,6 +35,49 @@ struct LibraryStoreDeduplicationTests {
         #expect(store.favoriteIDs == ["kexp", "wfmu"])
     }
 
+    /// Two devices each favorited KEXP before syncing. Phone A's row is older;
+    /// A then moved KEXP down, and that reorder hasn't uploaded. Device B still
+    /// sees A's row at its old position. Choosing by `sortIndex` made A keep
+    /// B's row and B keep A's, and both deletes synced: KEXP was gone from both.
+    @Test func `two devices that disagree on the order keep the same favorite`() throws {
+        func survivor(sortIndexOfPhoneA: Int) throws -> String? {
+            let context = ModelContext(ShoutKitModelContainer.makeContainer(inMemory: true))
+            let earlier = Date(timeIntervalSince1970: 1000)
+            let later = Date(timeIntervalSince1970: 2000)
+            context.insert(FavoriteStation(
+                stationID: "kexp", name: "Phone A", genre: "", createdAt: earlier, sortIndex: sortIndexOfPhoneA,
+            ))
+            context.insert(FavoriteStation(
+                stationID: "kexp", name: "Phone B", genre: "", createdAt: later, sortIndex: 1,
+            ))
+            try context.save()
+            return LibraryStore(context: context).orderedFavorites().first?.name
+        }
+
+        let onPhoneA = try survivor(sortIndexOfPhoneA: 2)
+        let onPhoneB = try survivor(sortIndexOfPhoneA: 1)
+        #expect(onPhoneA == onPhoneB)
+        #expect(onPhoneA == "Phone A")
+    }
+
+    @Test func `the kept favorite takes the highest position of its copies`() throws {
+        let context = ModelContext(container)
+        context.insert(FavoriteStation(
+            stationID: "kexp", name: "Older", genre: "", createdAt: Date(timeIntervalSince1970: 1000), sortIndex: 5,
+        ))
+        context.insert(FavoriteStation(
+            stationID: "kexp", name: "Newer", genre: "", createdAt: Date(timeIntervalSince1970: 2000), sortIndex: 0,
+        ))
+        context.insert(FavoriteStation(
+            stationID: "wfmu", name: "WFMU", genre: "", createdAt: Date(timeIntervalSince1970: 1000), sortIndex: 1,
+        ))
+        try context.save()
+
+        let store = LibraryStore(context: context)
+
+        #expect(store.orderedFavorites().map(\.name) == ["Older", "WFMU"])
+    }
+
     @Test func `duplicate recents merge into the latest play with the counts added`() throws {
         let context = ModelContext(container)
         let older = Date(timeIntervalSince1970: 1000)

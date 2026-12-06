@@ -43,8 +43,10 @@ extension PlaybackController {
         // A reconnect keeps the last-known track on screen while it re-buffers
         // (ICY repopulates it on success) and must NOT reset the attempt
         // counter — resetting here would refill the budget every retry and
-        // loop forever. A fresh start clears both.
+        // loop forever. A fresh start (`play`, or `resume` restarting a
+        // torn-down player) clears both.
         if !isReconnect {
+            reconnectAttempts = 0
             nowPlaying = nil
             albumArtURL = nil
             appleMusicURL = nil

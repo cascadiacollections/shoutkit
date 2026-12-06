@@ -92,16 +92,74 @@ struct ICYMetadataDemuxer {
 
     /// `StreamTitle='Artist - Title';StreamUrl='…';` → `["StreamTitle": "Artist - Title", …]`.
     /// `nil` for undecodable or empty blocks, as the original's `.failure` cases.
+    ///
+    /// Not the original's split on every `;` with every `'` deleted: that turned
+    /// `StreamTitle='Journey - Don't Stop Believin'';` into "Dont Stop Believin"
+    /// and cut `'Earth; Wind & Fire - September'` at "Earth". A quoted value ends
+    /// at the first `'` followed by `;` and then the end of the block or the next
+    /// `key=`, the same boundary `ICYMetadataParser.fields(from:)` uses.
     static func parse(_ block: Data) -> [String: String]? {
-        let string = ICYText.decode(block)
-        let pairs = string.trimmingCharacters(in: CharacterSet(charactersIn: "\0")).components(separatedBy: ";")
-        let fields = pairs.reduce(into: [String: String]()) { result, pair in
-            let split = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: true).map(String.init)
-            if let key = split.first, key.isEmpty == false,
-               let value = split.last?.replacingOccurrences(of: "'", with: "") {
-                result[key] = value
+        let string = ICYText.decode(block).trimmingCharacters(in: CharacterSet(charactersIn: "\0"))
+        var fields: [String: String] = [:]
+        var rest = Substring(string)
+        while let equals = rest.firstIndex(of: "=") {
+            // Text before the `=` that isn't a key (a stray segment with no
+            // `=` of its own) ends at its last `;`.
+            var key = rest[..<equals]
+            if let separator = key.lastIndex(of: ";") {
+                key = key[key.index(after: separator)...]
             }
+            rest = rest[rest.index(after: equals)...]
+
+            let value: Substring
+            if rest.first == "'" {
+                let quoted = rest.dropFirst()
+                if let close = closingQuote(in: quoted) {
+                    value = quoted[..<close]
+                    rest = quoted[quoted.index(after: close)...]
+                } else {
+                    value = quoted
+                    rest = quoted[quoted.endIndex...]
+                }
+            } else {
+                let end = rest.firstIndex(of: ";") ?? rest.endIndex
+                value = rest[..<end]
+                rest = rest[end...]
+            }
+
+            let trimmedKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmedKey.isEmpty == false {
+                fields[trimmedKey] = String(value)
+            }
+            rest = rest.drop { $0 == ";" || $0.isWhitespace }
         }
         return fields.isEmpty ? nil : fields
+    }
+
+    /// The `'` that closes a quoted value: the first one at the end of the
+    /// block, or followed by `;` and then the end of the block or a `key=`.
+    /// Any other `'` is part of the value.
+    private static func closingQuote(in text: Substring) -> Substring.Index? {
+        var searchFrom = text.startIndex
+        while let quote = text[searchFrom...].firstIndex(of: "'") {
+            let after = text[text.index(after: quote)...]
+            if after.allSatisfy(\.isWhitespace) {
+                return quote
+            }
+            if after.first == ";" {
+                let next = after.dropFirst().drop { $0 == ";" || $0.isWhitespace }
+                if next.isEmpty || startsWithKey(next) {
+                    return quote
+                }
+            }
+            searchFrom = text.index(after: quote)
+        }
+        return nil
+    }
+
+    private static func startsWithKey(_ text: Substring) -> Bool {
+        guard let equals = text.firstIndex(of: "=") else { return false }
+        let key = text[..<equals]
+        return key.isEmpty == false && key.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
     }
 }

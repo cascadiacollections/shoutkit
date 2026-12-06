@@ -21,16 +21,31 @@ public extension LibraryStore {
         return deleted
     }
 
-    /// Keeps the favorite highest in the user's order, then the oldest.
+    /// Keeps the oldest favorite, at the highest position any copy had.
+    ///
+    /// Both devices must pick the same row to keep, or each deletes the
+    /// other's and the station disappears everywhere once the deletes sync.
+    /// That rules out choosing by `sortIndex`: it changes on every reorder, so
+    /// a device whose reorder hasn't uploaded yet holds a different value from
+    /// the device it is merging with. `createdAt` is set once at insert and
+    /// never changes, so it is the same on every device. The list position is
+    /// kept by moving the survivor up to the best `sortIndex` among the copies.
     private func mergeDuplicateFavorites() -> Int {
         let descriptor = FetchDescriptor<FavoriteStation>(
-            sortBy: [SortDescriptor(\.sortIndex, order: .forward), SortDescriptor(\.createdAt, order: .forward)],
+            sortBy: [SortDescriptor(\.createdAt, order: .forward), SortDescriptor(\.sortIndex, order: .forward)],
         )
         guard let favorites = fetch(descriptor, operation: "find duplicate favorites") else { return 0 }
 
-        var seenIDs = Set<String>()
+        var keepers: [String: FavoriteStation] = [:]
         var deleted = 0
-        for favorite in favorites where seenIDs.insert(favorite.stationID).inserted == false {
+        for favorite in favorites {
+            guard let keeper = keepers[favorite.stationID] else {
+                keepers[favorite.stationID] = favorite
+                continue
+            }
+            if favorite.sortIndex < keeper.sortIndex {
+                keeper.sortIndex = favorite.sortIndex
+            }
             context.delete(favorite)
             deleted += 1
         }
