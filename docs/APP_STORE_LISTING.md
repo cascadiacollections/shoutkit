@@ -1,8 +1,9 @@
 # App Store listing draft
 
-Drafted 2026-11-20 for the first public release (0.5.1). Nothing here has been entered in App
-Store Connect. Every claim below was checked against the tree on that date; recheck the
-feature list if the build you submit differs. The steps around it are in
+Drafted 2026-11-20 for the first public release (0.5.1), and rechecked against `main` on
+2026-12-05, when the description and What's New gained iCloud sync and the first-run genre.
+Nothing here has been entered in App Store Connect. Recheck the feature list if the build you
+submit differs. The steps around it are in
 [`RELEASING.md`](RELEASING.md).
 
 ## Text
@@ -34,7 +35,7 @@ FIND SOMETHING TO LISTEN TO
 LISTEN YOUR WAY
 • Live track titles and album art for the song on air
 • Lock Screen and Control Center controls, and playback in the background
-• Favorites, recently played stations and the tracks you heard
+• Favorites, recently played stations and the tracks you heard, synced through your own iCloud
 • Sleep timer, equalizer presets and a live level meter
 • Opt-in Spatial Audio for supported headphones
 
@@ -47,7 +48,7 @@ EVERYWHERE ON YOUR DEVICES
 PRIVATE BY DESIGN
 • No analytics, no ads and no accounts
 • The app talks only to what radio needs: the station directory, the streams you play, Apple's iTunes Search for album art, and anonymous play counts that help the directory rank stations. The last two can be turned off in Settings.
-• Favorites and history stay on your device. Back up favorites to a file whenever you like.
+• Favorites and history sync only through your own private iCloud, which the developer can't read, and you can turn that off. Back up favorites to a file whenever you like.
 
 OPEN SOURCE
 ShoutKit's source is public under GPL-3.0 at github.com/cascadiacollections/shoutkit. You can read exactly what it does.
@@ -57,7 +58,9 @@ Stations are provided by their broadcasters. ShoutKit doesn't host or control th
 
 Left out on purpose: CarPlay (not reachable without the entitlement), Apple TV and Mac
 (not part of this submission), and Handoff and the "View in Apple Music" link (true, but not
-worth a line).
+worth a line). Adding a station by its stream URL (#310) is not listed either: add a line under
+LISTEN YOUR WAY ("• Add any station by its stream address") only if the build you submit
+contains it.
 
 **What's New (0.5.1)**
 
@@ -67,6 +70,8 @@ The first App Store release. Since the beta:
 • A live level meter on Now Playing and the mini player
 • The Quick Play widget shows what's playing
 • Listen Now starts with popular stations in your region
+• Pick a genre to start with the first time you open the app
+• Favorites, recently played stations and listening history sync with iCloud across your iPhone, iPad, Mac and Apple Watch
 • A smaller download
 • The app is now called ShoutKit
 ```

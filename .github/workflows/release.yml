@@ -49,8 +49,8 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
 
-      # Fails if the twelve MARKETING_VERSION entries disagree with each other;
-      # only warns if they differ from the tag (deliberate for v0.4.0).
+      # Fails if the MARKETING_VERSION entries disagree with each other or with
+      # the tag (only v0.4.0 is allowed to differ; see the script).
       - name: Compare tag with MARKETING_VERSION
         env:
           VERSION: ${{ steps.version.outputs.version }}

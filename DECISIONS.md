@@ -16,6 +16,18 @@ The parsing and resolution live in `RadioDirectory` (`CustomStation`, MIT), so t
 
 Not done: editing a custom station's name or URL (delete and re-add), and custom artwork. The Android client does not have this yet.
 
+## 2026-12-05 (release readiness: the version check, and the commit in TestFlight builds)
+
+Going through `docs/ROADMAP.md`'s release-readiness list before the first public release turned up two things that would have gone wrong on the day.
+
+**Tagging `v0.5.1` would have failed `release.yml`.** `check-marketing-version.sh` required exactly twelve `MARKETING_VERSION` entries. The UI-test target added in #248 (2026-11-14) made it fourteen, all reading `0.5.1`, so the script exits 1 at "appears 14 times; expected 12" for any tag. Nothing ran the script except a tag push, so nothing noticed. The count is gone: the check is that every entry carries one value, which is what App Store validation needs. It now also runs on every PR, in the existing `deep-links` job, so a target that drifts fails where it was introduced. A tag that differs from the project now fails instead of warning; `v0.4.0` stays exempt, because it was tagged against `0.5.1` on purpose (2026-11-01). The 2026-11-01 entry said to make the mismatch a failure once the two were back in step, and the first tag that would be is `v0.5.1`.
+
+**No TestFlight build has shown its commit.** `Release.xcconfig` defaults `GIT_COMMIT_SHA` to `local`, which `AppInfo` hides, and the docs said "CI and the deploy scripts pass the real value". GitHub Actions doesn't archive, and Xcode Cloud, which does every upload since #229, never set it. The post-clone hook (both copies) now rewrites that one line to the first seven characters of `CI_COMMIT` before running the TestFlight gate. A build setting can't be passed to Xcode Cloud's `xcodebuild` any other way short of an `XCODE_XCCONFIG_FILE`, and that variable is already `Shipping.xcconfig`. The rewrite touches only the clone. If it can't stamp it warns and carries on: a missing commit in Settings is not worth a failed upload. It is verified by running the hook against a stub repository, not yet on Xcode Cloud; the next upload is the check (Settings → About should read `0.5.1 (N) · <sha>`).
+
+**Build numbers.** Xcode Cloud numbers archives from its own counter, not the committed `CURRENT_PROJECT_VERSION = 2`. The constraint that matters is that the next 0.5.1 upload is above 31; that is a setting in the Xcode Cloud workflow, and step 4 of `docs/RELEASING.md` now says to check it.
+
+`docs/APP_STORE_LISTING.md` was also stale: its description said favorites and history stay on the device, which stopped being true when iCloud sync shipped on by default. The description and What's New now say what syncs and where.
+
 ## 2026-12-05 (background listen: match the route's sample rate, and wake the renderer less often)
 
 Reported from Settings > Battery on this date: ShoutKit at 4% over 36 minutes, 0 minutes on screen, 36 minutes in the background, and the phone hot, for one live station with the screen locked. Heat on a screen-off audio session is CPU on the render thread, not the radio by itself.

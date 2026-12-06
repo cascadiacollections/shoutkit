@@ -227,10 +227,13 @@ could install was the wrong next move. A public TestFlight beta has since gone o
 - [ ] Build-number (`CURRENT_PROJECT_VERSION`) handling. It is shared at the project level
       (both configurations read `2`) and is still incremented by hand. TestFlight already
       has 0.5.1 (31), so the next upload of that version must be higher than 31. #195, #198,
-      and #206 were manual edits, not automation. No issue is filed for this.
-- [ ] A CI check that the pushed tag matches `MARKETING_VERSION`. Nothing currently catches
-      a tag that disagrees with the tree. The live skew is the project reading `0.5.1` while
-      the only tag is `v0.4.0`. No issue is filed for this.
+      and #206 were manual edits, not automation. No issue is filed for this. Uploads now go
+      through Xcode Cloud, which numbers archives from its own counter; what is left is
+      confirming that counter is above 31 (`docs/RELEASING.md`, step 4).
+- [x] A CI check that the pushed tag matches `MARKETING_VERSION`. **Done 2026-12-05:**
+      `check-marketing-version.sh` fails on a tag mismatch (only `v0.4.0` is exempt) and runs
+      on every PR to catch targets that disagree. It had expected exactly twelve entries and
+      would have failed the `v0.5.1` tag; there are fourteen.
 - [x] iPhone app icon — Icon Composer `Squan-AppIcon` replaced the programmatic placeholder
       on 2026-09-07. Watch and tvOS icons were not part of that swap; see `docs/RELEASING.md`.
 - [ ] Community translations beyond English. String Catalog infra shipped in 0.2.0; the
@@ -244,7 +247,9 @@ could install was the wrong next move. A public TestFlight beta has since gone o
       peak memory after launch and during playback; CI publishes them in the step summary,
       report-only. No threshold yet: that waits for a trend across runs. See `DECISIONS.md`.
 - [ ] `GIT_COMMIT_SHA` stamping verified against a real tagged build (the mechanism shipped
-      in 0.2.0). `release.yml` still only extracts changelog notes, so the `v0.4.0` tag did
+      in 0.2.0). Since 2026-12-05 the Xcode Cloud post-clone hook stamps it from `CI_COMMIT`;
+      before that, no upload path set it, so TestFlight builds showed no commit. Verify on
+      the next upload. `release.yml` still only extracts changelog notes, so the `v0.4.0` tag did
       not exercise it. No issue is filed for this.
 
 ## Next — get off the billed macOS runner
