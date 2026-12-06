@@ -58,15 +58,23 @@ public struct StationSearchFilters: Codable, Equatable, Sendable {
         return true
     }
 
+    /// Case-insensitive without the device locale: localized folding misses
+    /// the i/I match under Turkish, so a tag of "Indie" dropped every station
+    /// the server had already matched on `indie`. `PlaylistParser` avoids
+    /// localized folding for the same reason.
     private func matchesTag(_ station: Station) -> Bool {
         guard let tag else { return true }
-        if station.genre.localizedCaseInsensitiveContains(tag) {
+        if Self.contains(tag, in: station.genre) {
             return true
         }
         guard let stationTags = station.tags else {
             return false
         }
-        return stationTags.contains { $0.localizedCaseInsensitiveContains(tag) }
+        return stationTags.contains { Self.contains(tag, in: $0) }
+    }
+
+    private static func contains(_ tag: String, in text: String) -> Bool {
+        text.range(of: tag, options: .caseInsensitive) != nil
     }
 
     private func matchesCountry(_ country: String?) -> Bool {

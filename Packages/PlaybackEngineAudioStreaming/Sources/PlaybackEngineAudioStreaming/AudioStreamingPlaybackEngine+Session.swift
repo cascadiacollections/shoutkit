@@ -221,8 +221,11 @@ extension AudioStreamingPlaybackEngine {
                 guard let self else { return }
                 switch reason {
                 case .oldDeviceUnavailable:
-                    // Headphones unplugged: pause rather than continue on the speaker.
-                    guard self.isPlayerActive else { return }
+                    // Headphones unplugged: pause rather than continue on the
+                    // speaker. Reported whatever the player is doing, because a
+                    // reconnect waiting out its backoff has no active player, yet
+                    // is about to start one. `PlaybackController.handleRouteLost`
+                    // decides by its own state, and ignores a paused or idle one.
                     self.onStatusChange?(AudioStatusUpdate(.routeLost))
                 case .newDeviceAvailable:
                     self.onStatusChange?(AudioStatusUpdate(.routeAvailable))
@@ -250,11 +253,6 @@ extension AudioStreamingPlaybackEngine {
                 self?.handleMediaServicesReset()
             }
         })
-    }
-
-    /// Whether the player is producing — or about to produce — audio.
-    private var isPlayerActive: Bool {
-        player.state == .playing || player.state == .bufferring
     }
 
     /// The audio server crashed and restarted. Every audio object in the process

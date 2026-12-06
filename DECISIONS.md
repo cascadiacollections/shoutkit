@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-05 (duplicate favorites keep the oldest row, and route loss reaches a reconnect)
+
+**The favorite kept by the duplicate merge is chosen by `createdAt`, not `sortIndex`.** The 2026-11 iCloud entry said both devices pick the same survivor because the merge sorts on synced values. Synced is not the same as equal at the moment of the merge: `sortIndex` changes on every reorder, so a device whose reorder hasn't uploaded holds a different value from the device it merges with. Each then kept the other's row and deleted its own, and both deletes synced, removing the station everywhere. `createdAt` is written once at insert. The survivor takes the best `sortIndex` among its copies, so the list position is kept. Recents have the same weakness through `playedAt` (a play on one device before the other's row arrives), and nothing on a `RecentStation` is immutable, so fixing that needs a new schema version; not done.
+
+**The AudioStreaming engine reports `.routeLost` whatever its player is doing.** It used to send it only while the player was playing or buffering. During a reconnect's backoff the player is stopped, so an unplug was never reported and the pending reconnect started the stream on the speaker. `PlaybackController.handleRouteLost` already decides by its own state and ignores a paused or idle one. During a backoff it now cancels the reconnect and parks as paused, and a returning route restarts the stream. The watch engine keeps its own check (`timeControlStatus != .paused`); whether it has the same gap has not been checked on a watch.
+
+**The vendored ICY metadata parser keeps apostrophes and semicolons.** It was copied from AudioStreaming, which deletes every `'` and splits on every `;`, so "Don't Stop Believin'" showed as "Dont Stop Believin" and "Earth; Wind & Fire" as "Earth". A quoted value now ends at a `'` followed by `;` and then the next `key=` or the end, the boundary `ICYMetadataParser.fields(from:)` already uses. `ICYMetadataParser`'s own tests never caught it because they feed it the raw block, not the value the demuxer extracts.
+
 ## 2026-12-05 (stations added by URL are favorites with their own stream URL)
 
 A station that isn't in Radio-Browser or SHOUTcast could not be played at all. Favorites now has an Add Station by URL sheet: paste a stream URL, or a `.pls`/`.m3u` playlist link, and optionally a name.

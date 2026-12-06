@@ -78,6 +78,18 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **Track titles keep their apostrophes and semicolons.** "Don't Stop Believin'" no
+  longer shows as "Dont Stop Believin", and "Earth; Wind & Fire" is no longer cut to "Earth".
+- **Unplugging headphones while a dropped stream reconnects pauses it.** The reconnect used
+  to carry on through the speaker, or leave the player spinning. Plugging back in resumes.
+- **A favorite added on two devices before they sync is kept.** If one device had reordered
+  its favorites, each device could keep the other's copy and delete its own, and the station
+  disappeared from both.
+- **Pausing, or the sleep timer ending, no longer hides a playback error** behind a plain
+  play button, and Retry gets the full set of automatic reconnects.
+- **Adding a station by URL accepts more playlists:** an `.m3u` entry written as a path
+  relative to the playlist, a playlist saved with a byte-order mark, and an address whose
+  query contains another URL.
 - **Background listening should warm the phone less.** A locked-screen stream was decoded at 44.1 kHz and then converted again to the iPhone's 48 kHz route, on every audio callback, for the whole session. Playback now decodes at the route's own rate, and the audio hardware is asked to wake less often. The level meter, the lock screen, and reconnects are unchanged. A sleep-timer countdown no longer ticks once a second while the screen is off, and choosing the Normal equalizer removes the equalizer instead of leaving it running flat.
 - **Switching stations no longer risks crashing while the previous player is torn down.**
   A live stream that advertises a length shorter than its own header no longer does

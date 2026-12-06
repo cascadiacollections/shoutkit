@@ -42,7 +42,10 @@ public enum CustomStation {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty == false else { throw .empty }
 
-        let candidate = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        // Only a `://` that ends a leading scheme counts. One later in the text
+        // (`radio.example.com/listen?ref=https://x.com`) left the address with
+        // no scheme at all, and it was refused as invalid.
+        let candidate = hasLeadingScheme(trimmed) ? trimmed : "https://" + trimmed
         guard let components = URLComponents(string: candidate),
               let scheme = components.scheme?.lowercased()
         else {
@@ -110,6 +113,17 @@ public enum CustomStation {
         // swiftlint:disable:next optional_data_string_conversion
         let playlist = String(decoding: data, as: UTF8.self)
         return try PlaylistParser.firstStreamURL(in: playlist, playlistURL: url)
+    }
+
+    /// Whether `text` starts with `scheme://`, a scheme being a letter and
+    /// then letters, digits, `+`, `-` or `.` (RFC 3986).
+    private static func hasLeadingScheme(_ text: String) -> Bool {
+        guard let separator = text.range(of: "://") else { return false }
+        let scheme = text[..<separator.lowerBound]
+        guard let first = scheme.first, first.isASCII, first.isLetter else { return false }
+        return scheme.allSatisfy { character in
+            character.isASCII && (character.isLetter || character.isNumber || "+-.".contains(character))
+        }
     }
 
     private static func displayHost(of url: URL) -> String {
