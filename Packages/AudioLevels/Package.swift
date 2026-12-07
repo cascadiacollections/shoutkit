@@ -42,5 +42,10 @@ let package = Package(
             dependencies: ["AudioLevels"],
             resources: [.copy("Resources/golden-vectors.json")],
         ),
+        .testTarget(
+            name: "AudioLevelsUITests",
+            dependencies: ["AudioLevelsUI"],
+            swiftSettings: [.defaultIsolation(MainActor.self)],
+        ),
     ],
 )
