@@ -1,5 +1,22 @@
 # Decisions
 
+## 2026-12-06 (the level meter is drawn by Core Animation, not by SwiftUI on every frame)
+
+Profiled on an iPhone 18 Pro (iOS 27.3, Release with `Shipping.xcconfig`), streaming with Now Playing on screen: the app used 18.4% of a core, and about 4% with Show Visualizer off. Almost all of the difference was the main thread and SwiftUI's render thread. The analysis the 2026-11-10 entry costed (ten DFTs a second) was 0.1%.
+
+**What cost it.** `AudioLevelsView` gave SwiftUI a new frame ten times a second and `.animation(_:value:)` to ease between them. SwiftUI runs that on the display's refresh rate, 120 Hz on this phone, and each pass is a graph update, a layout pass and a commit on the main thread.
+
+**What didn't fix it.** Drawing the 24 bands as two animatable shapes in place of 72 views changed nothing that mattered (18.0% against 18.4%): the cost is running an update per display frame, not how many views are in it. A `Canvas` on a 30 Hz `TimelineView` with its own easing got to 14.6%, because each tick is still a SwiftUI update, and each one here takes about three milliseconds.
+
+**What did.** `LiveAudioLevelsView` on UIKit platforms now hosts `LevelMeterLayerView`: two `CAShapeLayer`s, bars and caps. A frame from the engine sets each layer's path and adds one `CABasicAnimation` from the path on screen to the new one. The render server interpolates it at the display's rate, so the motion is as smooth as before and this process works ten times a second, not 120. Frames go to the layer through a plain object SwiftUI does not observe (`LevelMeterSurface`), and the auto-gain state is a local in the metering task, so a frame is no longer a view update at all. Measured: 5.0% of a core, wakeups 112 to 67 a second.
+
+- **Paths must keep their shape.** Core Animation interpolates two paths only when they have the same elements. `LevelBarsLayout` builds every capsule from the same ten elements whatever its size, and a cap for a silent band is an empty rectangle in place, not a missing one. A test pins the element count.
+- **The layer meter draws in the tint color.** A `UIView` can't read SwiftUI's foreground style, but `.tint` does reach `tintColor`. All three call sites use `.foregroundStyle(.tint)`, so nothing changes on screen. A caller that wants another color sets `.tint`.
+- **`AudioLevelsView` stays, as the data-driven view and the macOS and watchOS path.** It is now the `Canvas` version described above, eased by `LevelMotion`, and its timeline stops when the bars reach the newest frame. Its `animation: Animation?` parameter became `easing: Easing?` (a duration; the curve is ease-out), because a SwiftUI `Animation` can't be evaluated by hand. `LiveAudioLevelsView.restAnimation` is `restEasing` for the same reason. Nothing outside this repository used either.
+- **Reduce Motion** still hides the live meter, and the layer view adds no animation when it is on.
+
+Background streaming was measured in the same session and left alone: under 1% of a core, under one wakeup a second and 49 MB, with or without this change.
+
 ## 2026-12-06 (duplicate recents keep the same row on every device: schema version 3)
 
 **`RecentStation` has a new optional attribute, `syncID`, and the duplicate-recents merge keeps the row with the smallest one.** The 2026-12-05 entry fixed the favorites half of this and left recents, because nothing on a `RecentStation` was immutable. The merge kept the most recently played row, but `playedAt` changes on every play: a device that played the station again before the other device's row arrived thinks its own row is newest, the other device thinks the opposite, each deletes the other's, and both deletes sync. `syncID` is a random UUID string written once at insert (the initializer's default) and never changed, so every device ranks the rows the same way. The kept row then takes the newest play's `playedAt`, hidden flag and station details from whichever copy had them, and the sum of the play counts, so the result reads as the old merge's did. `LibraryStore.logRecent` collapses through the same code.

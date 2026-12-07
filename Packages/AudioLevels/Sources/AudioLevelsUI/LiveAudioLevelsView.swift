@@ -18,7 +18,7 @@ import SwiftUI
 /// the meter is decoration, and its motion is the whole of it.
 public struct LiveAudioLevelsView: View {
     /// How long bars take to settle when metering stops.
-    public static let restAnimation = Animation.easeOut(duration: 0.6)
+    public static let restEasing = AudioLevelsView.Easing(duration: 0.6)
 
     private let isActive: Bool
     private let displayBandCount: Int?
@@ -30,11 +30,16 @@ public struct LiveAudioLevelsView: View {
     private let autoGains: Bool
     private let source: () -> AsyncStream<AudioLevels>
 
-    @State private var levels: AudioLevels?
     @State private var isResting = true
-    @State private var autoGain = AutoGain()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if canImport(UIKit) && !os(watchOS)
+        /// Frames go straight to a layer through this, not through view state:
+        /// see `LevelMeterLayerView`.
+        @State private var surface = LevelMeterSurface()
+    #else
+        @State private var levels: AudioLevels?
+    #endif
 
     /// - Parameters:
     ///   - displayBandCount: Fold incoming frames to this many bars (see
@@ -67,17 +72,10 @@ public struct LiveAudioLevelsView: View {
 
     public var body: some View {
         if hidesForReducedMotion == false || reduceMotion == false {
-            AudioLevelsView(
-                levels: levels ?? .silent(bandCount: displayBandCount ?? AudioLevels.defaultBandCount),
-                style: style,
-                showsPeaks: showsPeaks,
-                barSpacing: barSpacing,
-                minimumBarHeight: minimumBarHeight,
-                animation: isResting ? Self.restAnimation : AudioLevelsView.defaultAnimation,
-            )
-            .task(id: isMetering) {
-                await meter()
-            }
+            meterView
+                .task(id: isMetering) {
+                    await meter()
+                }
         }
     }
 
@@ -85,18 +83,59 @@ public struct LiveAudioLevelsView: View {
         isActive && scenePhase == .active
     }
 
+    private var bandCount: Int {
+        displayBandCount ?? AudioLevels.defaultBandCount
+    }
+
+    #if canImport(UIKit) && !os(watchOS)
+        private var meterView: some View {
+            LevelMeterLayerRepresentable(
+                surface: surface,
+                configuration: .init(
+                    style: style,
+                    showsPeaks: showsPeaks,
+                    barSpacing: barSpacing,
+                    minimumBarHeight: minimumBarHeight,
+                ),
+            )
+            .accessibilityHidden(true)
+        }
+
+        private func show(_ levels: AudioLevels, easing: AudioLevelsView.Easing) {
+            surface.show(levels, showsPeaks: showsPeaks, easing: easing)
+        }
+    #else
+        private var meterView: some View {
+            AudioLevelsView(
+                levels: levels ?? .silent(bandCount: bandCount),
+                style: style,
+                showsPeaks: showsPeaks,
+                barSpacing: barSpacing,
+                minimumBarHeight: minimumBarHeight,
+                easing: isResting ? Self.restEasing : AudioLevelsView.defaultEasing,
+            )
+        }
+
+        private func show(_ levels: AudioLevels, easing _: AudioLevelsView.Easing) {
+            self.levels = levels
+        }
+    #endif
+
     private func meter() async {
         guard isMetering else {
             isResting = true
-            levels = levels.map { .silent(bandCount: $0.bands.count) }
+            show(.silent(bandCount: bandCount), easing: Self.restEasing)
             return
         }
         isResting = false
+        // Local, not view state: a write to `@State` on every frame is a view
+        // update on every frame.
+        var autoGain = AutoGain()
         // Ends when this task is cancelled (`isMetering` flipped, or the view
         // left the hierarchy), which ends the stream.
         for await frame in source() {
             let scaled = autoGains ? autoGain.apply(to: frame) : frame
-            levels = displayBandCount.map { scaled.resampled(to: $0) } ?? scaled
+            show(displayBandCount.map { scaled.resampled(to: $0) } ?? scaled, easing: AudioLevelsView.defaultEasing)
         }
     }
 }

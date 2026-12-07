@@ -51,6 +51,9 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   tinted and clear Home Screens and on the Mac desktop.
 
 ### Changed
+- **Now Playing is easier on the battery.** The level meter under the artwork moves
+  the same way, and with it on screen ShoutKit uses about a quarter of the processor
+  time it did.
 - **Station logos and Now Playing art stay downloaded.** Scrolling back to a
   station, or opening Now Playing again for the same art, reuses the image
   instead of fetching it every time. A download that fails is not remembered,
