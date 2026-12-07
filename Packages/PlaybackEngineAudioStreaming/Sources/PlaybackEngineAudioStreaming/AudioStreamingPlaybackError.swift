@@ -38,8 +38,8 @@ enum AudioStreamingPlaybackError {
         case .playerStartError,
              .engineFailure,
              .playerNotFound,
-             .fileStreamError(_),
-             .converterError(_),
+             .fileStreamError,
+             .converterError,
              .codecError:
             return PlaybackError.classifying(wrapped)
         }
