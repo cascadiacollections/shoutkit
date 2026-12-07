@@ -15,7 +15,7 @@ import SwiftUI
 ///
 /// Decorative by default (hidden from accessibility), because a meter repeats
 /// what a "playing" indicator already says. With Reduce Motion on it still
-/// draws, but jumps between frames instead of animating.
+/// draws, but jumps between frames instead of easing.
 public struct AudioLevelsView: View {
     public enum Style: Sendable, Hashable {
         /// Bars grow up from a baseline.
@@ -24,10 +24,24 @@ public struct AudioLevelsView: View {
         case mirrored
     }
 
+    /// How long the meter takes to ease out from one frame to the next.
+    public nonisolated struct Easing: Sendable, Equatable {
+        public var duration: TimeInterval
+
+        public init(duration: TimeInterval) {
+            self.duration = duration
+        }
+    }
+
     /// Tap engines on Apple platforms deliver about ten frames a second; easing
     /// each change over slightly longer than that interval turns steps into
     /// motion.
-    public static let defaultAnimation = Animation.easeOut(duration: 0.12)
+    public static let defaultEasing = Easing(duration: 0.12)
+
+    /// How often the meter redraws while it is moving. Thirty frames a second
+    /// reads as smooth for bars this size; the display's own rate (up to 120)
+    /// cost four times the main-thread work for no visible gain.
+    public static let frameInterval: TimeInterval = 1.0 / 30
 
     /// Bars are drawn at `level ^ displayExponent` of the available height. Real
     /// stations land mostly between 0.1 and 0.4 per band, which drawn linearly
@@ -35,17 +49,19 @@ public struct AudioLevelsView: View {
     /// to roughly a quarter to a half of full height and leaves silence at zero
     /// and full scale at full. Display only: the analysis and its golden
     /// vectors are unaffected (docs/audio-levels-spec.md, "Drawing").
-    public static let defaultDisplayExponent: Float = 0.6
+    public nonisolated static let defaultDisplayExponent: Float = 0.6
 
     private let levels: AudioLevels
     private let style: Style
     private let showsPeaks: Bool
     private let barSpacing: CGFloat
     private let minimumBarHeight: CGFloat
-    private let animation: Animation?
+    private let easing: Easing?
     private let displayExponent: Float
 
-    @State private var peakHold = PeakHold()
+    @State private var frames: LevelFrameBuilder
+    @State private var motion = LevelMotion()
+    @State private var isSettled = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
@@ -54,7 +70,7 @@ public struct AudioLevelsView: View {
         showsPeaks: Bool = true,
         barSpacing: CGFloat = 3,
         minimumBarHeight: CGFloat = 3,
-        animation: Animation? = defaultAnimation,
+        easing: Easing? = defaultEasing,
         displayExponent: Float = defaultDisplayExponent,
     ) {
         self.levels = levels
@@ -62,78 +78,70 @@ public struct AudioLevelsView: View {
         self.showsPeaks = showsPeaks
         self.barSpacing = barSpacing
         self.minimumBarHeight = minimumBarHeight
-        self.animation = animation
+        self.easing = easing
         self.displayExponent = displayExponent
+        _frames = State(initialValue: LevelFrameBuilder(showsPeaks: showsPeaks, displayExponent: displayExponent))
     }
 
     public var body: some View {
-        GeometryReader { proxy in
-            HStack(spacing: barSpacing) {
-                ForEach(levels.bands.indices, id: \.self) { band in
-                    bar(
-                        level: displayed(levels.bands[band]),
-                        peak: displayed(peakHold.peaks.indices.contains(band) ? peakHold.peaks[band] : 0),
-                        height: proxy.size.height,
-                    )
-                }
+        // One canvas on its own timeline, not a view per capsule animated by
+        // SwiftUI: see `LevelMotion` for what that cost. (`LiveAudioLevelsView`
+        // goes further where it can, and draws with Core Animation.) The timeline stops
+        // once the bars reach the newest frame, so a paused or silent meter
+        // schedules nothing.
+        TimelineView(.animation(minimumInterval: Self.frameInterval, paused: isSettled)) { timeline in
+            let frame = motion.frame(at: isSettled ? .distantFuture : timeline.date)
+            Canvas { context, size in
+                draw(frame, in: CGRect(origin: .zero, size: size), context: context)
             }
         }
-        .animation(reduceMotion ? nil : animation, value: levels)
-        .animation(reduceMotion ? nil : animation, value: peakHold)
         .onChange(of: levels, initial: true) { _, newLevels in
-            guard showsPeaks else { return }
-            // A silent frame means "at rest" — stopped, paused, reconnecting — so
-            // the caps drop with the bars rather than hanging where the music was.
-            if newLevels.bands.allSatisfy({ $0 == 0 }) {
-                peakHold = PeakHold(bandCount: newLevels.bands.count)
-            } else {
-                peakHold.update(with: newLevels)
-            }
+            frames.showsPeaks = showsPeaks
+            frames.displayExponent = displayExponent
+            let target = frames.frame(for: newLevels)
+            guard target != motion.target else { return }
+            motion.retarget(to: target, at: .now, easing: reduceMotion ? nil : easing)
+            isSettled = false
+        }
+        .task(id: motion.generation) {
+            // Stop the timeline when this move is over. A newer frame restarts
+            // the task, so during playback this never fires.
+            guard isSettled == false else { return }
+            try? await Task.sleep(for: .seconds(motion.duration + Self.frameInterval))
+            guard Task.isCancelled == false else { return }
+            isSettled = true
         }
         .accessibilityHidden(true)
     }
 
-    private func displayed(_ level: Float) -> CGFloat {
-        CGFloat(pow(min(1, max(0, level)), displayExponent))
+    private func draw(_ frame: LevelMotion.Frame, in rect: CGRect, context: GraphicsContext) {
+        let bars = LevelBarsLayout.path(
+            values: frame.bars,
+            style: style,
+            mark: .bars(minimumHeight: minimumBarHeight),
+            spacing: barSpacing,
+            in: rect,
+        )
+        context.fill(Path(bars), with: .foreground)
+        guard showsPeaks else { return }
+        let caps = LevelBarsLayout.path(
+            values: frame.caps,
+            style: style,
+            mark: .caps(height: capHeight),
+            spacing: barSpacing,
+            in: rect,
+        )
+        var capContext = context
+        capContext.opacity = 0.55
+        capContext.fill(Path(caps), with: .foreground)
     }
 
     private var capHeight: CGFloat {
-        max(1.5, minimumBarHeight * 0.6)
+        Self.capHeight(minimumBarHeight: minimumBarHeight)
     }
 
-    @ViewBuilder
-    private func bar(level: CGFloat, peak: CGFloat, height: CGFloat) -> some View {
-        switch style {
-        case .bars:
-            ZStack(alignment: .bottom) {
-                Capsule()
-                    .frame(height: max(minimumBarHeight, height * level))
-                if showsPeaks, peak > 0 {
-                    Capsule()
-                        .frame(height: capHeight)
-                        .opacity(0.55)
-                        .offset(y: -min(height - capHeight, height * peak))
-                }
-            }
-            .frame(height: height, alignment: .bottom)
-        case .mirrored:
-            ZStack {
-                Capsule()
-                    .frame(height: max(minimumBarHeight, height * level))
-                if showsPeaks, peak > 0 {
-                    let offset = min(height - capHeight, height * peak) / 2
-                    Capsule()
-                        .frame(height: capHeight)
-                        .opacity(0.55)
-                        .offset(y: -offset)
-                    Capsule()
-                        .frame(height: capHeight)
-                        .opacity(0.55)
-                        .offset(y: offset)
-                }
-            }
-            .frame(height: height)
-        }
+    static func capHeight(minimumBarHeight: CGFloat) -> CGFloat {
+        max(1.5, minimumBarHeight * 0.6)
     }
 }
 
