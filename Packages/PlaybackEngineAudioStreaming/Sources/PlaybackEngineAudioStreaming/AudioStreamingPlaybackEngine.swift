@@ -302,20 +302,6 @@ public final class AudioStreamingPlaybackEngine: RadioPlaybackEngine {
             }
         }
     }
-
-    /// Maps an AudioStreaming error to the app's typed `PlaybackError`. Unwraps
-    /// the one case (`.networkError(.failure)`) that carries a real `NSError`
-    /// first, since that is the only shape `PlaybackError.classifying` can read a
-    /// `URLError` code out of; everything else is classified on its
-    /// `localizedDescription`.
-    private static func classify(_ error: AudioPlayerError) -> PlaybackError {
-        let candidate: any Error = if case let .networkError(.failure(underlying)) = error {
-            underlying
-        } else {
-            error
-        }
-        return PlaybackError.classifying(candidate)
-    }
 }
 
 extension AudioStreamingPlaybackEngine: AudioPlayerDelegate {
@@ -371,7 +357,7 @@ extension AudioStreamingPlaybackEngine: AudioPlayerDelegate {
     public nonisolated func audioPlayerUnexpectedError(player: AudioPlayer, error: AudioPlayerError) {
         let generation = streamGeneration.withLock { $0 }
         executeOnMainActor(for: player) {
-            self.reportFailure(Self.classify(error), generation: generation)
+            self.reportFailure(AudioStreamingPlaybackError.classify(error), generation: generation)
         }
     }
 
