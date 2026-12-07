@@ -58,9 +58,9 @@ let package = Package(
         // dependabot `factory` group spans all of them for that reason, and this
         // directory is in its list.
         .package(url: "https://github.com/hmlongco/Factory.git", exact: "3.5.3"),
-        // 1.4.6 tags the fixes the `c5ce6c5a` revision pin was for, so this is
-        // `exact` again (DECISIONS.md, 2026-12-03).
-        .package(url: "https://github.com/dimitris-c/AudioStreaming.git", exact: "1.4.6"),
+        // 1.5.0 is the release that adds the opt-in AirPlay 2 output. Exact,
+        // upstream, not the Catalyst fork (DECISIONS.md, 2026-12-07).
+        .package(url: "https://github.com/dimitris-c/AudioStreaming.git", exact: "1.5.0"),
     ],
     targets: [
         .target(

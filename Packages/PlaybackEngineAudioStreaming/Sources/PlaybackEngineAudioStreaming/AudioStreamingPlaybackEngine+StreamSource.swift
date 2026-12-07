@@ -11,7 +11,7 @@ import Foundation
 // stream the source hands back, goes through `play(url:)` as before.
 
 extension AudioStreamingPlaybackEngine {
-    /// The format passed to `play(source:)`. AudioStreaming 1.4.6 ignores it and
+    /// The format passed to `play(source:)`. AudioStreaming 1.5.0 ignores it and
     /// decodes to the player's own rate; it is still passed at that same rate
     /// so the two cannot drift if a later release starts reading it again.
     static func streamOutputFormat(sampleRate: Double) -> AVAudioFormat {

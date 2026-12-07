@@ -5,10 +5,16 @@ import Foundation
 import Playback
 
 /// The engine's `AudioTapPlugin` attach point: one AudioStreaming
-/// `frameFiltering` entry, which taps the main mixer while it has at least one
-/// entry, dispatching every rendered buffer to `audioTaps` on a non-main thread.
-/// The mixer is after the equalizer and the volume ramp, so plug-ins see what
-/// the listener hears, fade-in included.
+/// `frameFiltering` entry, dispatching buffers to `audioTaps` off the main
+/// thread.
+///
+/// On the output-unit path the entry taps the main mixer, after the equalizer
+/// and the volume ramp, so plug-ins see the fade-in. On Mac Catalyst the
+/// player is the 1.5.0 sample-buffer renderer. There the same entry is fed
+/// the audio as it is heard, from buffers taken before the renderer's volume,
+/// so the fade-in (and AirPlay's own volume) is not in them. Removing the
+/// entry from the main thread while a buffer is in the callback is safe as of
+/// 1.5.0: the entries lock is not held across `removeTap`.
 ///
 /// Measured on macOS with KEXP: the tap delivers 4410-frame, 2-channel,
 /// deinterleaved Float32 buffers at 44.1 kHz — about ten a second — even though

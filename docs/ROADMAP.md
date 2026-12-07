@@ -310,7 +310,7 @@ they are not exclusive:
   2026-09-06.
 - Self-hosted static libogg/libvorbis xcframeworks. The evaluation issue (#124) is closed
   by #154: parked (see `DECISIONS.md`, 2026-08-07). AudioStreaming no longer resolves the
-  sbooth 0.1.2 packages; 1.4.6 vendors dynamic xcframeworks from its own
+  sbooth 0.1.2 packages; 1.5.0 vendors dynamic xcframeworks from its own
   AudioXCFrameworks 1.0.0 fork (libogg 1.3.6, libvorbis 1.3.7). Replacing those with
   static builds still means a fork or a binary-target override. Revisit if app size or
   the provenance concession actually bites.

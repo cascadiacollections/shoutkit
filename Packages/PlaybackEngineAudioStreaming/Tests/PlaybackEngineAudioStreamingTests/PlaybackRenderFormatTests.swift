@@ -1,3 +1,4 @@
+import AudioStreaming
 @testable import PlaybackEngineAudioStreaming
 import Testing
 
@@ -14,6 +15,14 @@ struct PlaybackRenderFormatTests {
     ])
     func `only music playback rates are adopted`(hardware: Double, expected: Double) {
         #expect(PlaybackRenderFormat.outputSampleRate(matching: hardware) == expected)
+    }
+
+    @Test func `the airplay renderer is mac catalyst only`() {
+        #if targetEnvironment(macCatalyst)
+            #expect(PlaybackRenderFormat.audioOutputMode == .renderer)
+        #else
+            #expect(PlaybackRenderFormat.audioOutputMode == .remoteIO)
+        #endif
     }
 
     @Test(arguments: [44100.0, 48000.0, 96000.0])

@@ -83,6 +83,10 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **AirPlay from the Mac.** Choosing an AirPlay speaker in the Mac app could leave
+  playback silent, and several speakers at once could not play. The Mac version now
+  uses an output that takes part in AirPlay 2. Track titles follow the audio you hear.
+  iPhone, iPad and Apple TV are unchanged.
 - **A station played on two devices before they sync stays in Recently Played.** If one
   device had played it again in the meantime, each device could keep its own copy and delete
   the other's, and the station disappeared from recents on both. The newest play time and
@@ -103,7 +107,7 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 - **Switching stations no longer risks crashing while the previous player is torn down.**
   A live stream that advertises a length shorter than its own header no longer does
   either, and a reconnect whose first request fails is retried. The fixes are in
-  AudioStreaming 1.4.6, which the playback engine now uses.
+  AudioStreaming 1.5.0, which the playback engine now uses.
 - **Background refresh is not reported as failed when only the station list fails.**
   A directory error while fetching popular stations marked the whole background wake as
   failed, even when your favorites and the Quick Play widget had refreshed. iOS uses that
