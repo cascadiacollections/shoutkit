@@ -1,5 +1,17 @@
 # Decisions
 
+## 2026-12-06 (the playing indicator is animated by Core Animation, and costs nothing behind a sheet)
+
+Profiled on an iPhone 18 Pro (iOS 27.3, Release with `Shipping.xcconfig`), streaming in the foreground with Show Visualizer off so nothing else moved: the main thread still used 2 to 3.5% of a core, on Listen Now and with Now Playing covering it alike. It was `PlayingIndicator`, the three bars over the playing station's artwork.
+
+It was a `TimelineView(.animation(minimumInterval: 0.12))`, so about eight SwiftUI updates a second, each a graph update, a layout pass and a commit that takes a few milliseconds in this view tree. The 2026-08-03 change pauses it when the scene is not active. A sheet does not make the scene inactive, so with Now Playing open, which is where a listener with the screen on mostly is, it kept ticking under the sheet where nobody could see it.
+
+`PlayingIndicator` now hosts `PlayingIndicatorBarsView`: three layers, each with one repeating, auto-reversing `CABasicAnimation` on its height, offset in time so the bars are never in step. The render server runs them, and this process does nothing per frame, visible or covered. Measured: main thread 0.0% in the same runs, whole process 3.7 to 4.4% down to 0.45%.
+
+- **Same motion, to the eye.** The period (about 1.05 s) and the stagger between bars are the old sine's. The curve is ease-in-out between 4 and 14 points, which follows a sine closely.
+- **Animations are put back when the view returns to a window.** Core Animation removes them when a view leaves its window or the app is backgrounded. A test covers pause, resume and leaving the window.
+- **Still rests** when the caller isn't playing, under Reduce Motion, and when the scene isn't active.
+
 ## 2026-12-06 (duplicate recents keep the same row on every device: schema version 3)
 
 **`RecentStation` has a new optional attribute, `syncID`, and the duplicate-recents merge keeps the row with the smallest one.** The 2026-12-05 entry fixed the favorites half of this and left recents, because nothing on a `RecentStation` was immutable. The merge kept the most recently played row, but `playedAt` changes on every play: a device that played the station again before the other device's row arrived thinks its own row is newest, the other device thinks the opposite, each deletes the other's, and both deletes sync. `syncID` is a random UUID string written once at insert (the initializer's default) and never changed, so every device ranks the rows the same way. The kept row then takes the newest play's `playedAt`, hidden flag and station details from whichever copy had them, and the sum of the play counts, so the result reads as the old merge's did. `LibraryStore.logRecent` collapses through the same code.
