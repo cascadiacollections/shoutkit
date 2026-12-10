@@ -115,6 +115,24 @@ struct DiagnosticsPayloadStoreTests {
         #expect(try store.metricPayloadSummaries(limit: 1).isEmpty)
     }
 
+    @Test func `ignores a histogram whose bucket counts do not fit an Int`() throws {
+        let store = try DiagnosticsPayloadStore.inMemory()
+        for counts in [[1e19], [1e308, 1e308]] {
+            let payload = try JSONSerialization.data(withJSONObject: [
+                "applicationLaunchMetrics": [
+                    "histogrammedTimeToFirstDraw": [
+                        "bucketStartTimes": Array(repeating: 0, count: counts.count),
+                        "bucketEndTimes": Array(repeating: 1, count: counts.count),
+                        "bucketCounts": counts,
+                    ],
+                ],
+            ])
+            try store.persist(metricPayloads: [payload], diagnosticPayloads: [], receivedAt: Date())
+        }
+
+        #expect(try store.metricPayloadSummaries(limit: 2).isEmpty)
+    }
+
     @Test func `summarizes the newest metric payloads first`() throws {
         let store = try DiagnosticsPayloadStore.inMemory()
         let now = Date()

@@ -83,6 +83,10 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **Two crashes on malformed input.** A MetricKit report with a launch histogram whose
+  sample counts don't fit in an integer crashed the app when it arrived, and again each
+  time saved reports were read. Such a histogram is now skipped. A stream whose
+  metadata interval changes to a smaller one mid-stream no longer crashes playback.
 - **AirPlay from the Mac.** Choosing an AirPlay speaker in the Mac app could leave
   playback silent, and several speakers at once could not play. The Mac version now
   uses an output that takes part in AirPlay 2. Track titles follow the audio you hear.

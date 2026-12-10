@@ -211,10 +211,14 @@ enum DiagnosticsMetricSummaryExtractor {
                 totalSamples += count
             }
 
-            guard totalSamples > 0 else { return nil }
+            // `Int(_:)` traps on a count past Int.max or a sum that overflowed
+            // to infinity, and a stored payload is parsed again on every read.
+            guard totalSamples > 0,
+                  let sampleCount = Int(exactly: totalSamples.rounded())
+            else { return nil }
             return HistogramSummary(
                 meanMilliseconds: (weightedTotal / totalSamples) * multiplier,
-                sampleCount: Int(totalSamples.rounded()),
+                sampleCount: sampleCount,
             )
         }
 

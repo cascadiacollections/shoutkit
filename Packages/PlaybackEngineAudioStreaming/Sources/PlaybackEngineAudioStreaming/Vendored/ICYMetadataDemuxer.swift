@@ -3,7 +3,8 @@
 //  `MetadataStreamProcessor.swift` and
 //  `MetadataParser.swift`, which are `internal` there and so can't be referenced
 //  (DECISIONS.md, 2026-11-14). Changes: a value type with no delegate or
-//  `AnyParser`, and parsed metadata returned instead of called back.
+//  `AnyParser`, parsed metadata returned instead of called back, and a changed
+//  metadata step resets the position.
 //
 //  Original: Created by Dimitrios Chatzieleftheriou on 28-29/05/2020.
 //  Copyright © 2020 Decimal. All rights reserved.
@@ -33,8 +34,15 @@ struct ICYMetadataDemuxer {
         metadataStep > 0
     }
 
+    /// A new step starts a new stream: the old position counts against the
+    /// old interval. Without the reset, a step below the audio bytes already
+    /// read made `process` append a negative count and trap.
     mutating func setMetadataStep(_ step: Int) {
-        metadataStep = max(0, step)
+        let step = max(0, step)
+        if step != metadataStep {
+            reset()
+        }
+        metadataStep = step
     }
 
     mutating func reset() {

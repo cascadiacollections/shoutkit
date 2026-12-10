@@ -41,6 +41,17 @@ struct ICYMetadataDemuxerTests {
         #expect(result.metadata.isEmpty)
     }
 
+    @Test func `a smaller step mid-stream starts over instead of trapping`() {
+        var demuxer = ICYMetadataDemuxer()
+        demuxer.setMetadataStep(16)
+        _ = demuxer.process(audio.prefix(10))
+        demuxer.setMetadataStep(4)
+        let stream = icyStream(step: 4, audio: audio.prefix(8), titles: ["Artist - Next"])
+        let result = demuxer.process(stream)
+        #expect(result.audio == audio.prefix(8))
+        #expect(result.metadata.compactMap { $0["StreamTitle"] } == ["Artist - Next"])
+    }
+
     @Test func `audio and metadata separate, whatever the chunking`() {
         let stream = icyStream(step: 16, audio: audio, titles: ["Artist - One", "", "Artist - Two"])
         for chunkSize in [1, 3, 7, 16, 17, stream.count] {
