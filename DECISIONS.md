@@ -1,5 +1,11 @@
 # Decisions
 
+## 2026-12-12 (rebasing #298 keeps AudioStreaming 1.5.0)
+
+**The fork patch does not apply on top of the release.** Replaying `7e0ce88` onto `83dd4b5` conflicts in `Package.swift`, the three `Package.resolved` files, `AudioStreamingPlaybackEngine`, `AudioStreamingPlaybackEngine+Session`, `CHANGELOG.md`, `THIRD_PARTY_LICENSES.md`, and this file. That commit pins `KevinTCoughlin/AudioStreaming` at `b6b34843` and builds the Catalyst player with `outputMode: .sampleBufferRenderer(maxBufferedSeconds: 4)`. The later pin on the pull request, `f514c49e`, is the same fork rebased onto upstream `c5ce6c5a`.
+
+**The tree stays on the 2026-12-07 pin.** Upstream 1.5.0 is that Catalyst output: `PlaybackRenderFormat.audioOutputMode` is `.renderer` on Mac Catalyst and `.remoteIO` on iOS and tvOS, and `playerConfiguration` passes it with the route sample rate. #316 is the change that landed it, and its entry says #298's fork does not land. The fork revision does not have `outputSampleRate` or `AudioPlayerOutputMode.renderer`, which `PlaybackRenderFormat.playerConfiguration` calls. Keeping the fork would also drop the route-rate rebuild and the route-loss report during a reconnect. The TestFlight workflow and docs from #318 stay as they are on main. The replayed commit changes nothing else, so it is not kept. The level-meter wording in that commit's changelog (the meter running ahead of the audio) is the fork's behavior; 1.5.0 reports frames as they are heard, which is what the changelog on main already says.
+
 ## 2026-12-12 (a manual Actions workflow can sign and upload to TestFlight)
 
 **Xcode Cloud still uploads pushes to `main`.** The post-clone gate, the App Store Connect file rule, and Apple-managed signing are unchanged. `release.yml` still only drafts a GitHub Release.
