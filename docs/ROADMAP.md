@@ -207,12 +207,14 @@ Everything gating a public listing that isn't distribution mechanics. **Moved fr
 "Now" on 2026-08-13**, when the argument was that a feature round added to software nobody
 could install was the wrong next move. A public TestFlight beta has since gone out by hand
 (`docs/TESTFLIGHT.md`, 0.5.1 (31), 2026-10-25). The unchecked items below are still open.
-`release.yml` still does not sign or upload.
+`release.yml` still does not sign or upload. A manual TestFlight workflow does, once the
+signing secrets in `docs/RELEASING.md` are set.
 
 - [x] Release-process doc — `docs/RELEASING.md`, written 2026-08-13 (#169) and extended
-      since. A cut is a draft GitHub Release from a CHANGELOG section. GitHub Actions still
-      does not sign or upload. TestFlight uploads are the Xcode Cloud workflow on `main`
-      (#229); a push that does not change the app does not upload.
+      since. A cut is a draft GitHub Release from a CHANGELOG section. Pushes still upload
+      from the Xcode Cloud workflow on `main` (#229); a push that does not change the app
+      does not upload. A manual GitHub Actions archive is `testflight.yml`; it does nothing
+      until the signing secrets in `docs/RELEASING.md` are set.
 - [x] Version numbering reconciled (#169). On 2026-08-13 the phone app read `0.2.0` while
       the watch and tvOS targets read `0.3.0`, which fails App Store validation for an
       embedded watch app. All twelve `MARKETING_VERSION` sites were set to `0.4.0` together.

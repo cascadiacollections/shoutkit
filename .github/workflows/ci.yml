@@ -114,6 +114,10 @@ jobs:
           persist-credentials: false
       - name: Check which pushes should upload to TestFlight
         run: .github/scripts/testflight-changes.sh --self-test
+      # The manual archive/upload script. Ubuntu runs the input checks and
+      # the workflow-shape checks; it does not archive or talk to Apple.
+      - name: Check the TestFlight archive script
+        run: .github/scripts/testflight-archive.sh --self-test
 
   # The marketing-site promo window is a date check in plain HTML. It runs here,
   # on a free Linux runner, rather than on the billed mac job that publishes the
@@ -857,13 +861,10 @@ jobs:
         run: |
           grep -E "(error|fatal error): " build-release.log | sort -u | head -10 | sed 's/^/::error::/' || true
 
-      # The watch app is a separate top-level target, not an extension embedded
-      # in Holmdel: it is absent from Holmdel's `dependencies` and from its
-      # Embed Foundation Extensions phase (which carries HolmdelWidgets.appex
-      # and nothing else). So the Holmdel scheme never compiles it, and until
-      # this step the watch app and its complication — ~670 lines across
-      # HolmdelWatchApp and HolmdelWatchWidgets — could break without any
-      # check going red. Built via its own shared scheme, added alongside this.
+      # Holmdel embeds the watch app (Embed Watch Content, iOS only) and the
+      # Debug build job checks that payload. This step still compiles the
+      # watch scheme against the watchOS Simulator SDK. tvOS is not embedded
+      # and is not part of an iOS archive.
       #
       # `generic/platform=watchOS Simulator`: this is a compile check, not a
       # test run, so it needs no booted device and no runtime lookup.

@@ -8,4 +8,6 @@ Use the existing **External beta** group. External testers need a build approved
 
 Routine builds reach TestFlight from the Xcode Cloud workflow on `main`. A push that only changes GitHub Actions, docs, or the marketing site does not upload. The path list, the App Store Connect file rule, and the manual-start override are in `docs/RELEASING.md`. The archive steps above are how a build is cut by hand when it has to be external-eligible, or when that workflow was skipped.
 
+The same archive can be run from GitHub Actions: Actions → **TestFlight**, on `main`. Leave **upload** unchecked to stop after the signed IPA. Check it, and set **build_number** above every build of this version already in App Store Connect, to upload. The five repository secrets are listed in `docs/RELEASING.md`. The workflow archives the Holmdel scheme only. tvOS (`com.cascadiacollections.holmdel.tv`, scheme `HolmdelTVApp`) is a separate App Store Connect app and is not part of that run. On a Mac that is signed in to Xcode, `.github/scripts/testflight-archive.sh archive` is the same steps; the `xcodebuild` command above still works.
+
 Initial external-eligible upload: version **0.5.1 (31)**, archived from `965dc6d` and uploaded on October 25, 2026. The review contact is configured privately in App Store Connect.

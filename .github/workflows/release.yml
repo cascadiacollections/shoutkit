@@ -2,9 +2,9 @@ name: Release
 
 # Tag-triggered: push a `vX.Y.Z` tag once CHANGELOG.md has a matching
 # `## [X.Y.Z]` section (i.e. after moving entries out of `[Unreleased]`).
-# This only drafts a GitHub Release from that section — it does not sign,
-# archive, or upload to TestFlight, since that needs Apple signing secrets
-# that aren't configured in this repo yet.
+# This only drafts a GitHub Release from that section. It does not sign,
+# archive, or upload. The manual TestFlight archive is testflight.yml
+# (docs/RELEASING.md). Signing secrets stay out of this workflow.
 #
 # A tag on a commit whose message contains `[skip ci]` does not trigger this
 # workflow: GitHub reads the tagged commit's message on tag pushes too. Run it
