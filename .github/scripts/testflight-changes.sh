@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Decide whether a push should produce a TestFlight build.
 #
-# Xcode Cloud is what archives Holmdel and uploads it. Its start condition
-# lives in App Store Connect, not in this repo, and today it fires on every
-# push to main — including Dependabot workflow bumps, docs, and the marketing
-# site. ci_scripts/ci_post_clone.sh calls `gate` after clone and stops that
-# run before the archive when every changed path is non-shipping. The
-# App Store Connect file rule (see docs/RELEASING.md) is what keeps the run
+# Xcode Cloud is what archives Holmdel on a push to main and uploads it.
+# Its start condition lives in App Store Connect, not in this repo, and today
+# it fires on every push to main — including Dependabot workflow bumps, docs,
+# and the marketing site. ci_scripts/ci_post_clone.sh calls `gate` after clone
+# and stops that run before the archive when every changed path is non-shipping.
+# The App Store Connect file rule (see docs/RELEASING.md) is what keeps the run
 # from starting at all; this script is the check that still works before
 # that setting is changed, and the one CI can execute.
+#
+# .github/workflows/testflight.yml is a separate, manual archive. It does not
+# call this gate. A docs-only commit still does not upload from Xcode Cloud.
 #
 # A path is non-shipping only when it matches the list below. Anything else
 # — app sources, Packages/ (including tests, DocC, and Package.resolved),
@@ -200,7 +203,8 @@ gate() {
   echo "Changed files:"
   printf '  %s\n' "${changed_paths[@]}"
   echo "To force an upload, start or rebuild the workflow in Xcode"
-  echo "or App Store Connect, or push a commit message containing"
+  echo "or App Store Connect, run the TestFlight workflow in GitHub"
+  echo "Actions (docs/RELEASING.md), or push a commit message containing"
   echo "[testflight]."
   echo "============================================================"
   exit 1

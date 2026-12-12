@@ -28,7 +28,11 @@ In order, once the branch that carries this section is merged:
    post-clone hook stamps `GIT_COMMIT_SHA`. Xcode Cloud numbers its archives from its own
    counter rather than the committed `CURRENT_PROJECT_VERSION`, so check in its workflow
    settings that the next build number is above 31 before the first upload of 0.5.1.
-   Confirm Settings → About on the uploaded build reads `0.5.1 (N) · <sha>`.
+   To archive from GitHub Actions instead, run **TestFlight** on `main` with `build_number`
+   above 31 and **upload** checked (see "TestFlight uploads (GitHub Actions)" below).
+   That number has to be higher than both TestFlight and the Xcode Cloud counter, or
+   App Store Connect rejects it as a duplicate. Confirm Settings → About on the uploaded
+   build reads `0.5.1 (N) · <sha>`.
 5. **In App Store Connect:** rename the record from "Squan" to "ShoutKit", fill in the
    listing from `docs/APP_STORE_LISTING.md`, add screenshots taken from that build, and
    submit for review.
@@ -183,12 +187,13 @@ Still to do in App Store Connect, by hand:
 `release.yml` is triggered by pushing a `v*.*.*` tag. It does exactly one thing: extract the
 matching section from `CHANGELOG.md` and open a **draft** GitHub Release with it as the body.
 
-It does **not** sign, archive, upload to TestFlight, or submit to the App Store. Its own
-header says so, and the reason is that no Apple signing secrets are configured in GitHub
-Actions. Cutting the GitHub release publishes notes and a source tag. The binary testers
-install is the Xcode Cloud archive described under "TestFlight uploads" below. A one-off
-archive from Xcode Organizer still works, and is what `docs/TESTFLIGHT.md` walks through
-when a build has to be external-eligible by hand.
+It does **not** sign, archive, upload to TestFlight, or submit to the App Store. Cutting
+the GitHub release publishes notes and a source tag. The binary testers install is still
+the Xcode Cloud archive described under "TestFlight uploads" below, unless someone runs
+the manual **TestFlight** workflow. A one-off archive from Xcode Organizer still works,
+and is what `docs/TESTFLIGHT.md` walks through when a build has to be external-eligible
+by hand. The same archive can be made from a Mac with
+`.github/scripts/testflight-archive.sh`, which is what the Actions workflow runs.
 
 App Store submission, build numbers, and the version/tag check are still open. See
 "What's still missing" below.
@@ -315,9 +320,9 @@ To force a build anyway:
 - A commit message containing `[testflight]` or `[ci build]`. This only changes
   the post-clone script. It cannot start a run the file rule suppressed.
 
-GitHub Actions has no TestFlight workflow to dispatch: Actions has no Apple
-signing credentials, and adding a `workflow_dispatch` that cannot upload would
-not put a build in front of testers.
+GitHub Actions can archive and upload only when someone runs the **TestFlight**
+workflow by hand. It does not run on a push. The secrets it needs are below,
+under "TestFlight uploads (GitHub Actions)", and they are not stored in the repo.
 
 ### What to set in App Store Connect
 
@@ -383,19 +388,134 @@ After this lands on `main`:
 - Manual Start on a docs-only tip still archives. The log says
   `TestFlight gate: manual start; building.`
 
+## TestFlight uploads (GitHub Actions)
+
+`.github/workflows/testflight.yml` archives the **Holmdel** scheme for
+`generic/platform=iOS`, Release, with `HolmdelApp/Config/Shipping.xcconfig`
+applied the same way a hand archive and Xcode Cloud do. The watch app is
+embedded (`Watch/HolmdelWatchApp.app`, companion id
+`com.cascadiacollections.holmdel`), and so are `HolmdelWidgets.appex` and
+`HolmdelWatchWidgets.appex`. **tvOS is not part of this run.** It is scheme
+`HolmdelTVApp`, bundle `com.cascadiacollections.holmdel.tv`, and a separate
+App Store Connect app. Mac Catalyst is a destination of the Holmdel scheme
+and is not in a `generic/platform=iOS` archive; whether a store build offers
+the Mac app is still the open question above.
+
+The workflow is `workflow_dispatch` only. It does not run on push or on a
+pull request. The job runs on the `xcode-27` runner (the deployment target
+is iOS 26; that label is billed) and only for `main` or a `v*` tag. Dispatch
+it from **main**, after the file on main is the one you have read: the
+workflow file is the code that receives the signing secrets, so a run from
+an unreviewed branch would hand those secrets to that branch's copy.
+
+**upload** defaults to off. An unchecked run still signs: it creates or
+downloads provisioning profiles and exports an IPA. It does not upload that
+IPA, and the IPA is not saved as a GitHub artifact (this repository is
+public). A checked run uploads with `xcrun altool` (or `iTMSTransporter` if
+`altool` is gone). It does not submit the build for Beta App Review and does
+not add it to the External beta group. That stays the hand step in
+`docs/TESTFLIGHT.md`.
+
+**build_number** is required when upload is checked. It is passed to that
+archive as `CURRENT_PROJECT_VERSION` and is not committed. The tree stays at
+`2`. Use an integer higher than every build of this marketing version already
+in App Store Connect, including whatever Xcode Cloud's counter has reached.
+TestFlight had **0.5.1 (31)** on 2026-10-25; the counter may have moved since.
+
+`GIT_COMMIT_SHA` is the seven-character (or longer, if git needs it) commit
+the runner checked out, passed on the `xcodebuild` command line. Settings →
+About should read `0.5.1 (N) · <sha>`.
+
+### Secrets
+
+Repository Actions secrets on `cascadiacollections/shoutkit`. Organization
+secrets work too if they are granted only to this repository. Do not put
+these in `HolmdelApp/Config/Secrets.xcconfig` (that file is the SHOUTcast
+developer key) and do not commit them.
+
+| Secret | Required | What to paste |
+|---|---|---|
+| `APP_STORE_CONNECT_API_KEY_ID` | yes | The key's Key ID, 10 characters. |
+| `APP_STORE_CONNECT_ISSUER_ID` | yes | The Issuer ID at the top of the App Store Connect API page. A UUID. |
+| `APP_STORE_CONNECT_API_KEY_P8` | yes | The `.p8` file, including the `BEGIN PRIVATE KEY` and `END PRIVATE KEY` lines. If a paste drops the newlines, paste base64 of the file instead. |
+| `APPLE_DISTRIBUTION_CERTIFICATE_P12_BASE64` | yes | Base64 of the Apple Distribution `.p12` for team `9L45FNA7XM`. |
+| `APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD` | yes | The password set when that `.p12` was exported. One line. An empty password is treated as a missing secret. |
+
+Create the API key in App Store Connect → Users and Access → Integrations →
+App Store Connect API → Team Keys. Role **App Manager** or **Admin**. A
+Developer key can upload and cannot create the profiles this workflow asks
+Xcode to download. Download the `.p8` once; Apple will not show it again.
+
+The `.p12` is required because Apple does not keep the private key of a
+distribution certificate that was created on a Mac, and this team already has
+one (the TestFlight builds were signed with it). The workflow imports it into
+a temporary keychain and deletes the keychain, the `.p12`, and the `.p8` at
+the end of the job, including when the archive fails. It does not create a
+new distribution certificate. Provisioning profiles are not a secret: one
+profile cannot cover the app, the widget, the watch app, and the watch
+widget, and `-allowProvisioningUpdates` with the API key creates or downloads
+them. The App IDs already exist; they are the ones Xcode Cloud signs:
+
+- `com.cascadiacollections.holmdel`
+- `com.cascadiacollections.holmdel.Widgets`
+- `com.cascadiacollections.holmdel.watch`
+- `com.cascadiacollections.holmdel.watch.widgets`
+
+Export the certificate from Keychain Access on a Mac that has the Apple
+Distribution private key (My Certificates → Apple Distribution → export
+`.p12`, and set a password). Then:
+
+```sh
+base64 -i Distribution.p12 | pbcopy
+```
+
+Clear the clipboard after the secret is saved. To base64 the `.p8` instead of
+pasting it raw: `base64 -i AuthKey_XXXXXXXXXX.p8 | pbcopy`.
+
+### Running it
+
+Actions → **TestFlight** → Run workflow, branch **main**.
+
+- Leave **upload** unchecked to sign and export only.
+- Check **upload** and set **build_number** to send the IPA to App Store
+  Connect.
+
+On a Mac that is already signed in to Xcode, the same script uses the login
+keychain and does not need the GitHub secrets:
+
+```sh
+.github/scripts/testflight-archive.sh archive
+BUILD_NUMBER=32 .github/scripts/testflight-archive.sh archive
+BUILD_NUMBER=32 UPLOAD=1 \
+  ASC_KEY_ID=XXXXXXXXXX \
+  ASC_ISSUER_ID=00000000-0000-0000-0000-000000000000 \
+  ASC_KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_XXXXXXXXXX.p8" \
+  .github/scripts/testflight-archive.sh archive
+```
+
+The hand `xcodebuild archive` invocation in `docs/TESTFLIGHT.md` still works.
+Output goes to `build-archives/testflight/`, which is gitignored.
+
+Until the five secrets above are set, a run fails in the preflight and does
+not upload.
+
 ## What's still missing
 
 Tracked here rather than in `docs/ROADMAP.md` because these are release *mechanics*, and the
 roadmap has a habit of drifting on things nobody re-checks:
 
-- **No Apple signing secrets in GitHub Actions, so Actions does not upload.** TestFlight
-  uploads are the Xcode Cloud workflow above, using Apple-managed signing. App Store
-  submission is still a separate step. A one-off Organizer archive is still how a build is
-  made external-eligible by hand (`docs/TESTFLIGHT.md`).
+- **The five signing secrets are not in the repo.** `testflight.yml` fails its preflight
+  until they are set on the repository (see "TestFlight uploads (GitHub Actions)" above).
+  Xcode Cloud, with Apple-managed signing, is still what uploads a push to `main`. The
+  Actions workflow does not submit for Beta App Review or for the App Store. A one-off
+  Organizer archive is still how a build is made external-eligible by hand
+  (`docs/TESTFLIGHT.md`).
 - **No `CURRENT_PROJECT_VERSION` (build number) automation.** It is defined once at the
-  project level (`2` as of 2026-11-01) and still has to be incremented by hand. TestFlight
-  already has 0.5.1 (31), so the next upload of that version must be build 32 or higher.
-  The committed `2` is behind the upload on purpose; see the checklist above.
+  project level (`2` as of 2026-11-01) and still has to be incremented by hand. The
+  TestFlight workflow takes the number as an input for that archive and does not commit
+  it. TestFlight already has 0.5.1 (31), so the next upload of that version must be
+  build 32 or higher. The committed `2` is behind the upload on purpose; see the
+  checklist above.
 - **iPhone icon is in place; watch and tvOS icons were not part of that swap.**
 - **The tag-vs-`MARKETING_VERSION` check fails on a mismatch** (2026-12-05).
   `.github/scripts/check-marketing-version.sh` runs on every PR (every target agrees) and in

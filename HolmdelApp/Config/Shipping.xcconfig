@@ -16,6 +16,8 @@
 //     Xcode's Product > Archive does not read it unless Xcode itself was
 //     launched with the variable set.
 //   - GitHub CI's Release build, so the Pulse gate inspects what ships.
+//   - The manual TestFlight workflow (.github/workflows/testflight.yml),
+//     which points XCODE_XCCONFIG_FILE here before xcodebuild archive.
 //
 // Release and Beta only. Debug, tests, and `swift test` stay at their defaults.
 SWIFT_OPTIMIZATION_LEVEL[config=Release] = -Osize

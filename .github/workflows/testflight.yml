@@ -1,0 +1,97 @@
+name: TestFlight
+
+# Manual signed archive of the iOS app (watch companion embedded), and an
+# optional upload to TestFlight.
+#
+# workflow_dispatch only. Do not add push, pull_request, or a schedule: this
+# job uses the billed xcode-27 runner and, once secrets exist, can publish a
+# build. Pushes to main still upload from Xcode Cloud (docs/RELEASING.md).
+# tvOS is a separate app and is not archived here.
+#
+# The job refuses every ref except main and version tags, so dispatching it
+# from another branch does nothing. Run it from main after the file on main
+# is the one you have read. A branch's workflow is the code that receives
+# the signing secrets.
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload the signed IPA to TestFlight. Leave unchecked to archive and sign only."
+        type: boolean
+        default: false
+      build_number:
+        description: "CFBundleVersion integer. Required when uploading. Must be higher than every build of this version already in App Store Connect. Leave empty to keep the committed number."
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    name: Sign and upload
+    # The workflow file on an untrusted ref would receive the signing secrets.
+    # main and version tags are the refs this file is allowed to run on.
+    if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same selection as the Release compile: an archive does not load a
+      # simulator runtime, so the newest Xcode on the image is the one that
+      # matches the iOS 26 deployment target. The simulator job pins a
+      # runtime on purpose; this one does not.
+      - name: Select latest Xcode
+        id: toolchain
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer"
+          xcodebuild -version
+          echo "id=$(xcodebuild -version | shasum -a 256 | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache SwiftPM clones and binary artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            DerivedData/SourcePackages
+          key: spm-app-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Holmdel.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            spm-app-${{ steps.toolchain.outputs.id }}-
+
+      - name: Archive, sign, and maybe upload
+        env:
+          REQUIRE_SIGNING: "1"
+          UPLOAD: ${{ inputs.upload }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          APPLE_DISTRIBUTION_P12_BASE64: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_P12_BASE64 }}
+          APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+        run: .github/scripts/testflight-archive.sh archive
+
+      # Runs even when archive fails or the job is cancelled (SIGTERM). The
+      # script also deletes this material on the way out; this step is the
+      # backstop for a killed process. It does not receive the secrets.
+      - name: Remove signing material
+        if: always()
+        run: |
+          set +e
+          if [ -x .github/scripts/testflight-archive.sh ]; then
+            .github/scripts/testflight-archive.sh cleanup-signing
+          fi
+          if command -v security >/dev/null 2>&1; then
+            security delete-keychain "${RUNNER_TEMP}/shoutkit-signing/shoutkit-signing.keychain-db" || true
+            security default-keychain -s "${HOME}/Library/Keychains/login.keychain-db" || true
+          fi
+          rm -rf "${RUNNER_TEMP}/shoutkit-signing" "${RUNNER_TEMP}/private_keys" "${RUNNER_TEMP}/distribution.p12"
+          exit 0
