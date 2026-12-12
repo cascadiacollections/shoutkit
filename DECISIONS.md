@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-12 (Linux CI rejects shipping configs that bloat the binary)
+
+`ENABLE_TESTABILITY = YES` passes `-enable-testing` to swiftc. That is what the Debug configuration is for: the project-level Debug build settings turn it on, which is what lets a test reach an internal symbol. The same flag on Release, Beta, or any other configuration keeps internal symbols reachable and blocks optimizations that shrink the binary. It still builds. `STRIP_INSTALLED_PRODUCT` defaults to YES, which strips the symbol table when the product is installed. Setting it to NO leaves those symbols in a shipping archive. Debug may set NO; that is the old Xcode Debug template, and it does not change what an archive installs. Leaving the setting unset is also fine, which is what this tree does.
+
+Neither mistake shows up in the per-PR Debug simulator job. The Release compile that would carry the larger binary runs on `main`, on the billed `xcode-27` runner, and it does not measure size. `.github/scripts/check-release-build-settings.py` reads `HolmdelApp/Holmdel.xcodeproj/project.pbxproj` and `HolmdelApp/Config/*.xcconfig` as text. `ENABLE_TESTABILITY = YES` and `STRIP_INSTALLED_PRODUCT = NO` fail the job unless they are scoped to Debug: a configuration named `Debug`, `Debug.xcconfig`, or a `[config=Debug]` / `[config=Debug*]` condition with no other `config` condition. An unconditional line in `Release.xcconfig`, `Beta.xcconfig`, or `Shipping.xcconfig` fails. Beta includes Release, and the shipping file is what Xcode Cloud and the Release CI build apply to every target. `COPY_PHASE_STRIP` and `ENABLE_TESTING_SEARCH_PATHS` are different settings and are not part of this check.
+
+The job is `release-build-settings` in `.github/workflows/ci.yml`. It runs on `ubuntu-latest` on every pull request and on `main`, beside the other text checks. The mac jobs do not wait on it, and it never runs on `xcode-27`. `--self-test` builds failing fixtures, including edits of a copy of this project, so a parser that stopped seeing the Debug `ENABLE_TESTABILITY` line cannot pass.
+
 ## 2026-12-12 (a manual Actions workflow can sign and upload to TestFlight)
 
 **Xcode Cloud still uploads pushes to `main`.** The post-clone gate, the App Store Connect file rule, and Apple-managed signing are unchanged. `release.yml` still only drafts a GitHub Release.

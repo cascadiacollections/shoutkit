@@ -101,6 +101,25 @@ jobs:
       - name: Check every target has the same MARKETING_VERSION
         run: .github/scripts/check-marketing-version.sh
 
+  # ENABLE_TESTABILITY = YES passes -enable-testing to swiftc, and
+  # STRIP_INSTALLED_PRODUCT = NO leaves the symbol table in the installed
+  # product. Either one inflates a shipping binary, and either one still
+  # builds. The Release compile that would carry the larger binary runs on
+  # main, on the billed runner, and it does not measure size. This job reads
+  # the project and the xcconfigs as text. See DECISIONS.md (2026-12-12).
+  release-build-settings:
+    name: Release build settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check shipping configs stay optimized and stripped
+        run: python3 .github/scripts/check-release-build-settings.py
+      - name: Self-test the shipping build-settings check
+        run: python3 .github/scripts/check-release-build-settings.py --self-test
+
   # Locks the path predicate the Xcode Cloud post-clone hook uses before a
   # TestFlight upload. It runs on Ubuntu, so the mac jobs never wait on it.
   # See docs/RELEASING.md.
