@@ -60,32 +60,7 @@ public enum ICYMetadataParser {
         guard depth < maxNestingDepth else { return suppressed }
 
         if let fields = fields(from: rawMetadata) {
-            // A combined field's value may itself be another wire-format
-            // layer (iHeart nests cue blocks inside StreamTitle) — recurse.
-            for key in combinedTitleKeys {
-                if let combined = fields[key] {
-                    return parse(combined, depth: depth + 1)
-                }
-            }
-
-            if fields["title"] != nil || fields["artist"] != nil {
-                let title = fields["title"]?.trimmingCharacters(in: .whitespacesAndNewlines)
-                let artist = fields["artist"]?.trimmingCharacters(in: .whitespacesAndNewlines)
-                // A value can still hold wire format the tokenizer took for
-                // text (`title='x="y"',artist=…`). Same rule as a plain title.
-                if [title, artist].compactMap(\.self).contains(where: looksLikeKeyValueSoup) {
-                    return suppressed
-                }
-                return AudioTrackInfo(
-                    title: title?.isEmpty == false ? title : nil,
-                    artist: artist?.isEmpty == false ? artist : nil,
-                )
-            }
-
-            // Recognized wire format (e.g. cue metadata with only
-            // TrackId/length), but no title-bearing key — suppress rather
-            // than display an unrecognized key dump.
-            return suppressed
+            return track(fromFields: fields, depth: depth)
         }
 
         let info = splitArtistTitle(rawMetadata)
@@ -119,6 +94,36 @@ public enum ICYMetadataParser {
         }
 
         return info
+    }
+
+    /// The track a tokenized block describes, or nothing when it names none.
+    private static func track(fromFields fields: [String: String], depth: Int) -> AudioTrackInfo {
+        let suppressed = AudioTrackInfo(title: nil, artist: nil)
+
+        // A combined field's value may itself be another wire-format layer
+        // (iHeart nests cue blocks inside StreamTitle) — recurse.
+        for key in combinedTitleKeys {
+            if let combined = fields[key] {
+                return parse(combined, depth: depth + 1)
+            }
+        }
+
+        // Recognized wire format (e.g. cue metadata with only TrackId/length),
+        // but no title-bearing key — suppress rather than display an
+        // unrecognized key dump.
+        guard fields["title"] != nil || fields["artist"] != nil else { return suppressed }
+
+        let title = fields["title"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let artist = fields["artist"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A value can still hold wire format the tokenizer took for text
+        // (`title='x="y"',artist=…`). Same rule as a plain title.
+        if [title, artist].compactMap(\.self).contains(where: looksLikeKeyValueSoup) {
+            return suppressed
+        }
+        return AudioTrackInfo(
+            title: title?.isEmpty == false ? title : nil,
+            artist: artist?.isEmpty == false ? artist : nil,
+        )
     }
 
     private static func looksLikeKeyValueSoup(_ text: String) -> Bool {
