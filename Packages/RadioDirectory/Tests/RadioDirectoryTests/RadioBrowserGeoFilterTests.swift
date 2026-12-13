@@ -164,4 +164,22 @@ struct RadioBrowserGeoFilterTests {
         #expect(sent.count == 2)
         #expect(sent.allSatisfy { items in items.contains { $0.name == "countrycode" } == false })
     }
+
+    // MARK: - Limits below one
+
+    @Test(arguments: [0, -1, Int.min])
+    func `a limit below one is treated as one`(limit: Int) async throws {
+        let transport = PathRoutingTransport([
+            searchPath: .success(stationsJSON(["KEXP", "FIP"])),
+        ])
+        let directory = client(transport, country: nil)
+
+        let found = try await directory.searchStations(matching: "radio", limit: limit)
+        let inGenre = try await directory.stations(inGenre: "jazz", limit: limit)
+
+        #expect(found.map(\.name) == ["KEXP"])
+        #expect(inGenre.map(\.name) == ["KEXP"])
+        let sent = await transport.queryItems(forPath: searchPath)
+        #expect(sent.allSatisfy { $0.contains(URLQueryItem(name: "limit", value: "1")) })
+    }
 }

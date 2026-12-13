@@ -60,31 +60,15 @@ public enum ICYMetadataParser {
         guard depth < maxNestingDepth else { return suppressed }
 
         if let fields = fields(from: rawMetadata) {
-            // A combined field's value may itself be another wire-format
-            // layer (iHeart nests cue blocks inside StreamTitle) — recurse.
-            for key in combinedTitleKeys {
-                if let combined = fields[key] {
-                    return parse(combined, depth: depth + 1)
-                }
-            }
-
-            if fields["title"] != nil || fields["artist"] != nil {
-                let title = fields["title"]?.trimmingCharacters(in: .whitespacesAndNewlines)
-                let artist = fields["artist"]?.trimmingCharacters(in: .whitespacesAndNewlines)
-                return AudioTrackInfo(
-                    title: title?.isEmpty == false ? title : nil,
-                    artist: artist?.isEmpty == false ? artist : nil,
-                )
-            }
-
-            // Recognized wire format (e.g. cue metadata with only
-            // TrackId/length), but no title-bearing key — suppress rather
-            // than display an unrecognized key dump.
-            return suppressed
+            return track(fromFields: fields, depth: depth)
         }
 
         let info = splitArtistTitle(rawMetadata)
-        guard let title = info.title else { return info }
+        guard let title = info.title else {
+            // Nothing after the " - ": the artist half is all there is, and
+            // the soup guard below applies to it just the same.
+            return info.artist.map(looksLikeKeyValueSoup) == true ? suppressed : info
+        }
 
         // A leading " - " can hide a nested block from the tokenizer
         // (captured live: StreamTitle=' - text="Spot Block End" …'); the
@@ -102,15 +86,48 @@ public enum ICYMetadataParser {
         // displayed as a track title — checked in BOTH halves, since the
         // " - " split can land the soup on the artist side. (A bare `=` stays
         // allowed: legitimate titles like "E=MC²" contain one.)
-        let soupMarkers = ["=\"", "='"]
-        if soupMarkers.contains(where: title.contains) {
+        if looksLikeKeyValueSoup(title) {
             return suppressed
         }
-        if let artist = info.artist, soupMarkers.contains(where: artist.contains) {
+        if let artist = info.artist, looksLikeKeyValueSoup(artist) {
             return suppressed
         }
 
         return info
+    }
+
+    /// The track a tokenized block describes, or nothing when it names none.
+    private static func track(fromFields fields: [String: String], depth: Int) -> AudioTrackInfo {
+        let suppressed = AudioTrackInfo(title: nil, artist: nil)
+
+        // A combined field's value may itself be another wire-format layer
+        // (iHeart nests cue blocks inside StreamTitle) — recurse.
+        for key in combinedTitleKeys {
+            if let combined = fields[key] {
+                return parse(combined, depth: depth + 1)
+            }
+        }
+
+        // Recognized wire format (e.g. cue metadata with only TrackId/length),
+        // but no title-bearing key — suppress rather than display an
+        // unrecognized key dump.
+        guard fields["title"] != nil || fields["artist"] != nil else { return suppressed }
+
+        let title = fields["title"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let artist = fields["artist"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A value can still hold wire format the tokenizer took for text
+        // (`title='x="y"',artist=…`). Same rule as a plain title.
+        if [title, artist].compactMap(\.self).contains(where: looksLikeKeyValueSoup) {
+            return suppressed
+        }
+        return AudioTrackInfo(
+            title: title?.isEmpty == false ? title : nil,
+            artist: artist?.isEmpty == false ? artist : nil,
+        )
+    }
+
+    private static func looksLikeKeyValueSoup(_ text: String) -> Bool {
+        text.contains("=\"") || text.contains("='")
     }
 
     /// Tokenizes a wire-format metadata block into lowercased-key fields, e.g.

@@ -16,6 +16,11 @@ let icyTrackTarget = FuzzTarget(
             value == value.trimmingCharacters(in: .whitespacesAndNewlines),
             "untrimmed \(label) \(quoted(value)) from \(quoted(text))",
         )
+        // Wire format is never shown as a title or an artist.
+        require(
+            value.contains("=\"") == false && value.contains("='") == false,
+            "\(label) \(quoted(value)) shown from \(quoted(text))",
+        )
     }
     if let fields = ICYMetadataParser.fields(from: text) {
         require(fields.isEmpty == false, "no fields, but not nil, from \(quoted(text))")

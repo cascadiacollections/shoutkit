@@ -154,7 +154,9 @@ public actor RadioBrowserDirectoryClient: RadioDirectoryProviding, StationPlayRe
                 URLQueryItem(name: "reverse", value: "true"),
             ] + normalizedFilters.radioBrowserQueryItems(),
         )
-        return Array(normalizedFilters.apply(to: stations).prefix(limit))
+        // The same floor the request was sent with. `prefix` traps on a
+        // negative count.
+        return Array(normalizedFilters.apply(to: stations).prefix(max(limit, 1)))
     }
 
     public func stations(inGenre genre: String, limit: Int) async throws(RadioDirectoryError) -> [Station] {
@@ -188,7 +190,9 @@ public actor RadioBrowserDirectoryClient: RadioDirectoryProviding, StationPlayRe
                 URLQueryItem(name: "reverse", value: "true"),
             ] + normalizedFilters.radioBrowserQueryItems(excludingTag: true),
         )
-        return Array(normalizedFilters.apply(to: stations).prefix(limit))
+        // The same floor the request was sent with. `prefix` traps on a
+        // negative count.
+        return Array(normalizedFilters.apply(to: stations).prefix(max(limit, 1)))
     }
 
     public func station(id: Station.ID) async throws(RadioDirectoryError) -> Station? {

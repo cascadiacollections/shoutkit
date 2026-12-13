@@ -88,6 +88,9 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   that could never play. That entry is now skipped for the next one. Typing `[]` as a
   stream address is refused instead of being saved, and a station is never left
   without a name.
+- **Stream metadata no longer shows as a track title in two more cases.** Text like
+  `key="value"` sent in a title or artist field, or left alone before a dash with no
+  title after it, is hidden like other unreadable metadata.
 - **Two crashes on malformed input.** A MetricKit report with a launch histogram whose
   sample counts don't fit in an integer crashed the app when it arrived, and again each
   time saved reports were read. Such a histogram is now skipped. A stream whose

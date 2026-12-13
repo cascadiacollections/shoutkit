@@ -67,6 +67,13 @@ let radioBrowserTarget = FuzzTarget(
         if let stations = try? await client.stations(inGenre: "Jazz", limit: 50) {
             stations.forEach { requireUsable($0, from: "radio-browser genre") }
         }
+        // A limit below one is a caller's mistake, and must not be a trap.
+        if let stations = try? await client.searchStations(matching: "fuzz", limit: -1) {
+            require(stations.count <= 1, "radio-browser: \(stations.count) search results for a limit of -1")
+        }
+        if let stations = try? await client.stations(inGenre: "Jazz", limit: 0) {
+            require(stations.count <= 1, "radio-browser: \(stations.count) genre results for a limit of 0")
+        }
         if let station = try? await client.station(id: unresolved.id) {
             requireUsable(station, from: "radio-browser lookup")
         }
