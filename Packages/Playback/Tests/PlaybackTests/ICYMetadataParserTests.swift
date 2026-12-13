@@ -202,6 +202,24 @@ struct ICYMetadataParserTests {
         #expect(info.title == nil)
     }
 
+    @Test(arguments: [
+        "title='x=\"y\"',artist=Someone",
+        "title=Song,artist='a='b''",
+        // Nothing after the separator, so only an artist is left to check.
+        "x-key=\"value\" - ",
+    ])
+    func `key value soup in a field or a lone artist is suppressed`(metadata: String) {
+        let info = ICYMetadataParser.parseTrack(from: metadata)
+        #expect(info.artist == nil)
+        #expect(info.title == nil)
+    }
+
+    @Test func `a title field with a bare equals sign is kept`() {
+        let info = ICYMetadataParser.parseTrack(from: "title=\"E=MC²\",artist=\"Big Audio Dynamite\"")
+        #expect(info.title == "E=MC²")
+        #expect(info.artist == "Big Audio Dynamite")
+    }
+
     // MARK: - Fields tokenizer
 
     @Test func `fields tokenizes all pairs`() throws {
