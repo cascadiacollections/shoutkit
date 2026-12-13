@@ -29,6 +29,16 @@ struct StationTagsTests {
 
         #expect(Station.tags(fromCSV: Station.tagsCSV(from: tags)) == tags)
     }
+
+    /// A combining mark joins the comma before it into one `Character`, so a
+    /// split on `Character` commas read these two tags back as one.
+    @Test
+    func `a tag that starts with a combining mark still round trips`() {
+        let tags = ["jazz", "\u{0301}bebop"]
+
+        #expect(Station.tagsCSV(from: tags) == "jazz,\u{0301}bebop")
+        #expect(Station.tags(fromCSV: Station.tagsCSV(from: tags)) == tags)
+    }
 }
 
 struct StationCodingTests {

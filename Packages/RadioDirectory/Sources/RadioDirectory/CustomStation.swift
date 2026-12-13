@@ -52,7 +52,11 @@ public enum CustomStation {
             throw .invalidURL
         }
         guard scheme == "http" || scheme == "https" else { throw .unsupportedScheme }
-        guard let host = components.host, host.isEmpty == false, let url = components.url else {
+        // Asked of the URL as well as the components: for `[]` the components
+        // report a host of `[]`, and the URL they build has none.
+        guard let host = components.host, host.isEmpty == false,
+              let url = components.url, url.host()?.isEmpty == false
+        else {
             throw .invalidURL
         }
         return url
@@ -128,6 +132,8 @@ public enum CustomStation {
 
     private static func displayHost(of url: URL) -> String {
         let host = url.host() ?? url.absoluteString
-        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        // Not for a host that is nothing but the prefix: `www.` would leave
+        // the station with no name at all.
+        return host.hasPrefix("www.") && host.count > 4 ? String(host.dropFirst(4)) : host
     }
 }

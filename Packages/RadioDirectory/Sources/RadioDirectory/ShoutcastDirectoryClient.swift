@@ -243,7 +243,7 @@ enum PlaylistParser {
             guard lowercased.hasPrefix("http://") || lowercased.hasPrefix("https://") else {
                 continue
             }
-            if let url = URL(string: line) {
+            if let url = URL(string: line), hasHost(url) {
                 return url
             }
         }
@@ -280,11 +280,19 @@ enum PlaylistParser {
         let parsed = URL(string: value, relativeTo: playlistURL)?.absoluteURL
         guard let parsed,
               let scheme = parsed.scheme?.lowercased(),
-              scheme == "http" || scheme == "https"
+              scheme == "http" || scheme == "https",
+              hasHost(parsed)
         else {
             return nil
         }
         return parsed
+    }
+
+    /// `http:/stream.mp3` and `http:stream.mp3` are URLs to `URL(string:)`, with
+    /// a scheme and a path and no host. Nothing can be played from one, so such
+    /// an entry is passed over for the next, as a blank one is.
+    private static func hasHost(_ url: URL) -> Bool {
+        url.host()?.isEmpty == false
     }
 }
 
@@ -351,9 +359,12 @@ private final class StationParserDelegate: NSObject, XMLParserDelegate {
         attributes attributeDict: [String: String] = [:],
     ) {
         // Locale-independent for the same reason as the genre parser above.
+        // The name is checked after clean-up, as the Radio-Browser mapping
+        // does: `[HD]` alone cleans up to nothing, and a station with no name
+        // is a blank row.
         guard elementName.caseInsensitiveCompare("station") == .orderedSame,
               let id = attributeDict["id"],
-              let name = attributeDict["name"],
+              let name = attributeDict["name"].map(StationNameFormatter.normalize),
               name.isEmpty == false else {
             return
         }
@@ -365,7 +376,7 @@ private final class StationParserDelegate: NSObject, XMLParserDelegate {
         stations.append(
             Station(
                 id: Station.ID(id),
-                name: StationNameFormatter.normalize(name),
+                name: name,
                 genre: genre,
                 listenerCount: listeners,
                 bitrate: bitrate,
