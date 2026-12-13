@@ -1,0 +1,1 @@
+{"topStations":{"stations":[{"id":"u","name":"KEXP","genre":"Rock","tags":["rock"],"listenerCount":0,"bitrate":128,"artworkURL":"https://a.example/i.png","preferredStreamURL":"https://a.example/c"}],"limit":25,"capturedAt":"2026-12-01T10:00:00Z"},"genres":{"genres":[{"name":"Rock","stationCount":3}],"capturedAt":"2026-12-01T10:00:01Z"},"sourceIdentity":"country=US"}

@@ -1,0 +1,1 @@
+../../../Packages/LiveActivity/Sources/NowPlayingActivityCore/QuickPlayFavoritesStore.swift

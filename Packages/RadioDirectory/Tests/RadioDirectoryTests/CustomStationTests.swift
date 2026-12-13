@@ -57,7 +57,8 @@ func `stream URL rejects other schemes`(input: String) {
     }
 }
 
-@Test(arguments: ["https://", "http:///path", "not a url at all"])
+/// `[]` reads as a host to `URLComponents`, and the URL built from it has none.
+@Test(arguments: ["https://", "http:///path", "not a url at all", "[]", "http://[]/live"])
 func `stream URL rejects input with no host`(input: String) {
     #expect(throws: CustomStation.InputError.invalidURL) {
         try CustomStation.streamURL(from: input)
@@ -81,6 +82,16 @@ func `station uses the given name and the host as subtitle`() throws {
 func `station falls back to the host when the name is blank`() throws {
     let url = try #require(URL(string: "http://www.radio.example.com:8000/live"))
     #expect(CustomStation.station(name: " ", streamURL: url).name == "radio.example.com")
+}
+
+/// Dropping `www.` from a host that is only `www.` left the station unnamed.
+@Test
+func `station keeps a host that is nothing but the www prefix`() throws {
+    let url = try #require(URL(string: "https://www./live"))
+    let station = CustomStation.station(name: "", streamURL: url)
+
+    #expect(station.name == "www.")
+    #expect(station.genre == "www.")
 }
 
 @Test

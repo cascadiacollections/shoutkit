@@ -1,0 +1,83 @@
+name: Fuzz
+
+# Runs the libFuzzer targets in Fuzz/ for real. ci.yml only replays the
+# committed inputs (the `fuzz-replay` job); this is where new ones are found.
+#
+# Linux in the swift.org container, on a standard runner, so it costs nothing:
+# this repository is public, and only the `xcode-27` label is billed. See
+# Fuzz/README.md for what the targets are and what to do when one fails.
+
+on:
+  schedule:
+    # Nightly, after the US evening and well clear of the Monday crons.
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Target to fuzz (a name from `fuzz.sh list`), or `all`"
+        default: all
+      seconds:
+        description: "Seconds to fuzz each target"
+        default: "180"
+  # A change to the targets or to this workflow gets a short run of everything,
+  # so a target that fails at once never reaches the nightly.
+  pull_request:
+    paths:
+      - "Fuzz/**"
+      - ".github/workflows/fuzz.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: Fuzz
+    runs-on: ubuntu-latest
+    # 18 targets, four at a time, three minutes each is about a quarter of an
+    # hour; the rest is the build and room for a manual run asked to go longer.
+    timeout-minutes: 90
+    container:
+      # Keep in step with the `fuzz-replay` job in ci.yml.
+      image: swift:6.4.3@sha256:10df901a5bd38aaffcf9e321bf7370b7cba12dc1d7c4e878bc79f3b074b79ca7
+    env:
+      FUZZ_TARGET_NAME: ${{ inputs.target || 'all' }}
+      FUZZ_SECONDS: ${{ github.event_name == 'pull_request' && '15' || inputs.seconds || '180' }}
+      FUZZ_JOBS: "4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # What earlier runs found, so each night starts where the last stopped.
+      # A cache cannot be overwritten, hence a key per run and a prefix to
+      # restore the newest. fuzz.sh trims each directory to the inputs that
+      # still add coverage before it fuzzes, so this does not grow each night.
+      - name: Restore found inputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Fuzz/.work/corpus
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+
+      - name: Fuzz
+        working-directory: Fuzz
+        run: |
+          case "$FUZZ_SECONDS" in
+            ''|*[!0-9]*) echo "::error::seconds must be a whole number"; exit 2 ;;
+          esac
+          ./fuzz.sh run "$FUZZ_TARGET_NAME" "$FUZZ_SECONDS"
+
+      - name: Upload failing inputs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failures
+          path: |
+            Fuzz/.work/crashes
+            Fuzz/.work/logs
+          if-no-files-found: ignore
+          retention-days: 30

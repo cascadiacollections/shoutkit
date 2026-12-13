@@ -73,6 +73,21 @@ codesign --force --sign - --timestamp=none --generate-entitlement-der "$BUNDLE"
 swift test --skip-build
 ```
 
+### Fuzz targets
+
+`Fuzz/` holds libFuzzer targets for the parsers and stores that read outside input. They build on
+Linux only, from the same source files as the packages, and CI replays their committed inputs on
+every pull request (`fuzz-replay`). You do not need them for a normal change. You do when:
+
+- **`fuzz-replay` fails to build.** A file the targets compile has started using something that
+  is not available on Linux. `Fuzz/README.md` ("When a change to a package breaks this build")
+  has the two ways out.
+- **You change a parser.** Run its target for a few minutes before pushing:
+  `cd Fuzz && ./fuzz.sh run playlist 300`, in the Swift container on a Mac.
+- **A nightly `Fuzz` run fails.** The failing input is in the run's `fuzz-failures` artifact.
+  Fix the bug, add the input to `Fuzz/Corpus/<target>/`, and add a test to the package's own
+  suite, which is the one that runs on Apple platforms.
+
 ## Project conventions
 
 - **Swift 6 strict concurrency is non-negotiable** — all packages build with

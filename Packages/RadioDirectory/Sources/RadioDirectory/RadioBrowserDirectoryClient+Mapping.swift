@@ -47,12 +47,8 @@ extension RadioBrowserDirectoryClient {
     }
 
     static func genre(from dto: RadioBrowserStation) -> String {
-        let firstTag = dto.tags?
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .first { $0.isEmpty == false }
-
-        if let firstTag {
+        // The same split as the tag list, so the genre is always its first tag.
+        if let firstTag = tags(from: dto)?.first {
             return firstTag.capitalized
         }
 

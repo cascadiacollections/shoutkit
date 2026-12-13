@@ -66,10 +66,16 @@ public struct Station: Codable, Equatable, Hashable, Identifiable, Sendable {
     }
 
     /// Parses a comma-separated tag list from directory payloads/persistence.
+    ///
+    /// Split on the comma as a Unicode scalar, not as a `Character`: a tag that
+    /// starts with a combining mark joins the comma before it into one
+    /// character, and a `Character` split then reads two tags as one, so the
+    /// list ``tagsCSV(from:)`` wrote did not read back.
     public static func tags(fromCSV csv: String?) -> [String]? {
         let parsed = csv?
+            .unicodeScalars
             .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .map { String(String.UnicodeScalarView($0)).trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { $0.isEmpty == false }
         // Keep `nil` for empty/absent tags so optional fields stay omitted when encoded.
         return parsed?.isEmpty == true ? nil : parsed

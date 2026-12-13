@@ -85,3 +85,46 @@ func `extracts uppercase scheme from raw M 3 U fallback`() throws {
 
     #expect(url.absoluteString.lowercased() == "http://stream.example.com/live.mp3")
 }
+
+// MARK: - Found by fuzzing
+
+/// `URL(string:)` reads `http:/live.mp3` and `http:live.mp3` as URLs with a
+/// scheme and no host. They were returned as the station's stream.
+@Test(arguments: [
+    "#EXTM3U\nhttp:/live.mp3\nhttp://stream.example.com/live\n",
+    "[playlist]\nFile1=http:live.mp3\nFile2=http://stream.example.com/live\n",
+    "http:///live.mp3\nhttp://stream.example.com/live\n",
+])
+func `skips a playlist entry that names no host`(playlist: String) throws {
+    let playlistURL = try #require(URL(string: "https://yp.example.com/tunein.pls"))
+
+    for base in [nil, playlistURL] {
+        let url = try PlaylistParser.firstStreamURL(in: playlist, playlistURL: base)
+        #expect(url.absoluteString == "http://stream.example.com/live")
+    }
+}
+
+@Test
+func `a playlist of only host-less entries is empty`() throws {
+    let playlistURL = try #require(URL(string: "https://yp.example.com/tunein.pls"))
+
+    #expect(throws: RadioDirectoryError.emptyPlaylist) {
+        try PlaylistParser.firstStreamURL(in: "#EXTM3U\nhttp:live.mp3\n", playlistURL: playlistURL)
+    }
+}
+
+/// The name was checked before clean-up, so one that is only a clutter tag
+/// became a station with an empty name.
+@Test
+func `skips a station whose name cleans up to nothing`() throws {
+    let xml = """
+    <stationlist>
+        <station name="[HD]" id="1" genre="Jazz" />
+        <station name="Midnight_Jazz (128k)" id="2" genre="Jazz" />
+    </stationlist>
+    """
+
+    let stations = try ShoutcastXMLParser.parseStations(from: Data(xml.utf8))
+
+    #expect(stations.map(\.name) == ["Midnight Jazz"])
+}
