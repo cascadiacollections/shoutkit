@@ -49,12 +49,15 @@ let stationLinkTarget = FuzzTarget(
     guard let url = URL(string: text), let link = StationLink(url: url) else { return }
     require(link.station.id.rawValue.isEmpty == false, "empty id from \(quoted(text))")
     require(link.station.name.isEmpty == false, "empty name from \(quoted(text))")
-    for remote in [link.station.preferredStreamURL, link.station.artworkURL].compactMap(\.self) {
+    let remotes = [link.station.preferredStreamURL, link.station.artworkURL].compactMap(\.self)
+    for remote in remotes {
         require(
             remote.scheme?.lowercased() == "https",
             "\(quoted(remote.absoluteString)) accepted from \(quoted(text))",
         )
     }
+    // A URL that does not read back is dropped by the link built from it.
+    guard remotes.allSatisfy(readsBack) else { return }
     let again = StationLink(url: link.url())
     require(again == link, "\(quoted(text)) reads back as \(String(describing: again)), not \(link)")
 }
@@ -94,8 +97,10 @@ let stationEmitTarget = FuzzTarget(
         bitrate: flags & 16 == 0 ? nil : bitrate,
         clickTrend: flags & 32 == 0 ? nil : votes &- bitrate,
         votes: flags & 64 == 0 ? nil : votes,
-        artworkURL: URL(string: nextLine()),
-        preferredStreamURL: URL(string: nextLine()),
+        // Only URLs that read back: a link or a Handoff payload carries a
+        // URL as text, so any other kind cannot arrive the same.
+        artworkURL: URL(string: nextLine()).flatMap { readsBack($0) ? $0 : nil },
+        preferredStreamURL: URL(string: nextLine()).flatMap { readsBack($0) ? $0 : nil },
     )
     let link = StationLink(station: station, autoPlay: flags & 128 != 0, presentNowPlaying: flags & 1 != 0)
 

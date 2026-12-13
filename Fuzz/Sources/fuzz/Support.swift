@@ -91,3 +91,14 @@ func isWebScheme(_ url: URL) -> Bool {
 func hasHost(_ url: URL) -> Bool {
     url.host()?.isEmpty == false
 }
+
+/// Whether a URL is the one its own text reads as.
+///
+/// Not every URL is. Foundation rewrites some hosts on the way in
+/// (`https://\u{A0}a` becomes `https:// a`, with a plain space) and then
+/// refuses the text it produced. Everything the app does with a URL goes
+/// through text sooner or later (a link, a file, a database column), so a
+/// round-trip property can only be asked of a URL that passes this.
+func readsBack(_ url: URL) -> Bool {
+    URL(string: url.absoluteString) == url
+}

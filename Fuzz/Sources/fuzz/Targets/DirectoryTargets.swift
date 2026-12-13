@@ -95,12 +95,10 @@ let discoverySnapshotTarget = FuzzTarget(
         // One save may round a date to the whole second the file format
         // keeps; after that the file must be stable.
         //
-        // Not for a station whose URL does not read back from its own text.
-        // Foundation rewrites some hosts on the way in (`http://˚` becomes
-        // `http://xn-- -gcb`, with a space) and then refuses the result, so
+        // Not for a station whose URL does not read back (see `readsBack`):
         // that file saves and does not load, and the directory is asked again.
         let urls = snapshot.savedStations.flatMap { [$0.artworkURL, $0.preferredStreamURL] }.compactMap(\.self)
-        guard urls.allSatisfy({ URL(string: $0.absoluteString) == $0 }) else { return }
+        guard urls.allSatisfy(readsBack) else { return }
 
         let store = FileDirectorySnapshotStore(fileURL: copy)
         await store.save(snapshot)
