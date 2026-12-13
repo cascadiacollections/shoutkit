@@ -83,6 +83,11 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **Adding a station from a playlist with a broken first entry.** A `.pls` or `.m3u`
+  whose first entry was not a full address, such as `http:/live.mp3`, saved a station
+  that could never play. That entry is now skipped for the next one. Typing `[]` as a
+  stream address is refused instead of being saved, and a station is never left
+  without a name.
 - **Two crashes on malformed input.** A MetricKit report with a launch histogram whose
   sample counts don't fit in an integer crashed the app when it arrived, and again each
   time saved reports were read. Such a histogram is now skipped. A stream whose

@@ -66,6 +66,12 @@ xcodebuild -workspace Holmdel.xcworkspace -scheme Holmdel \
   copy with that target removed. A stale `.build` from an earlier Xcode build can make a
   package look like it works when it doesn't. Delete `.build` before trusting a pass.
 
+- **`Fuzz/` builds package source files on Linux**, through symbolic links, and CI's
+  `fuzz-replay` job compiles them on every pull request. A mirrored file that gains an
+  Apple-only import or API fails that job, not the mac ones. `Fuzz/README.md` says what to do.
+  On a Linux machine it is also the only way to compile and run any of this code locally:
+  `cd Fuzz && ./fuzz.sh replay` (add `SWIFT_BUILD_ARGS="--build-system native"` on Fedora).
+
 ## Things that will bite you
 
 - **`swiftlint --strict` is a required check, and warnings are errors.** The two limits that

@@ -1,0 +1,2 @@
+# Fuzz inputs are exact bytes: some are CRLF text, some are not text at all.
+* -text

@@ -120,6 +120,26 @@ jobs:
       - name: Self-test the shipping build-settings check
         run: python3 .github/scripts/check-release-build-settings.py --self-test
 
+  # Builds the fuzz targets and runs every committed input through them once:
+  # each input is a bug that was fixed, or a shape of data worth keeping. No
+  # fuzzing happens here (that is fuzz.yml, nightly). Fuzz/ compiles files from
+  # Packages/ on Linux, so this is also the job that says when a change to one
+  # of them needs a stand-in there; Fuzz/README.md has what to do. Standard
+  # runner, about three minutes, and the mac jobs do not wait on it.
+  fuzz-replay:
+    name: Fuzz inputs (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      # Keep in step with fuzz.yml.
+      image: swift:6.4.3@sha256:10df901a5bd38aaffcf9e321bf7370b7cba12dc1d7c4e878bc79f3b074b79ca7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Replay the committed fuzz inputs
+        run: Fuzz/fuzz.sh replay
+
   # Locks the path predicate the Xcode Cloud post-clone hook uses before a
   # TestFlight upload. It runs on Ubuntu, so the mac jobs never wait on it.
   # See docs/RELEASING.md.
