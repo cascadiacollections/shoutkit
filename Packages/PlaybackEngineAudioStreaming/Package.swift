@@ -58,9 +58,14 @@ let package = Package(
         // dependabot `factory` group spans all of them for that reason, and this
         // directory is in its list.
         .package(url: "https://github.com/hmlongco/Factory.git", exact: "3.5.3"),
-        // 1.5.0 is the release that adds the opt-in AirPlay 2 output. Exact,
-        // upstream, not the Catalyst fork (DECISIONS.md, 2026-12-07).
-        .package(url: "https://github.com/dimitris-c/AudioStreaming.git", exact: "1.5.0"),
+        // Upstream 1.5.0 (075952b) plus open PRs #156, #170, and #169, on
+        // KevinTCoughlin/AudioStreaming `shoutkit/1.5.0-plus-156-169-170`.
+        // Switch back to an upstream tag once those pull requests ship.
+        // (DECISIONS.md, 2026-12-14.)
+        .package(
+            url: "https://github.com/KevinTCoughlin/AudioStreaming",
+            revision: "89bc248857ddc28fefeef022bf55494743ba062f",
+        ),
     ],
     targets: [
         .target(
