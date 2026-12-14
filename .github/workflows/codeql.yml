@@ -97,13 +97,12 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
 
-      # Select before initialization so tracing and package resolution use the
-      # same compiler. A rotating runner image may change the default Xcode.
-      - name: Select Xcode
+      # Select Xcode 27 before initialization so tracing and package resolution
+      # use that compiler. The image default is not necessarily the newest 27.
+      - name: Select Xcode 27
         id: toolchain
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer"
-          xcodebuild -version
+          .github/scripts/use_xcode_27.sh
           xcrun swift --version
           lipo -info /usr/bin/sandbox-exec
           lipo -info "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-plugin-server"

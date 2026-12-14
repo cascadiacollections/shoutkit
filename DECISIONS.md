@@ -1,5 +1,19 @@
 # Decisions
 
+## 2026-12-14 (pin the iOS builds to Xcode 27 and check the device SDK)
+
+**The mac jobs were already on the Xcode 27 image.** Every iOS compile uses `runs-on: xcode-27`. The 2026-12-13 `main` run ([49167219229](https://github.com/cascadiacollections/shoutkit/actions/runs/49167219229)) selected Xcode 27.2 (27B52) and compiled with `iPhoneSimulator27.2.sdk`, `WatchSimulator27.2.sdk`, and `AppleTVSimulator27.2.sdk`. Nothing in that log printed the device SDK. `xcrun --sdk iphoneos --show-sdk-version` was not a step.
+
+**The free image still does not have that SDK.** Checked 2026-12-14 against `actions/runner-images`. `macos-26-arm64` image `20261207.0551.1` tops out at Xcode 26.6 (17F113). Its newest iOS SDK is 26.5, for Xcode 26.5 and 26.6. That is the SDK named by ITMS-90725. `xcode-27-arm64` image `20261123.0387.2` is the hosted image that has Xcode 27: 27.2 (27B52), 27.1 (27A9275, the image default), and 27.0 (27A266a), with iOS SDKs 27.2, 27.1, and 27.0. The label is `xcode-27`. `runner-image-watch.yml` still opens an issue only when 27 shows up on `macos-26`.
+
+**Selection is the newest Xcode 27, not whichever bundle sorts last.** `sort -V | tail -1` follows a beta the image adds later. `.github/scripts/select_xcode_27.py` keeps major version 27 and the highest minor, and it refuses an `iphoneos` SDK whose major is not 27. `.github/scripts/use_xcode_27.sh` runs `xcodebuild -version` and `xcrun --sdk iphoneos --show-sdk-version` and fails the job otherwise. The simulator jobs still pair an Xcode with a matching runtime, and they skip any Xcode whose simulator SDK is not 27, then apply the same device-SDK check. `--self-test` covers the picker on Ubuntu.
+
+**One job compiles for the device SDK and does not upload.** `Build app (iOS 27 SDK)` builds the Holmdel scheme, Release, `generic/platform=iOS`, `CODE_SIGNING_ALLOWED=NO`, with `Shipping.xcconfig`. The log has to contain `iPhoneOS27`. It runs on non-draft pull requests and on `main`, after lint. It is another billed compile on `xcode-27`, on the order of the Release step already in `release-checks`. Drafts skip it.
+
+**Xcode Cloud is untouched.** Pushes to `main` that change the app still archive there. The Xcode version for that workflow is an App Store Connect environment setting, not a file in this repository. This change does not start that workflow, does not dispatch TestFlight, and does not upload. A TestFlight binary built with Xcode 26.5 keeps the ITMS-90725 warning until that environment is an Xcode 27.
+
+**Not changed.** The deployment target stays iOS 26.0. No package pin moved.
+
 ## 2026-12-13 (fuzz targets, built from the package sources on Linux)
 
 `Fuzz/` is a SwiftPM package of libFuzzer targets for the code that reads input the app does not control: ICY and HLS metadata, the ICY demuxer and in-body headers, PLS and M3U playlists, Radio-Browser responses through the whole client, `holmdel://` links, the discovery snapshot and widget files, MetricKit payloads, and the iTunes Search response. Each target checks properties, not only that nothing traps. `Fuzz/README.md` lists them.

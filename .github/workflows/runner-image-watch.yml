@@ -10,10 +10,16 @@ name: Runner image watch
 # Xcode new enough to build the tree (swift-tools-version 6.4, iOS 27 SDK — see
 # DECISIONS.md 2026-07-13).
 #
-# As of 2026-08 it does not: `macos-26` tops out at Xcode 26.6. That will change
-# on someone else's schedule, silently, in a README this repo does not watch —
-# which is exactly the kind of fact that goes unnoticed for months while the
-# meter runs. So: check weekly, and open an issue the week it flips.
+# As of 2026-12-14 it does not. The free image readme
+# (macos-26-arm64, image 20261207.0551.1) tops out at Xcode 26.6 (17F113).
+# Its newest iOS SDK is 26.5, which is the SDK App Store Connect names in
+# ITMS-90725. Xcode 27 is a separate image, label `xcode-27`
+# (xcode-27-arm64, image 20261123.0387.2): Xcode 27.0, 27.1 (default), and
+# 27.2, with iOS SDKs 27.0, 27.1, and 27.2. The mac jobs pin that major
+# version. This watch still waits for it to show up on `macos-26`, because
+# that is the change that makes the larger-runner label unnecessary. It will
+# change on someone else's schedule, silently, in a README this repo does not
+# otherwise watch. So: check weekly, and open an issue the week it flips.
 #
 # Costs nothing to run (ubuntu, ~15 seconds).
 
@@ -73,6 +79,20 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "No Xcode 27 on \`macos-26\` yet — still paying for \`xcode-27\`." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # Record what the pinned image currently installs, so a weekly run
+          # shows the toolchain the mac jobs are required to select. A failed
+          # fetch does not fail the watch: the macos-26 check above is the one
+          # that pages.
+          if curl -fsSL "https://raw.githubusercontent.com/actions/runner-images/main/images/macos/xcode-27-arm64-Readme.md" -o xcode27.md; then
+            {
+              echo
+              echo "### Xcode rows on the \`xcode-27\` image"
+              echo
+              echo '```'
+              grep -E '^\| *27\.' xcode27.md || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       # Opened once, not once a week: a weekly duplicate is how a useful alert

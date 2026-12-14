@@ -269,8 +269,9 @@ they are not exclusive:
       below can be reverted. `.github/workflows/runner-image-watch.yml` checks weekly and
       files an issue when it lands — the point of automating it is that this is otherwise
       exactly the kind of fact that goes unnoticed for months while the meter runs. As of
-      this snapshot it has not: `ci.yml` and `codeql.yml` still run on `xcode-27`, and the
-      `macos-26` image readme lists Xcode 26.6 as the newest installed.
+      2026-12-14 it has not: `ci.yml` and `codeql.yml` still run on `xcode-27`, and the
+      `macos-26` image readme (20261207.0551.1) lists Xcode 26.6 as the newest installed,
+      with iOS SDK 26.5. Xcode 27.0–27.2 and iOS SDKs 27.0–27.2 are on the `xcode-27` image.
 - [ ] **Self-hosted runner on the Mac mini.** Still open — no workflow uses a self-hosted
       runner. This route fixes the cost permanently and is *faster* than hosted, for a
       reason that has nothing to do with the hardware: a persistent `DerivedData` makes
