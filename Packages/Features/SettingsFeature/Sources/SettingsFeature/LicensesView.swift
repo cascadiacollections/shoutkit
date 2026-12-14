@@ -48,7 +48,8 @@ struct LicensesView: View {
             } footer: {
                 Text("""
                 Nuke (kean/Nuke), MIT — station logos and Now Playing artwork. \
-                Factory (hmlongco/Factory) and AudioStreaming (dimitris-c/AudioStreaming), MIT. \
+                Factory (hmlongco/Factory) and AudioStreaming (dimitris-c/AudioStreaming, \
+                pinned from KevinTCoughlin/AudioStreaming until the open fixes are tagged), MIT. \
                 AudioStreaming's bundled libogg/libvorbis (dimitris-c/AudioXCFrameworks), BSD. \
                 Pulse (kean/Pulse), MIT — a debug-only network inspector, not included in \
                 Release builds. \
