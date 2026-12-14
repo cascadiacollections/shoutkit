@@ -66,9 +66,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select Xcode
-        run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer"
+      - name: Select Xcode 27
+        run: .github/scripts/use_xcode_27.sh
 
       - name: Build documentation
         run: .github/scripts/build-docs.sh
@@ -93,9 +92,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select Xcode
-        run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer"
+      - name: Select Xcode 27
+        run: .github/scripts/use_xcode_27.sh
 
       - name: Build documentation
         run: .github/scripts/build-docs.sh

@@ -698,6 +698,12 @@ self_test() {
   if ! grep -q "runs-on: xcode-27" "$workflow"; then
     fail "testflight.yml must use the xcode-27 runner"
   fi
+  if ! grep -q "use_xcode_27.sh" "$workflow"; then
+    fail "testflight.yml must select Xcode 27 with use_xcode_27.sh"
+  fi
+  if grep -q "sort -V" "$workflow"; then
+    fail "testflight.yml must not pick an Xcode with sort -V"
+  fi
   if ! grep -q "refs/heads/main" "$workflow"; then
     fail "testflight.yml must refuse to run off main (and version tags)"
   fi

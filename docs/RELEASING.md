@@ -403,7 +403,9 @@ the Mac app is still the open question above.
 
 The workflow is `workflow_dispatch` only. It does not run on push or on a
 pull request. The job runs on the `xcode-27` runner (the deployment target
-is iOS 26; that label is billed) and only for `main` or a `v*` tag. Dispatch
+is iOS 26; that label is billed), selects the newest Xcode 27, and refuses to
+archive unless `xcrun --sdk iphoneos --show-sdk-version` reports 27.x. It runs
+only for `main` or a `v*` tag. Dispatch
 it from **main**, after the file on main is the one you have read: the
 workflow file is the code that receives the signing secrets, so a run from
 an unreviewed branch would hand those secrets to that branch's copy.
