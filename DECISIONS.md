@@ -1,5 +1,34 @@
 # Decisions
 
+## 2026-12-14 (AudioStreaming is pinned to a fork commit until #156, #170, and #169 ship)
+
+**The pin is a commit.** Upstream `1.5.0` is `075952b171e9bc1d4943beb386f5a669f8f7ff4a` (7 Dec 2026), and that commit is still the latest tag and the HEAD of upstream `main`. Three pull requests are open on top of it. `PlaybackEngineAudioStreaming` declares `revision: "89bc248857ddc28fefeef022bf55494743ba062f"` against `https://github.com/KevinTCoughlin/AudioStreaming`, branch `shoutkit/1.5.0-plus-156-169-170`. Switch the declaration back to an upstream `exact:` tag once those pull requests are in a release. The 2026-12-01 entry is the same shape: a commit, because waiting on a tag leaves the fixes out, and a branch reference is what the license table rules out.
+
+**What the commit contains, in order, each with its original author (Chrizz Gelbach):**
+
+- [#156](https://github.com/dimitris-c/AudioStreaming/pull/156), already rebased onto 1.5.0. Fast-forwarded, so the commits stay `80afc89` and `3fa0dcb`. The remote-source request timeout goes from 60 s to 15 s. A network path change reopens a stream that has received no data for 2 s. A stream without range support, and without ICY metadata or a restructured MP4, resumes by dropping bytes the player has already read, after checking the first 4 KB still match.
+- [#170](https://github.com/dimitris-c/AudioStreaming/pull/170), cherry-picked from `927510d`. `playedEntries` and `currentLoopIteration` move into one `Atomic` `LoopTracking`. They were written from the source queue and the serialization queue with no common lock.
+- [#169](https://github.com/dimitris-c/AudioStreaming/pull/169), cherry-picked from `4a2fb3b`. A second `stop()` / `play()` in quick succession starts the second item. `processSource` takes the next entry under the serialization queue, and the queue is cleared only when nothing was added since that entry was chosen.
+
+**One conflict, in `AudioPlayer.swift`, between #170 and #169.** #156 does not touch that file. #170 applied cleanly onto #156. #169's patch then conflicted in two places, both the loop-tracking state #170 had just replaced:
+
+- The stored properties. #170's `loopTracking` stays. #169's `enqueueGeneration` is added beside it. `playedEntries` and `currentLoopIteration` do not come back.
+- The reset in `play(audioEntry:)`. It writes a fresh `LoopTracking()` and then increments `enqueueGeneration`.
+
+The rest of #169 applied on its own. Checked after the fact: the branch's `AudioPlayer` files differ from #169's tree by exactly #170's patch (+33/−38), #170's cherry-pick matches `927510d` in those files, `StopThenPlayTests.swift` matches #169, and `RemoteAudioSource` matches #156. No conflict markers remain.
+
+**Fork `main` was left where it is.** It is `ba5e07be`, the merge of fork pull request #2 (`shoutkit/sample-buffer-output-c5ce6c5`). That history is the sample-buffer work 1.5.0 replaced. It does not contain `075952b`. Moving `main` onto the tag would be a force-push, which this change does not do, and merging the tag into `main` would mix that superseded branch into the pin. The new branch is cut from the tag. Fork pull request #2 and `shoutkit/sample-buffer-output-c5ce6c5` are untouched.
+
+**This machine could not run the package tests.** `AudioStreaming`'s manifest is iOS, macOS, and tvOS. There is no Swift toolchain here. `swift build` and `swift test` were not run.
+
+**ShoutKit's own stall path stays.** A live http(s) URL goes through `SingleRequestStreamSource`, which opens one request and ignores the seek offset (DECISIONS.md, 2026-11-14). #156 edits `RemoteAudioSource`, which that path does not use. The fallback `play(url:)`, after the single-request source hands the stream back, does use it, so a fallback gets the 15 s timeout and the path-change reopen. An ICY stream, the usual radio case, is one of the streams #156 leaves on the old resume: a reopen starts from the beginning, which for a live server is the live edge.
+
+`SingleRequestStreamSource` still sets `timeoutInterval` to 60. Its comment said that matched `RemoteAudioSource`. Matching #156 would make the request fail at 15 s, before the controller's 30 s stall ceiling (`PlaybackController`, `stallTimeout`), and the failure would be a stream error rather than the stall reconnect that ceiling already runs. That is a behavior change on the path #156 does not cover. The timeout stays 60. The comment now says why.
+
+**Lockfiles were hand-edited.** The three resolved files that pin AudioStreaming (`Packages/PlaybackEngineAudioStreaming`, the workspace, and the nested project workspace) record the fork URL and revision `89bc248857ddc28fefeef022bf55494743ba062f`, and drop `"version"` because this commit is not a tag. `originHash` hashes the manifest and the dependency locations. The URL changed, so the stored hash is stale, and the first resolve on a toolchain will rewrite it. That is a re-resolution, not a failure. Same note as 2026-12-01.
+
+**The license stays MIT.** GitHub reports MIT on the fork, which is upstream's license file at 1.5.0. `THIRD_PARTY_LICENSES.md` and the in-app Licenses footer name the fork as the pin and dimitris-c as the upstream. The vendored ICY notice is unchanged. libogg and libvorbis are still the AudioXCFrameworks binaries inside the package.
+
 ## 2026-12-13 (fuzz targets, built from the package sources on Linux)
 
 `Fuzz/` is a SwiftPM package of libFuzzer targets for the code that reads input the app does not control: ICY and HLS metadata, the ICY demuxer and in-body headers, PLS and M3U playlists, Radio-Browser responses through the whole client, `holmdel://` links, the discovery snapshot and widget files, MetricKit payloads, and the iTunes Search response. Each target checks properties, not only that nothing traps. `Fuzz/README.md` lists them.
