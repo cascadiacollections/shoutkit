@@ -95,6 +95,9 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   instead of showing an error.
 - **Saved Listen Now stations count as stale after the clock is set back.** The saved
   copy looked newer than it was and skipped the refresh until the clock caught up.
+- **The Quick Play widget no longer shows a station as playing after the clock is set
+  back.** If ShoutKit was closed without stopping, the widget kept showing the station
+  until the clock caught up, plus 20 minutes. It now shows the quick-play tile instead.
 - **Adding a station from a playlist with a broken first entry.** A `.pls` or `.m3u`
   whose first entry was not a full address, such as `http:/live.mp3`, saved a station
   that could never play. That entry is now skipped for the next one. Typing `[]` as a
