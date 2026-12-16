@@ -58,9 +58,15 @@ enum AppDependencies {
         installProcessWideServices()
 
         let settings = SettingsStore()
+        // Before the container opens, so a CloudKit setup event is observed
+        // rather than missed. The phone is the process the 0xdead10cc crash
+        // was recorded on; watch and TV keep the unbracketed save.
+        let storeLock = StoreBackgroundAssertion.makeCoordinator()
+        storeLock.observeMirrorEvents()
         let container = makeLibraryContainer(settings: settings)
         let isPersistentStoreAvailable = ShoutKitModelContainer.isPersistentStoreAvailable
-        let store = LibraryStore(context: container.mainContext)
+        storeLock.coversMirrorFollowUp = ShoutKitModelContainer.isCloudSyncActive
+        let store = LibraryStore(context: container.mainContext, lockCoordinator: storeLock)
         store.observeRemoteChanges()
         let featureFlags = sharedFeatureFlags()
         let diagnosticsService = makeDiagnosticsService(settings: settings, featureFlags: featureFlags)
@@ -103,6 +109,9 @@ enum AppDependencies {
             welcomeGenreRouter: WelcomeGenreRouter(),
         )
         scheduleLaunchWarmups()
+        // A background launch never gets a later scene-phase change to cover
+        // a mirror event that started while the container was opening.
+        store.noteScenePhaseForLock()
 
         Self.services = services
         return services

@@ -83,6 +83,11 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **ShoutKit is no longer closed when it is still saving what you just heard.**
+  Leaving the app or locking the phone while a track or a station was being
+  saved could make iOS quit ShoutKit. That save now finishes in the background,
+  or waits until ShoutKit is open again if iOS will not allow it. Favorites,
+  history, and stations already saved are unchanged.
 - **A station that keeps hanging up is no longer retried forever.** Each time a stream
   started playing again, the reconnect attempts were refilled, so a station that drops
   a few seconds after every rejoin never stopped trying. A drop within 30 seconds of

@@ -1,0 +1,274 @@
+import CoreData
+import Foundation
+
+/// Whether the process can be suspended out from under a SQLite lock.
+public enum StoreExecutionPhase: Equatable, Sendable {
+    /// Foreground. iOS will not suspend the process, so a save needs no assertion.
+    case foreground
+    /// Inactive or background. A lock has to sit inside one shared background
+    /// assertion, and a refusal means the process is already suspending.
+    case background
+}
+
+enum StoreLockOutcome: Equatable {
+    /// `context.save()` ran.
+    case performed
+    /// The save did not run. The in-memory edits stay put for a later attempt.
+    case deferred
+}
+
+/// One background assertion shared by every in-flight library lock.
+///
+/// A task per query is what piled power assertions up until SpringBoard was
+/// killed. Callers hold tickets instead. ``invalidate()`` drops every ticket
+/// when the system expires the task, so a later `release` cannot end a
+/// replacement task early.
+@MainActor
+private final class CoalescedBackgroundAssertion {
+    struct Hold: Equatable {
+        fileprivate let generation: Int
+        fileprivate let id: Int
+    }
+
+    private let begin: () -> Bool
+    private let end: () -> Void
+    private var generation = 0
+    private var nextID = 0
+    private var outstanding: Set<Int> = []
+    private var refused = false
+
+    init(begin: @escaping () -> Bool, end: @escaping () -> Void) {
+        self.begin = begin
+        self.end = end
+    }
+
+    func acquire() -> Hold? {
+        if refused { return nil }
+        if outstanding.isEmpty {
+            guard begin() else {
+                refused = true
+                return nil
+            }
+        }
+        nextID += 1
+        outstanding.insert(nextID)
+        return Hold(generation: generation, id: nextID)
+    }
+
+    func release(_ hold: Hold) {
+        guard hold.generation == generation else { return }
+        guard outstanding.remove(hold.id) != nil else { return }
+        if outstanding.isEmpty {
+            end()
+        }
+    }
+
+    func resetRefusal() {
+        refused = false
+    }
+
+    /// The system already ended the task. Forget every ticket without ending
+    /// a second time.
+    func invalidate() {
+        generation += 1
+        outstanding.removeAll()
+    }
+}
+
+/// Brackets library saves so a SQLite lock is not taken while the process is
+/// suspending, and so iOS is asked to stay awake until that lock is gone.
+///
+/// Listening-history saves and the stream-URL refresh run while the app is
+/// backgrounded. With iCloud sync on, `context.save()` returning is not the
+/// end of the lock: CloudKit's export and import keep using the store on
+/// another queue, which is the shape of the 0xdead10cc crash (main thread
+/// idle, Core Data inside SQLite on a background queue). Fetches are not
+/// wrapped. One assertion covers every in-flight save and mirror event.
+///
+/// Explicitly @MainActor: ``isolated deinit`` removes the mirror observer.
+@MainActor
+public final class StoreLockCoordinator {
+    private let phase: () -> StoreExecutionPhase
+    private let scheduleMirrorFollowUp: (@MainActor @escaping () -> Void) -> Void
+    private let assertion: CoalescedBackgroundAssertion
+
+    /// Keep the assertion up briefly after a save so the CloudKit export that
+    /// starts once `save()` has returned is still covered when its event arrives.
+    public var coversMirrorFollowUp = false
+
+    private var deferred = false
+    private var mirrorIDs: Set<UUID> = []
+    private var mirrorHolds: [UUID: CoalescedBackgroundAssertion.Hold] = [:]
+    private var followUpArmed = false
+    private var followUpHold: CoalescedBackgroundAssertion.Hold?
+    private var followUpToken = 0
+    private var mirrorObserver: (any NSObjectProtocol)?
+    private var mirrorCenter: NotificationCenter?
+
+    public init(
+        phase: @escaping @MainActor () -> StoreExecutionPhase,
+        beginAssertion: @escaping @MainActor () -> Bool,
+        endAssertion: @escaping @MainActor () -> Void,
+        scheduleMirrorFollowUp: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void = { finish in
+            finish()
+        },
+    ) {
+        self.phase = phase
+        self.scheduleMirrorFollowUp = scheduleMirrorFollowUp
+        assertion = CoalescedBackgroundAssertion(begin: beginAssertion, end: endAssertion)
+    }
+
+    isolated deinit {
+        if let mirrorObserver, let mirrorCenter {
+            mirrorCenter.removeObserver(mirrorObserver)
+        }
+    }
+
+    /// `false` when the body did not run. A throw leaves the assertion released.
+    @discardableResult
+    func performLocked(_ body: () throws -> Void) rethrows -> StoreLockOutcome {
+        let background = phase() == .background
+        let saveHold: CoalescedBackgroundAssertion.Hold?
+        if background {
+            guard let hold = assertion.acquire() else {
+                deferred = true
+                return .deferred
+            }
+            saveHold = hold
+        } else {
+            saveHold = nil
+        }
+
+        do {
+            try body()
+        } catch {
+            if let saveHold {
+                assertion.release(saveHold)
+            }
+            throw error
+        }
+
+        deferred = false
+        if coversMirrorFollowUp {
+            armMirrorFollowUp(whileBackground: background)
+        }
+        if let saveHold {
+            assertion.release(saveHold)
+        }
+        return .performed
+    }
+
+    /// Scene-phase changes. Foreground drops the assertion and reports whether
+    /// a save is waiting. Background covers mirror events and a follow-up that
+    /// started while the app was still foreground.
+    func refreshForCurrentPhase() -> Bool {
+        if phase() == .foreground {
+            dropBackgroundHolds()
+            assertion.resetRefusal()
+            return deferred
+        }
+        refreshBackgroundHolds()
+        return false
+    }
+
+    /// Nothing unsaved remains, so a later foreground pass should not flush.
+    func clearDeferred() {
+        deferred = false
+    }
+
+    /// The system expired the task. Tickets from before this are stale.
+    public func invalidateAssertion() {
+        assertion.invalidate()
+        mirrorHolds.removeAll()
+        followUpHold = nil
+        Task { @MainActor [weak self] in
+            self?.refreshBackgroundHolds()
+        }
+    }
+
+    func noteMirrorEventStarted(_ id: UUID) {
+        guard mirrorIDs.insert(id).inserted else { return }
+        guard phase() == .background else { return }
+        guard let hold = assertion.acquire() else { return }
+        mirrorHolds[id] = hold
+    }
+
+    func noteMirrorEventEnded(_ id: UUID) {
+        mirrorIDs.remove(id)
+        guard let hold = mirrorHolds.removeValue(forKey: id) else { return }
+        assertion.release(hold)
+    }
+
+    /// CloudKit posts one notification when an import, export, or setup
+    /// starts and another when it ends. The store lock lives in that gap.
+    public func observeMirrorEvents(in center: NotificationCenter = .default) {
+        guard mirrorObserver == nil else { return }
+        mirrorCenter = center
+        mirrorObserver = center.addObserver(
+            forName: .NSPersistentCloudKitContainer.eventChangedNotification,
+            object: nil,
+            queue: .main,
+        ) { [weak self] notification in
+            MainActor.assumeIsolated {
+                self?.ingestMirror(notification)
+            }
+        }
+    }
+
+    private func ingestMirror(_ notification: Notification) {
+        let key = NSPersistentCloudKitContainer.eventNotificationUserInfoKey
+        guard let event = notification.userInfo?[key] as? NSPersistentCloudKitContainer.Event else { return }
+        if event.endDate == nil {
+            noteMirrorEventStarted(event.identifier)
+        } else {
+            noteMirrorEventEnded(event.identifier)
+        }
+    }
+
+    private func armMirrorFollowUp(whileBackground background: Bool) {
+        followUpToken += 1
+        let token = followUpToken
+        followUpArmed = true
+        if background, followUpHold == nil {
+            followUpHold = assertion.acquire()
+        }
+        scheduleMirrorFollowUp { [weak self] in
+            self?.completeMirrorFollowUp(token)
+        }
+    }
+
+    private func completeMirrorFollowUp(_ token: Int) {
+        guard token == followUpToken else { return }
+        followUpArmed = false
+        guard let hold = followUpHold else { return }
+        followUpHold = nil
+        assertion.release(hold)
+    }
+
+    private func refreshBackgroundHolds() {
+        guard phase() == .background else { return }
+        for id in mirrorIDs where mirrorHolds[id] == nil {
+            guard let hold = assertion.acquire() else { return }
+            mirrorHolds[id] = hold
+        }
+        guard followUpArmed, followUpHold == nil else { return }
+        followUpHold = assertion.acquire()
+    }
+
+    private func dropBackgroundHolds() {
+        for id in mirrorHolds.keys {
+            if let hold = mirrorHolds[id] {
+                assertion.release(hold)
+            }
+        }
+        mirrorHolds.removeAll()
+        if let hold = followUpHold {
+            assertion.release(hold)
+            followUpHold = nil
+        }
+        followUpArmed = false
+        // A follow-up scheduled before this returns must not release a task
+        // acquired for a later backgrounding.
+        followUpToken += 1
+    }
+}
