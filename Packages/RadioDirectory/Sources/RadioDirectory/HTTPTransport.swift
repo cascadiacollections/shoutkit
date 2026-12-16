@@ -210,6 +210,43 @@ public actor URLSessionHTTPTransport: HTTPTransporting {
             throw HTTPTransportError.transport(error.localizedDescription)
         }
     }
+
+    /// Streams the body and stops reading once it passes `maximumBodyBytes`,
+    /// so a server that sends without end costs the limit, not the device's
+    /// memory. A `Content-Length` over the limit fails before any body is read.
+    public func send(_ request: URLRequest, maximumBodyBytes: Int) async throws -> (Data, URLResponse) {
+        let signpostID = Self.signposter.makeSignpostID()
+        let interval = Self.signposter.beginInterval("HTTP request", id: signpostID)
+        defer { Self.signposter.endInterval("HTTP request", interval) }
+        let metricsObserver = session.delegate == nil ? TaskMetricsObserver() : nil
+        do {
+            let (bytes, response) = try await session.bytes(for: request, delegate: metricsObserver)
+            var body = Data()
+            if response.expectedContentLength > Int64(maximumBodyBytes) {
+                bytes.task.cancel()
+                throw HTTPTransportError.invalidResponse
+            } else if response.expectedContentLength > 0 {
+                body.reserveCapacity(Int(response.expectedContentLength))
+            }
+            for try await byte in bytes {
+                guard body.count < maximumBodyBytes else {
+                    bytes.task.cancel()
+                    throw HTTPTransportError.invalidResponse
+                }
+                body.append(byte)
+            }
+            Self.logTaskMetrics(metricsObserver?.metrics, request: request, response: response)
+            return (body, response)
+        } catch let error as HTTPTransportError {
+            throw error
+        } catch {
+            // Same cancellation contract as `send(_:)`.
+            if error is CancellationError || (error as? URLError)?.code == .cancelled {
+                throw CancellationError()
+            }
+            throw HTTPTransportError.transport(error.localizedDescription)
+        }
+    }
 }
 
 private extension URLSessionHTTPTransport {

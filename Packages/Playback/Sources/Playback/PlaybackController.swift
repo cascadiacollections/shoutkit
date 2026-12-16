@@ -2,39 +2,6 @@ import Foundation
 import Observation
 import RadioDirectory
 
-/// Supplemental, best-effort resources resolved for a track from an external
-/// catalog: album artwork and a link to open the track in Apple Music. Both
-/// are independently optional — a lookup may yield one, both, or neither.
-public struct TrackResources: Sendable, Equatable {
-    public var artworkURL: URL?
-    public var appleMusicURL: URL?
-
-    public init(artworkURL: URL? = nil, appleMusicURL: URL? = nil) {
-        self.artworkURL = artworkURL
-        self.appleMusicURL = appleMusicURL
-    }
-
-    /// No resources — the value returned when a lookup fails or is disabled.
-    public static let none = TrackResources()
-}
-
-/// A track the listener heard on a station, handed to the app layer's local
-/// listening-history log. Emitted at parse time (before any Apple Music link
-/// is known) and again once resource resolution attaches one.
-public struct HeardTrack {
-    public let station: Station
-    public let track: NowPlayingMetadata
-    public let artworkURL: URL?
-    public let appleMusicURL: URL?
-
-    public init(station: Station, track: NowPlayingMetadata, artworkURL: URL?, appleMusicURL: URL?) {
-        self.station = station
-        self.track = track
-        self.artworkURL = artworkURL
-        self.appleMusicURL = appleMusicURL
-    }
-}
-
 /// App-wide, observable playback state. Injected through the SwiftUI environment so
 /// the mini-player, Now Playing screen, and every station row read and drive the same
 /// playback. Owns the ``AudioOutput`` and mirrors its status into ``PlaybackState``.
@@ -165,6 +132,15 @@ public final class PlaybackController {
     @ObservationIgnored let reconnectBaseDelay: Duration
     @ObservationIgnored let reconnectTimer: OneShotTimer
     @ObservationIgnored var reconnectAttempts = 0
+    /// How long a stream must play before a drop earns a fresh reconnect
+    /// budget. A station that hangs up a few seconds after every rejoin
+    /// reaches `.playing` each time; refilling the budget there retried it
+    /// forever. See ``attemptReconnect(for:fallback:)``.
+    @ObservationIgnored let stablePlaybackWindow: Duration
+    /// Time since the stream last reached `.playing`, or `nil` when it has not
+    /// since the last reconnect attempt.
+    @ObservationIgnored var timeSincePlaying: (@Sendable () -> Duration)?
+    @ObservationIgnored let clock: any Clock<Duration>
     @ObservationIgnored var tapToAudioTrace: TapToAudioLatencyTrace?
 
     /// False until `output.start` has run for the active station.
@@ -205,6 +181,7 @@ public final class PlaybackController {
         stallTimeout: Duration = .seconds(30),
         maxReconnectAttempts: Int = 3,
         reconnectBaseDelay: Duration = .seconds(2),
+        stablePlaybackWindow: Duration = .seconds(30),
         resumeWatchdogTimeout: Duration = .seconds(2),
         hintlessResumeWindow: Duration = .seconds(90),
         clock: any Clock<Duration> = ContinuousClock(),
@@ -219,6 +196,8 @@ public final class PlaybackController {
         self.maxReconnectAttempts = maxReconnectAttempts
         self.reconnectBaseDelay = reconnectBaseDelay
         self.reconnectTimer = OneShotTimer(clock: clock)
+        self.stablePlaybackWindow = stablePlaybackWindow
+        self.clock = clock
         self.resumeWatchdogTimeout = resumeWatchdogTimeout
         self.resumeWatchdogTimer = OneShotTimer(clock: clock)
         self.hintlessResumeWindow = hintlessResumeWindow

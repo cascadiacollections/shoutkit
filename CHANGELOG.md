@@ -83,6 +83,18 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **A station that keeps hanging up is no longer retried forever.** Each time a stream
+  started playing again, the reconnect attempts were refilled, so a station that drops
+  a few seconds after every rejoin never stopped trying. A drop within 30 seconds of
+  playing now counts against the same three attempts; after that, the error and its
+  Retry button show.
+- **One bad station record no longer empties a search or the genre list.** A record
+  with a field of the wrong type is kept without that field, and one with no station ID
+  is skipped, instead of failing the whole page. A directory server that answers with a
+  web page or an empty body, or with more than 4 MB, now fails over to the next server
+  instead of showing an error.
+- **Saved Listen Now stations count as stale after the clock is set back.** The saved
+  copy looked newer than it was and skipped the refresh until the clock caught up.
 - **Adding a station from a playlist with a broken first entry.** A `.pls` or `.m3u`
   whose first entry was not a full address, such as `http:/live.mp3`, saved a station
   that could never play. That entry is now skipped for the next one. Typing `[]` as a

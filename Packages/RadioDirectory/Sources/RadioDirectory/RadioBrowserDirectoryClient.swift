@@ -73,9 +73,9 @@ public actor RadioBrowserDirectoryClient: RadioDirectoryProviding, StationPlayRe
             ],
         )
 
-        let tags = try decode([RadioBrowserTag].self, from: data)
+        let tags = try decodeList(RadioBrowserTag.self, from: data)
         return tags.compactMap { tag in
-            let name = tag.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = tag.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             guard name.isEmpty == false else { return nil }
             return Genre(name: name.capitalized, stationCount: tag.stationcount)
         }
@@ -201,7 +201,7 @@ public actor RadioBrowserDirectoryClient: RadioDirectoryProviding, StationPlayRe
             path: "/json/stations/byuuid",
             queryItems: [URLQueryItem(name: "uuids", value: id.rawValue)],
         )
-        let stations = try decode([RadioBrowserStation].self, from: data)
+        let stations = try decodeList(RadioBrowserStation.self, from: data)
         return stations.compactMap(Self.station(from:)).first
     }
 
@@ -221,7 +221,7 @@ public actor RadioBrowserDirectoryClient: RadioDirectoryProviding, StationPlayRe
             queryItems: [URLQueryItem(name: "uuids", value: station.id.rawValue)],
         )
 
-        let stations = try decode([RadioBrowserStation].self, from: data)
+        let stations = try decodeList(RadioBrowserStation.self, from: data)
         guard let resolved = stations.compactMap(Self.station(from:)).first,
               let streamURL = resolved.preferredStreamURL
         else {
@@ -248,9 +248,14 @@ public actor RadioBrowserDirectoryClient: RadioDirectoryProviding, StationPlayRe
 
     // MARK: - Transport
 
-    private func decode<T: Decodable>(_ type: T.Type, from data: Data) throws(RadioDirectoryError) -> T {
+    /// A JSON array of `Element`, keeping the records that decode. See
+    /// ``RadioBrowserList``.
+    private func decodeList<Element: Decodable>(
+        _: Element.Type,
+        from data: Data,
+    ) throws(RadioDirectoryError) -> [Element] {
         do {
-            return try JSONDecoder().decode(type, from: data)
+            return try JSONDecoder().decode(RadioBrowserList<Element>.self, from: data).elements
         } catch {
             throw RadioDirectoryError.parsingFailed(
                 String(localized: "The Radio-Browser response could not be parsed.", bundle: .module),
@@ -263,7 +268,7 @@ public actor RadioBrowserDirectoryClient: RadioDirectoryProviding, StationPlayRe
         queryItems: [URLQueryItem],
     ) async throws(RadioDirectoryError) -> [Station] {
         let data = try await request(path: path, queryItems: queryItems)
-        return try decode([RadioBrowserStation].self, from: data).compactMap(Self.station(from:))
+        return try decodeList(RadioBrowserStation.self, from: data).compactMap(Self.station(from:))
     }
 
     /// Walks the mirror list in order with backoff, bounded by the retry policy:
@@ -282,6 +287,8 @@ public actor RadioBrowserDirectoryClient: RadioDirectoryProviding, StationPlayRe
             return try await transport.retryingData(
                 retryPolicy: retryPolicy,
                 totalAttempts: attemptBudget,
+                maximumBodyBytes: Self.maximumBodyBytes,
+                validate: { data in try Self.validateBody(data) },
                 onRetry: { _, delay in
                     logger.debug(
                         "Radio-Browser request failed; trying next mirror in \(delay, privacy: .public) seconds",
