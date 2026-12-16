@@ -19,6 +19,7 @@ public struct ListenNowView: View {
     @Environment(\.playbackController) private var playback
     @Environment(\.libraryStore) private var library
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.scenePhase) private var scenePhase
     // See `RecentlyPlayedTeaserState` (Persistence) for the no-backfill dismiss logic.
     @State private var recentlyPlayedTeaser = RecentlyPlayedTeaserState()
     @State private var dismissUndo: DismissUndo?
@@ -54,6 +55,12 @@ public struct ListenNowView: View {
         .scrollEdgeEffectStyle(.soft, for: .top)
         .task { await viewModel.refresh() }
         .refreshable { await viewModel.refresh(source: .userInitiated) }
+        // A load that failed offline is retried on the way back, which is also
+        // how the app returns from turning Wi-Fi back on (bauhaus-tv#11).
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active else { return }
+            Task { await viewModel.retryAfterReturning() }
+        }
         .onChange(of: recents.map(\.stationID), initial: true) { _, _ in
             recentlyPlayedTeaser.sync(withVisibleIDsNewestFirst: visibleRecents.map(\.typedStationID))
         }

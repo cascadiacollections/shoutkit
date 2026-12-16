@@ -48,6 +48,7 @@ enum WatchAppDependencies {
             directory: directory,
             output: WatchRadioPlaybackEngine(),
             nowPlayingCenter: WatchNoopNowPlayingCenter(),
+            playlistResolver: .live,
         )
         watchLastStationSync.activate()
         playbackController.onStationPlayed = { station in

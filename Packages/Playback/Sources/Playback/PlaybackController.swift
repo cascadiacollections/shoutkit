@@ -106,12 +106,18 @@ public final class PlaybackController {
     /// Set once the current track's lookup has been published, including a miss.
     @ObservationIgnored var didPublishTrackResources = false
 
-    /// The last endpoint resolved for `activeStation`, reused across reconnect
-    /// attempts so a flaky stream doesn't re-run resolution (a `.pls` fetch +
-    /// parse for SHOUTcast, a `byuuid` round-trip for a Radio-Browser station
-    /// that lost its snapshot URL) on every backoff. Cleared on a fresh
-    /// ``play(_:)`` so a genuinely new choice always re-resolves.
-    @ObservationIgnored var resolvedEndpoint: StreamEndpoint?
+    /// The streams resolved for `activeStation` (one, or a playlist's
+    /// entries), reused across reconnect attempts so a flaky stream doesn't
+    /// re-run resolution (a `.pls` fetch + parse, a `byuuid` round-trip for a
+    /// Radio-Browser station that lost its snapshot URL) on every backoff.
+    /// Cleared on a fresh ``play(_:)`` so a genuinely new choice always
+    /// re-resolves. See PlaybackController+Playlists.swift.
+    @ObservationIgnored var streamCandidates: StreamCandidates?
+    /// Reads a station URL that is a playlist. `nil` plays every URL as it is.
+    @ObservationIgnored let playlistResolver: PlaylistResolver?
+    /// The station whose URL was last checked for being an unnamed playlist,
+    /// so a station is checked at most once per choice.
+    @ObservationIgnored var playlistProbedStationID: Station.ID?
 
     /// Battery hygiene windows (see the schedule methods below). Both are
     /// injectable so tests can use short values; there is deliberately no
@@ -185,8 +191,10 @@ public final class PlaybackController {
         resumeWatchdogTimeout: Duration = .seconds(2),
         hintlessResumeWindow: Duration = .seconds(90),
         clock: any Clock<Duration> = ContinuousClock(),
+        playlistResolver: PlaylistResolver? = nil,
     ) {
         self.directory = directory
+        self.playlistResolver = playlistResolver
         self.output = output
         self.nowPlayingCenter = nowPlayingCenter
         self.pausedReleaseTimeout = pausedReleaseTimeout
@@ -222,7 +230,8 @@ public final class PlaybackController {
         tapToAudioTrace = TapToAudioLatencyTrace(stationID: station.id)
         // A fresh choice always re-resolves; the cache exists only to spare
         // reconnect attempts from repeating resolution for the same station.
-        resolvedEndpoint = nil
+        streamCandidates = nil
+        playlistProbedStationID = nil
         playbackRequested = true
         isReconnecting = false
         startPlayback(of: station)

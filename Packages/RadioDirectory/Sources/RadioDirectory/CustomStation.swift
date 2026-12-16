@@ -67,7 +67,7 @@ public enum CustomStation {
     /// - Parameters:
     ///   - name: What the listener called it. When blank, the stream's host
     ///     (without a leading `www.`) is used instead.
-    ///   - streamURL: The address to play, already resolved past any playlist.
+    ///   - streamURL: The address to play: a stream, or an https playlist.
     ///   - id: Defaults to a fresh id from ``makeID()``.
     public static func station(
         name: String,
@@ -87,18 +87,29 @@ public enum CustomStation {
         )
     }
 
-    /// Whether `url` names a PLS or M3U playlist rather than a stream.
+    /// Whether `url` names a playlist (`.pls`, `.m3u`, `.xspf`, `.asx`,
+    /// `.wax`, `.wvx`) rather than a stream.
     ///
-    /// Station websites often link a `.pls` or `.m3u` file. The audio engine
-    /// can't play those, so they are resolved to the stream inside before
-    /// saving. `.m3u8` is HLS, which plays directly, and is not a playlist here.
+    /// Station websites often link a playlist file. The audio engine can't
+    /// play those; playback reads them first, and the add sheet checks that
+    /// one names a stream (``resolveStreamURL(for:transport:timeout:)``).
+    /// `.m3u8` is HLS, which plays directly, and is not a playlist here.
     public static func isPlaylistURL(_ url: URL) -> Bool {
-        let pathExtension = url.pathExtension.lowercased()
-        return pathExtension == "pls" || pathExtension == "m3u"
+        StreamPlaylists.format(of: url) != nil
     }
 
-    /// The stream to save for `url`: the first stream named inside it when it
-    /// is a playlist, otherwise `url` itself, without a request.
+    /// The address to save for `url`: `url` itself, without a request, when it
+    /// is not a playlist; once read, an https playlist itself; and the first
+    /// stream inside an http one.
+    ///
+    /// Playback reads playlists when a station plays (``PlaylistResolver``),
+    /// so a playlist link can be saved as given. Its entries can carry a
+    /// session token (`?token=`, `?sid=`) that expires, and a favorite saved
+    /// as one synced everywhere and then stopped playing. The playlist is
+    /// still read here, so one that names no stream is refused while the
+    /// listener can correct the address. An http playlist keeps the old rule:
+    /// Apple TV and Apple Watch cannot read one (their ATS allows arbitrary
+    /// loads for media only), and a synced favorite must play there.
     public static func resolveStreamURL(
         for url: URL,
         transport: any HTTPTransporting,
@@ -108,15 +119,20 @@ public enum CustomStation {
 
         let data: Data
         do {
-            data = try await transport.data(for: URLRequest(url: url, timeoutInterval: timeout))
+            data = try await transport.data(
+                for: URLRequest(url: url, timeoutInterval: timeout),
+                maximumBodyBytes: StreamPlaylists.maximumBytes,
+            )
         } catch {
             throw RadioDirectoryError(wrapping: error)
         }
         // Playlists are short text; decode totally, as the SHOUTcast client does.
-        // PlaylistParser rejects anything that names no http(s) stream.
+        // PlaylistParser rejects anything that names no http(s) stream. A
+        // nested playlist is saved as it is; playback follows it.
         // swiftlint:disable:next optional_data_string_conversion
         let playlist = String(decoding: data, as: UTF8.self)
-        return try PlaylistParser.firstStreamURL(in: playlist, playlistURL: url)
+        let first = try PlaylistParser.firstStreamURL(in: playlist, playlistURL: url)
+        return url.scheme?.lowercased() == "https" ? url : first
     }
 
     /// Whether `text` starts with `scheme://`, a scheme being a letter and

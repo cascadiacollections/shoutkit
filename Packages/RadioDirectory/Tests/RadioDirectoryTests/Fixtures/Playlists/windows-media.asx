@@ -1,0 +1,12 @@
+<ASX version="3.0">
+  <ABSTRACT>Example Classical</ABSTRACT>
+  <TITLE>Example Classical 24/7</TITLE>
+  <!-- <REF HREF="http://commented.example.com/out" /> -->
+  <ENTRY>
+    <TITLE>Live</TITLE>
+    <REF HREF="mms://wm.example.com/classical" />
+    <Ref href = "http://wm.example.com/classical?MSWMExt=.asf&amp;id=7" />
+    <ref HREF=http://wm2.example.com/classical />
+  </ENTRY>
+  <ENTRYREF HREF="http://wm.example.com/more.asx" />
+</ASX>

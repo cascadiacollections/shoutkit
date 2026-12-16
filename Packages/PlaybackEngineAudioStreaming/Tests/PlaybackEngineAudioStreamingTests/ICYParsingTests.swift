@@ -107,6 +107,27 @@ struct ICYMetadataDemuxerTests {
         #expect(ICYMetadataDemuxer.parse(Data("StreamTitle='Rock 'n' Roll'".utf8))?["StreamTitle"] == "Rock 'n' Roll")
     }
 
+    // `icy-metaint` is a count of bytes. `Int(_:)` also takes a sign, so
+    // `+16` meant 16 and titles were read from the wrong bytes, which is the
+    // rule shoutkit-browser-extension#290 made strict: digits only.
+    @Test(arguments: ["16000", "0", "016", " 8192\t", "999999999999999"])
+    func `a metaint of plain digits is the interval`(value: String) {
+        let expected = Int(value.trimmingCharacters(in: .whitespaces)) ?? -1
+        #expect(ICYMetadataDemuxer.metadataStep(fromHeaderValue: value) == expected)
+    }
+
+    @Test(arguments: [
+        "+16", "-16", "0x10", "1.6e1", "0b10000", "16 000", "1_600", "\u{0661}\u{0666}", "\u{FF11}\u{FF16}",
+        "", " ", "1234567890123456", "99999999999999999999",
+    ])
+    func `a metaint that is not plain digits carries no metadata`(value: String) {
+        #expect(ICYMetadataDemuxer.metadataStep(fromHeaderValue: value) == 0)
+    }
+
+    @Test func `no metaint header carries no metadata`() {
+        #expect(ICYMetadataDemuxer.metadataStep(fromHeaderValue: nil) == 0)
+    }
+
     @Test func `an empty block parses to nothing`() {
         #expect(ICYMetadataDemuxer.parse(Data(count: 16)) == nil)
     }
@@ -161,6 +182,12 @@ struct ICYInBodyHeadersTests {
         let result = reader.process(header + audio)
         #expect(result.fields?.metadataStep == 16)
         #expect(result.remainder == audio)
+    }
+
+    @Test func `a signed metaint in a header block carries no metadata`() {
+        let header = Data("ICY 200 OK\r\nicy-metaint: +16\r\ncontent-type: audio/mpeg\r\n\r\n".utf8)
+        var reader = ICYInBodyHeaders()
+        #expect(reader.process(header + Data([9])).fields?.metadataStep == 0)
     }
 
     @Test func `a prefix that is not a header is released with the deciding bytes`() {

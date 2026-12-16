@@ -56,24 +56,24 @@ extension PlaybackController {
         resolveTask = Task { [weak self] in
             guard let self else { return }
             do {
-                // Reconnects reuse the endpoint resolved for the first attempt
-                // rather than re-running resolution each backoff; a fresh
-                // `play(_:)` clears the cache so it can't go stale across choices.
-                let endpoint: StreamEndpoint = if isReconnect, let cached = self.resolvedEndpoint {
-                    cached
-                } else {
-                    try await directory.streamEndpoint(for: station)
-                }
+                // Reconnects reuse what the first attempt resolved rather than
+                // re-running resolution each backoff; a fresh `play(_:)` clears
+                // the cache so it can't go stale across choices.
+                let candidates = try await self.streamCandidates(for: station, isReconnect: isReconnect)
                 guard self.isCurrentRequest(for: station) else { return }
-                self.resolvedEndpoint = endpoint
-                self.tapToAudioTrace?.markResolved(url: endpoint.url)
+                self.streamCandidates = candidates
+                self.tapToAudioTrace?.markResolved(url: candidates.current)
                 // Claim ownership before entering the engine so a synchronous
                 // failure callback can tear it down without this method later
                 // overwriting that decision.
                 self.outputStarted = true
-                self.output.start(url: endpoint.url, streamGeneration: streamGeneration)
+                self.output.start(url: candidates.current, streamGeneration: streamGeneration)
                 guard self.ownsStartedOutput(for: station, generation: streamGeneration) else { return }
                 self.tapToAudioTrace?.markOutputStarted()
+                // The stall ceiling runs from here: an engine that never reports
+                // a status would otherwise hold "Connecting", and a playlist's
+                // next entry, for good (shoutkit-browser-extension#290).
+                self.scheduleStallCeiling(for: station)
                 // Pass the preserved track/art through: on a reconnect the
                 // last-known track must stay on the lock screen while the
                 // stream re-buffers (both are nil on a fresh start anyway).
@@ -183,8 +183,13 @@ extension PlaybackController {
         guard playbackRequested else { return }
         pausedReleaseTimer.cancel()
         resumeWatchdogTimer.cancel()
+        // While connecting, the ceiling armed at start keeps running: re-arming
+        // on every report let an engine that repeats `.buffering` dodge it.
+        let wasConnecting = isConnecting
         state = .buffering(station)
-        scheduleStallCeiling(for: station)
+        if wasConnecting == false {
+            scheduleStallCeiling(for: station)
+        }
     }
 
     private func handlePlaying(for station: Station) {
@@ -198,6 +203,7 @@ extension PlaybackController {
         // Not a budget refill: a stream that drops again within
         // `stablePlaybackWindow` keeps spending the same budget.
         timeSincePlaying = stopwatch(on: clock)
+        streamCandidates?.markPlayed()
         state = .playing(station)
         tapToAudioTrace?.completeIfNeeded()
         tapToAudioTrace = nil
@@ -239,14 +245,10 @@ extension PlaybackController {
         retireActiveStreamGeneration()
         output.stop()
         outputStarted = false
-        if error.isRetryable {
-            attemptReconnect(for: station, fallback: .failed(error))
-        } else {
-            playbackRequested = false
-            isReconnecting = false
-            state = .failed(error)
-            pushNowPlaying(for: station, isPlaying: false)
+        if failOverToNextStream(for: station, after: error) {
+            return
         }
+        settlePlaybackFailure(error, for: station)
     }
 
     /// Invalidates callbacks from the currently loaded stream before teardown

@@ -18,12 +18,14 @@
         /// registered over it, so an app using this initializer must call
         /// `registerProductionPlaybackEngine()` from `PlaybackEngineAudioStreaming`
         /// first — `AppDependencies.bootstrap()` does, before constructing the
-        /// controller.
+        /// controller. Playlist station URLs are read over `URLSession`
+        /// (``PlaylistResolver/live``).
         convenience init(directory: any RadioDirectoryProviding) {
             self.init(
                 directory: directory,
                 output: Container.shared.radioPlaybackEngine(),
                 nowPlayingCenter: Self.makeSystemNowPlayingCenter(),
+                playlistResolver: .live,
             )
         }
 
