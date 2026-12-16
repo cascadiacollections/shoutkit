@@ -1,0 +1,2 @@
+# Byte-exact samples: some are CRLF on purpose, as real servers send them.
+* -text

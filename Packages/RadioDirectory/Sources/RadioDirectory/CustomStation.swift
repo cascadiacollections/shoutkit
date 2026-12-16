@@ -87,14 +87,14 @@ public enum CustomStation {
         )
     }
 
-    /// Whether `url` names a PLS or M3U playlist rather than a stream.
+    /// Whether `url` names a playlist (`.pls`, `.m3u`, `.xspf`, `.asx`,
+    /// `.wax`, `.wvx`) rather than a stream.
     ///
-    /// Station websites often link a `.pls` or `.m3u` file. The audio engine
-    /// can't play those, so they are resolved to the stream inside before
-    /// saving. `.m3u8` is HLS, which plays directly, and is not a playlist here.
+    /// Station websites often link a playlist file. The audio engine can't
+    /// play those, so they are resolved to the stream inside before saving.
+    /// `.m3u8` is HLS, which plays directly, and is not a playlist here.
     public static func isPlaylistURL(_ url: URL) -> Bool {
-        let pathExtension = url.pathExtension.lowercased()
-        return pathExtension == "pls" || pathExtension == "m3u"
+        StreamPlaylists.format(of: url) != nil
     }
 
     /// The stream to save for `url`: the first stream named inside it when it
@@ -108,12 +108,16 @@ public enum CustomStation {
 
         let data: Data
         do {
-            data = try await transport.data(for: URLRequest(url: url, timeoutInterval: timeout))
+            data = try await transport.data(
+                for: URLRequest(url: url, timeoutInterval: timeout),
+                maximumBodyBytes: StreamPlaylists.maximumBytes,
+            )
         } catch {
             throw RadioDirectoryError(wrapping: error)
         }
         // Playlists are short text; decode totally, as the SHOUTcast client does.
-        // PlaylistParser rejects anything that names no http(s) stream.
+        // PlaylistParser rejects anything that names no http(s) stream. A
+        // nested playlist is saved as it is; playback follows it.
         // swiftlint:disable:next optional_data_string_conversion
         let playlist = String(decoding: data, as: UTF8.self)
         return try PlaylistParser.firstStreamURL(in: playlist, playlistURL: url)

@@ -1,0 +1,8 @@
+﻿#EXTM3U
+#EXTINF:-1 tvg-logo="https://radio.example.net/logo.png",Example FM - The Hits
+https://stream.radio.example.net/examplefm.aac
+
+#EXTINF:-1,Example FM (backup)
+http://backup.radio.example.net:8000/examplefm
+# a comment line
+mms://legacy.radio.example.net/examplefm

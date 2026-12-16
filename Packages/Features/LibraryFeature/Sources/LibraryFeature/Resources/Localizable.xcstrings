@@ -42,7 +42,7 @@
     "Only http and https addresses can be played." : {
 
     },
-    "Paste the address of a stream, or of a .pls or .m3u playlist." : {
+    "Paste the address of a stream, or of a .pls, .m3u, .xspf or .asx playlist." : {
 
     },
     "Recently Heard" : {
