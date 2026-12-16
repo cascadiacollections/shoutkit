@@ -140,9 +140,11 @@ public final class BrowseViewModel {
             reloadGenreFilter()
             await genreTask?.value
         }
-        let stationsFailed = if case .failed = phase { true } else { refreshError != nil }
-        guard stationsFailed else { return }
-        await refresh(source: .userInitiated)
+        if case .failed = phase {
+            await refresh(source: .userInitiated)
+        } else if refreshError != nil {
+            await refresh(source: .userInitiated)
+        }
     }
 
     /// What an automatic refresh should do with a snapshot it was able to paint.
