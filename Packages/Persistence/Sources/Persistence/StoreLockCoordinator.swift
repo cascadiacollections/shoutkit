@@ -209,7 +209,7 @@ public final class StoreLockCoordinator {
         guard mirrorObserver == nil else { return }
         mirrorCenter = center
         mirrorObserver = center.addObserver(
-            forName: .NSPersistentCloudKitContainer.eventChangedNotification,
+            forName: NSPersistentCloudKitContainer.eventChangedNotification,
             object: nil,
             queue: .main,
         ) { [weak self] notification in
