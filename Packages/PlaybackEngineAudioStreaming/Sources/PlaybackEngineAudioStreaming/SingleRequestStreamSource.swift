@@ -162,7 +162,12 @@ final class SingleRequestStreamSource: NSObject, CoreAudioStreamSource, @uncheck
     // MARK: - Private
 
     private func makeRequest() -> URLRequest {
-        // Matches RemoteAudioSource.buildUrlRequest, minus the probe.
+        // Matches RemoteAudioSource.buildUrlRequest, minus the probe, except
+        // the timeout. The fork pin's RemoteAudioSource uses 15s (#156). This
+        // source stays at 60s: it is the live-radio path, a reopen always
+        // starts at the live edge, and the controller's 30s stall ceiling
+        // already reconnects a stream that stops delivering audio.
+        // (DECISIONS.md, 2026-12-14.)
         var request = URLRequest(url: url)
         request.networkServiceType = .avStreaming
         request.cachePolicy = .reloadIgnoringLocalCacheData
