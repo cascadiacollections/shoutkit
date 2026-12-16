@@ -208,6 +208,61 @@ extension MainSerialExecutorTests {
             }
         }
 
+        @Test func `a stream that never reports a status is held to the stall ceiling`() async {
+            await withMainSerialExecutor {
+                let output = FakeAudioOutput()
+                let (controller, clock) = timed(
+                    output: output, stallTimeout: Self.shortTimeout, maxReconnectAttempts: 0,
+                )
+
+                controller.play(station())
+                await waitForStart(output)
+                #expect(controller.state == .loading(station()))
+
+                await clock.advance(by: Self.shortTimeout)
+                await waitUntil { output.stopCount == 1 }
+                #expect(output.stopCount == 1)
+                #expect(controller.state == .failed(.streamStalled))
+            }
+        }
+
+        @Test func `a repeated buffering report does not push the stall ceiling back`() async {
+            await withMainSerialExecutor {
+                let output = FakeAudioOutput()
+                let (controller, clock) = timed(
+                    output: output, stallTimeout: .seconds(30), maxReconnectAttempts: 0,
+                )
+
+                controller.play(station())
+                await waitForStart(output)
+                output.onStatusChange?(.buffering)
+                await clock.advance(by: .seconds(20))
+                output.onStatusChange?(.buffering)
+                await clock.advance(by: .seconds(10))
+                await waitUntil { output.stopCount == 1 }
+                #expect(output.stopCount == 1)
+                #expect(controller.state == .failed(.streamStalled))
+            }
+        }
+
+        @Test func `buffering after playing gets a full stall window`() async {
+            await withMainSerialExecutor {
+                let output = FakeAudioOutput()
+                let (controller, clock) = timed(
+                    output: output, stallTimeout: .seconds(30), maxReconnectAttempts: 0,
+                )
+
+                controller.play(station())
+                await waitForStart(output)
+                await clock.advance(by: .seconds(20))
+                output.onStatusChange?(.playing)
+                output.onStatusChange?(.buffering)
+                await clock.advance(by: .seconds(29))
+                #expect(output.stopCount == 0)
+                #expect(controller.state == .buffering(station()))
+            }
+        }
+
         @Test func `play after stall park restarts stream`() async {
             await withMainSerialExecutor {
                 let output = FakeAudioOutput()

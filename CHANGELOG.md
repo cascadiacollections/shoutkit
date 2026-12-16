@@ -92,6 +92,24 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **An error from being offline goes away when you come back.** If Listen Now, a genre,
+  or a search failed while the connection was down, the error stayed until you tapped
+  Try Again. Returning to ShoutKit, including from turning Wi-Fi back on, now loads
+  them again. On Apple TV, the Popular Stations shelf and Search do the same.
+- **A station that never starts no longer shows "Connecting" for good.** A stream
+  that neither played nor failed was never given up on, and in a playlist it kept the
+  next server from being tried. It now gets 30 seconds from the moment it starts,
+  however often it reports that it is still buffering.
+- **A playlist link added by URL keeps working.** Adding a station by an `https`
+  playlist link now saves the link itself, rather than the first stream inside it,
+  whose address can carry a session key that later expires. `http` playlist links are
+  still saved as their first stream, so Apple TV and Apple Watch can play them.
+- **Logs no longer record full stream addresses**, which can carry a listener's key.
+  Only the server's name is logged.
+- **Song titles are not read from the wrong bytes** when a server announces its
+  metadata interval as `+16` or similar. Only a plain number is accepted.
+- A station that iCloud had briefly copied twice no longer shows twice on Apple TV
+  or Apple Watch.
 - **A station that keeps hanging up is no longer retried forever.** Each time a stream
   started playing again, the reconnect attempts were refilled, so a station that drops
   a few seconds after every rejoin never stopped trying. A drop within 30 seconds of

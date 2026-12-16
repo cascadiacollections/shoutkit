@@ -71,3 +71,17 @@ struct StreamCandidates: Equatable {
         return index == 0 ? nil : current
     }
 }
+
+extension URL {
+    /// How a log line names a stream: its host and port, nothing else.
+    ///
+    /// A stream or playlist URL can carry a listener's session token in its
+    /// query (`?token=`, `?sid=`) or its path, and `.public` log text ends up
+    /// in sysdiagnoses and Console captures. The rest of Playback already logs
+    /// hosts only (`TapToAudioLatencyTrace`); shoutkit-browser-extension#290
+    /// had the same leak through a saved URL.
+    var playbackLogLabel: String {
+        guard let host = host(), host.isEmpty == false else { return "(no host)" }
+        return port.map { "\(host):\($0)" } ?? host
+    }
+}

@@ -135,7 +135,7 @@ struct ICYInBodyHeaders {
                 fields[key.lowercased()] = value.trimmingCharacters(in: .whitespaces)
             }
         }
-        let step = Int(fields["icy-metaint"] ?? "") ?? 0
+        let step = ICYMetadataDemuxer.metadataStep(fromHeaderValue: fields["icy-metaint"])
         let contentType = fields["content-type"] ?? "audio/mpeg"
         return Fields(metadataStep: step, fileType: AudioStreamFileType.from(mimeType: contentType))
     }

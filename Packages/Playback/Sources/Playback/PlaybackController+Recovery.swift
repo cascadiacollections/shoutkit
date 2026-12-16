@@ -60,14 +60,23 @@ extension PlaybackController {
         }
     }
 
-    /// Bounds how long a stalled stream may sit buffering — AVPlayer's
+    /// Whether the stream is starting or re-buffering, with no audio yet.
+    var isConnecting: Bool {
+        switch state {
+        case .loading, .buffering: true
+        case .idle, .playing, .paused, .failed: false
+        }
+    }
+
+    /// Bounds how long a stream may sit connecting or buffering — AVPlayer's
     /// `automaticallyWaitsToMinimizeStalling` otherwise retries a stalled
     /// live stream forever, churning the network radio in the background.
     /// After bounded recovery, the stream surfaces a recoverable stall error so
     /// the listener knows why audio stopped and has an explicit Retry action.
     func scheduleStallCeiling(for station: Station) {
         stallCeilingTimer.schedule(after: stallTimeout) { [weak self] in
-            guard let self, case .buffering = self.state else { return }
+            guard let self, self.isConnecting, self.outputStarted,
+                  self.activeStation?.id == station.id else { return }
             self.retireActiveStreamGeneration()
             self.output.stop()
             self.outputStarted = false

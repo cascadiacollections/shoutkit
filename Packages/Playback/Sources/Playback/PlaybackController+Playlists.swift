@@ -26,7 +26,9 @@ extension PlaybackController {
         }
         // A cancelled read is a superseded request; the caller drops it.
         let resolution = (try? await playlistResolver.resolve(url)) ?? .failed(.unreachable)
-        logger.debug("Playlist \(url.absoluteString, privacy: .public) resolved: \(String(describing: resolution))")
+        logger.debug(
+            "Playlist at \(url.playbackLogLabel, privacy: .public): \(resolution.logSummary, privacy: .public)",
+        )
         return StreamCandidates(resolving: url, as: resolution)
     }
 
@@ -44,8 +46,8 @@ extension PlaybackController {
             streamCandidates = candidates
             logger.notice(
                 """
-                Stream \(failed.absoluteString, privacy: .public) failed; \
-                trying \(next.absoluteString, privacy: .public)
+                Stream at \(failed.playbackLogLabel, privacy: .public) failed; \
+                trying \(next.playbackLogLabel, privacy: .public)
                 """,
             )
             startPlayback(of: station, isReconnect: true)
@@ -95,12 +97,26 @@ extension PlaybackController {
                 return
             }
             if case let .streams(urls) = resolution, let candidates = StreamCandidates(playlistEntries: urls) {
-                logger.notice("Stream \(url.absoluteString, privacy: .public) is a playlist of \(urls.count) streams")
+                logger.notice(
+                    "Stream at \(url.playbackLogLabel, privacy: .public) is a playlist of \(urls.count) streams",
+                )
                 self.streamCandidates = candidates
                 self.startPlayback(of: station, isReconnect: true)
             } else {
                 self.settlePlaybackFailure(error, for: station)
             }
+        }
+    }
+}
+
+private extension PlaylistResolution {
+    /// The outcome without the URLs it carries, which may hold tokens.
+    var logSummary: String {
+        switch self {
+        case let .streams(urls): "\(urls.count) stream(s)"
+        case let .failed(reason): "failed (\(reason))"
+        case .notPlaylist: "not a playlist"
+        case .hls: "HLS"
         }
     }
 }

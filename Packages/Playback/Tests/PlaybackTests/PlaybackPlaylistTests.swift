@@ -149,6 +149,32 @@ struct PlaybackPlaylistTests {
         #expect(controller.reconnectAttempts == 0)
     }
 
+    // shoutkit-browser-extension#290: an entry whose player never settles
+    // (no buffering, no failure) held up the fall-over for good.
+    @Test func `an entry that never reports a status moves to the next entry`() async {
+        let source = CannedPlaylists([playlistLink: body(somaFM)])
+        let output = FakeAudioOutput()
+        let controller = PlaybackController(
+            directory: BundledRadioDirectory(stations: [playlistStation()]),
+            output: output,
+            nowPlayingCenter: NowPlayingPresenterSpy(),
+            stallTimeout: .milliseconds(20),
+            playlistResolver: PlaylistResolver(source: source),
+        )
+
+        controller.play(playlistStation())
+        await waitForStart(output, count: 3)
+        #expect(output.startedURLs.map(\.absoluteString) == [first, second, third])
+        #expect(controller.reconnectAttempts == 0)
+    }
+
+    @Test func `log lines name a stream by its host alone`() throws {
+        let url = try #require(URL(string: "https://user:pw@ice1.example.com:8443/k/abc123/live.mp3?token=secret#x"))
+        #expect(url.playbackLogLabel == "ice1.example.com:8443")
+        #expect(try #require(URL(string: "https://ice1.example.com/live?sid=1")).playbackLogLabel == "ice1.example.com")
+        #expect(try #require(URL(string: "file:///live.mp3")).playbackLogLabel == "(no host)")
+    }
+
     @Test func `without a resolver a playlist URL is played as it is`() async {
         let source = CannedPlaylists([playlistLink: body(somaFM)])
         let output = FakeAudioOutput()

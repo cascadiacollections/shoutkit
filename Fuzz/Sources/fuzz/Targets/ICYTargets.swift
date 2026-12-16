@@ -157,6 +157,16 @@ let icyHeadersTarget = FuzzTarget(
     summary: "ICYInBodyHeaders loses no bytes, then feeds the demuxer",
 ) { input in
     let body = input.restData
+    // `icy-metaint` is 1 to 15 ASCII digits, or no metadata at all: a sign,
+    // `0x`, a decimal point or an exponent was read as a count elsewhere.
+    let value = String(decoding: body.prefix(24), as: UTF8.self)
+    let step = ICYMetadataDemuxer.metadataStep(fromHeaderValue: value)
+    let digits = value.trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
+    if step > 0 {
+        require(digits.utf8.allSatisfy { (0x30 ... 0x39).contains($0) }, "\(step) from \(quoted(value))")
+        require(Int(digits) == step, "\(step) from \(quoted(value))")
+    }
+
     var reader = ICYInBodyHeaders()
     var fields: ICYInBodyHeaders.Fields?
     var passed = Data()
@@ -177,7 +187,7 @@ let icyHeadersTarget = FuzzTarget(
     require(passed.count <= body.count && body.suffix(passed.count) == passed, "what follows the header changed")
 
     // SingleRequestStreamSource hands the step and the rest to the demuxer.
-    // The step is whatever number the server sent, negative ones included.
+    // The step is the number the server sent, or 0 if it was not plain digits.
     var demuxer = ICYMetadataDemuxer()
     demuxer.setMetadataStep(fields.metadataStep)
     require(demuxer.metadataStep >= 0, "metadata step \(demuxer.metadataStep)")
