@@ -213,19 +213,20 @@ public final class StoreLockCoordinator {
             object: nil,
             queue: .main,
         ) { [weak self] notification in
+            // Pull the Sendable fields out before the main-actor hop.
+            // `Notification` itself is not safe to send across.
+            let key = NSPersistentCloudKitContainer.eventNotificationUserInfoKey
+            let event = notification.userInfo?[key] as? NSPersistentCloudKitContainer.Event
+            let identifier = event?.identifier
+            let stillRunning = event.map { $0.endDate == nil }
             MainActor.assumeIsolated {
-                self?.ingestMirror(notification)
+                guard let self, let identifier, let stillRunning else { return }
+                if stillRunning {
+                    self.noteMirrorEventStarted(identifier)
+                } else {
+                    self.noteMirrorEventEnded(identifier)
+                }
             }
-        }
-    }
-
-    private func ingestMirror(_ notification: Notification) {
-        let key = NSPersistentCloudKitContainer.eventNotificationUserInfoKey
-        guard let event = notification.userInfo?[key] as? NSPersistentCloudKitContainer.Event else { return }
-        if event.endDate == nil {
-            noteMirrorEventStarted(event.identifier)
-        } else {
-            noteMirrorEventEnded(event.identifier)
         }
     }
 
