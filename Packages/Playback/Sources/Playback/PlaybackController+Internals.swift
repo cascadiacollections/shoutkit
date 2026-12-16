@@ -70,6 +70,10 @@ extension PlaybackController {
                 self.output.start(url: candidates.current, streamGeneration: streamGeneration)
                 guard self.ownsStartedOutput(for: station, generation: streamGeneration) else { return }
                 self.tapToAudioTrace?.markOutputStarted()
+                // The stall ceiling runs from here: an engine that never reports
+                // a status would otherwise hold "Connecting", and a playlist's
+                // next entry, for good (shoutkit-browser-extension#290).
+                self.scheduleStallCeiling(for: station)
                 // Pass the preserved track/art through: on a reconnect the
                 // last-known track must stay on the lock screen while the
                 // stream re-buffers (both are nil on a fresh start anyway).
@@ -179,8 +183,13 @@ extension PlaybackController {
         guard playbackRequested else { return }
         pausedReleaseTimer.cancel()
         resumeWatchdogTimer.cancel()
+        // While connecting, the ceiling armed at start keeps running: re-arming
+        // on every report let an engine that repeats `.buffering` dodge it.
+        let wasConnecting = isConnecting
         state = .buffering(station)
-        scheduleStallCeiling(for: station)
+        if wasConnecting == false {
+            scheduleStallCeiling(for: station)
+        }
     }
 
     private func handlePlaying(for station: Station) {

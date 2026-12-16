@@ -1,5 +1,21 @@
 # Decisions
 
+## 2026-12-16 (sibling bug round: stalls, tokens, strict metaint, errors on return)
+
+Checked against shoutkit-browser-extension#290, bauhaus-tv#11 and podr#232.
+
+**The stall ceiling starts when the engine is handed the stream, and a repeated `.buffering` does not restart it.** It used to be armed by the engine's `.buffering` report and re-armed by every one after that. An engine that never reported anything (a connection that hangs before the player changes state, an audio session that never activates) left the controller in `.loading` for good, and a playlist never reached its next entry: the extension's #290 bug. An engine that repeated `.buffering` pushed the ceiling back each time. Now `startPlayback` arms it after `output.start`, `handleBuffering` arms it only when the state was not already `.loading` or `.buffering` (a stream that played, or was paused, gets a new window), and the timer fires from either state. The window stays 30 s per entry. The extension gives an entry 8 s; a shorter window for an entry with another one behind it was not done, because a slow first server on a bad cell link would then be skipped. Reconnect after an entry has played already went to that entry only (#327); a resume after the paused-release teardown is a fresh start and reads the playlist again.
+
+**Stations added by an `https` playlist link are saved as the link.** The 2026-12-05 rule saved the first entry, because the engine could not play a playlist; #327 kept it. An entry can carry a session token (`?token=`, `?sid=`) that expires, and saved as a favorite it synced everywhere and then stopped playing, the extension's last-station bug. Playback reads playlists now, so an `https` link is saved as given, after one read that refuses a playlist naming no stream. An `http` link is still saved as its first entry: Apple TV and Apple Watch cannot read an `http` playlist under their ATS (media-only arbitrary loads), and that is an owner decision this does not take. Directory stations were already fine: the played entry lives only in `PlaybackController.streamCandidates`, and the station, recents, the watch's last station and the favorite snapshot keep the directory URL.
+
+**Logs name a stream by host and port.** #327 logged full playlist and entry URLs with `privacy: .public`, which reaches sysdiagnoses. `URL.playbackLogLabel` keeps the host, as `TapToAudioLatencyTrace` already did, and the resolution is summarized without its URLs.
+
+**`icy-metaint` is 1 to 15 ASCII digits or no metadata** (`ICYMetadataDemuxer.metadataStep(fromHeaderValue:)`, used by `SingleRequestStreamSource` and `ICYInBodyHeaders`). `Int(_:)` takes a sign, so `+16` meant 16; `0x10` and `1.6e1` were already refused. `Content-Length` is parsed by URLSession, not here.
+
+**A failed load is retried when the app comes back.** `BrowseViewModel.retryAfterReturning()` and `SearchViewModel.retryAfterReturning()` reload only what failed (the station list or its offline note, a genre filter, a search), and the views call them when `scenePhase` becomes `.active`. Turning Wi-Fi or Airplane Mode back on from Control Center or Settings returns the app to the foreground, so no `NWPathMonitor` was added. The Apple TV Popular Stations shelf and Search do the same in their views. A failed station in the player is not retried: starting audio on return is the listener's call.
+
+**Keys.** ShoutKit has no episodes. Top tracks are keyed by title and artist, and phone lists by model identity. The Apple TV shelves and the watch's recents were keyed by station ID, which a second iCloud row for one station (before the duplicate merge) repeats; they now show one entry per station.
+
 ## 2026-12-16 (playlist station URLs: read at play time, with fall-over)
 
 Checked against shoutkit-browser-extension#287 and #289 and shoutkit-android#383. Before this, iOS read playlists in two places only: the SHOUTcast tune-in `.pls`, and a pasted `.pls`/`.m3u` in "Add station by URL" (2026-12-05). Both took the first entry. A Radio-Browser station whose `url_resolved` is a playlist, a favorite synced from another client, or an `.xspf`/`.asx` link was handed to the engine as is, and failed.

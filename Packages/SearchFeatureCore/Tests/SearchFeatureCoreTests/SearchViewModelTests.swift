@@ -235,6 +235,38 @@ struct SearchViewModelTests {
         #expect(nameQueries.isEmpty)
     }
 
+    // bauhaus-tv#11: a search that failed offline kept its error after the
+    // connection came back, until Try Again.
+    @Test func `coming back after a failed search runs it again`() async {
+        let directory = FakeRadioDirectory()
+        await directory.setSearchStationsResult(.failure(.transport("offline")))
+        let viewModel = SearchViewModel(directory: directory)
+        viewModel.query = "kexp"
+        await waitUntil { viewModel.phase == .failed(.transport("offline")) }
+
+        let kexp = Station(id: "k", name: "KEXP", genre: "Indie", listenerCount: 0)
+        await directory.setSearchStationsResult(.success([kexp]))
+        viewModel.retryAfterReturning()
+        await waitUntil { viewModel.phase == .results([kexp]) }
+
+        #expect(viewModel.phase == .results([kexp]))
+        #expect(await directory.searchedQueries == ["kexp", "kexp"])
+    }
+
+    @Test func `coming back to results searches nothing`() async {
+        let directory = FakeRadioDirectory()
+        let kexp = Station(id: "k", name: "KEXP", genre: "Indie", listenerCount: 0)
+        await directory.setSearchStationsResult(.success([kexp]))
+        let viewModel = SearchViewModel(directory: directory)
+        viewModel.query = "kexp"
+        await waitUntil { viewModel.phase == .results([kexp]) }
+
+        viewModel.retryAfterReturning()
+        try? await Task.sleep(for: .milliseconds(50))
+
+        #expect(await directory.searchCallCount == 1)
+    }
+
     @Test func `retry does nothing with an empty field`() async {
         let directory = FakeRadioDirectory()
         let viewModel = SearchViewModel(directory: directory)

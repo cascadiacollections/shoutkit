@@ -152,6 +152,15 @@ public final class SearchViewModel {
         runSearch(trimmed)
     }
 
+    /// Re-runs a search that failed, for a surface coming back to the
+    /// foreground, and does nothing otherwise. A search that failed offline
+    /// kept its error after the connection came back, until Try Again
+    /// (bauhaus-tv#11).
+    public func retryAfterReturning() {
+        guard case .failed = phase else { return }
+        retry()
+    }
+
     public func clearFilters() {
         filters = .none
     }

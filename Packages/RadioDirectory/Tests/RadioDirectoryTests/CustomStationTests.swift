@@ -141,8 +141,8 @@ func `a direct stream resolves to itself without a request`() async throws {
 }
 
 @Test
-func `a PLS playlist resolves to its first stream`() async throws {
-    let url = try #require(URL(string: "https://radio.example.com/listen.pls"))
+func `an http PLS playlist resolves to its first stream`() async throws {
+    let url = try #require(URL(string: "http://radio.example.com/listen.pls"))
     let transport = FixedTransport(body: """
     [playlist]
     NumberOfEntries=2
@@ -159,7 +159,7 @@ func `a PLS playlist resolves to its first stream`() async throws {
 
 @Test
 func `an M3U playlist with a relative entry resolves against the playlist`() async throws {
-    let url = try #require(URL(string: "https://radio.example.com/streams/listen.m3u"))
+    let url = try #require(URL(string: "http://radio.example.com/streams/listen.m3u"))
     let transport = FixedTransport(body: "#EXTM3U\n#EXTINF:-1,Example\nhttps://cdn.example.com/live.mp3\n")
 
     let resolved = try await CustomStation.resolveStreamURL(for: url, transport: transport)
@@ -169,22 +169,55 @@ func `an M3U playlist with a relative entry resolves against the playlist`() asy
 
 @Test
 func `an M3U playlist with a path entry resolves against the playlist`() async throws {
-    let url = try #require(URL(string: "https://radio.example.com/streams/listen.m3u"))
+    let url = try #require(URL(string: "http://radio.example.com/streams/listen.m3u"))
     let transport = FixedTransport(body: "#EXTM3U\n#EXTINF:-1,Example\nlive.mp3\n")
 
     let resolved = try await CustomStation.resolveStreamURL(for: url, transport: transport)
 
-    #expect(resolved.absoluteString == "https://radio.example.com/streams/live.mp3")
+    #expect(resolved.absoluteString == "http://radio.example.com/streams/live.mp3")
 }
 
 @Test
 func `a playlist that starts with a byte-order mark still resolves`() async throws {
-    let url = try #require(URL(string: "https://radio.example.com/listen.m3u"))
+    let url = try #require(URL(string: "http://radio.example.com/listen.m3u"))
     let transport = FixedTransport(body: "\u{FEFF}https://cdn.example.com/live.mp3\r\n")
 
     let resolved = try await CustomStation.resolveStreamURL(for: url, transport: transport)
 
     #expect(resolved.absoluteString == "https://cdn.example.com/live.mp3")
+}
+
+// An entry can carry a session token (`?token=`, `?sid=`) that expires.
+// Saved as the favorite, it synced everywhere and then stopped playing, the
+// bug shoutkit-browser-extension#290 fixed for its last station. Playback
+// reads playlists itself now, so an https playlist is saved as the link the
+// listener gave; it is still read once, to refuse one that names no stream.
+@Test
+func `an https playlist is saved as itself, not as an entry`() async throws {
+    let url = try #require(URL(string: "https://radio.example.com/listen.pls"))
+    let transport = FixedTransport(body: """
+    [playlist]
+    File1=https://edge1.example.com/live?token=abc123
+    File2=https://edge2.example.com/live?token=abc123
+    """)
+
+    let resolved = try await CustomStation.resolveStreamURL(for: url, transport: transport)
+
+    #expect(resolved == url)
+    #expect(await transport.requestedURLs == [url])
+}
+
+// Apple TV and Apple Watch cannot read an http playlist (their ATS allows
+// arbitrary loads for media only), so a favorite synced to them must be a
+// stream. An owner decision is pending on widening ATS.
+@Test
+func `an http playlist is still saved as its first entry`() async throws {
+    let url = try #require(URL(string: "http://radio.example.com/listen.m3u"))
+    let transport = FixedTransport(body: "http://edge1.example.com:8000/live?token=abc123\n")
+
+    let resolved = try await CustomStation.resolveStreamURL(for: url, transport: transport)
+
+    #expect(resolved.absoluteString == "http://edge1.example.com:8000/live?token=abc123")
 }
 
 @Test

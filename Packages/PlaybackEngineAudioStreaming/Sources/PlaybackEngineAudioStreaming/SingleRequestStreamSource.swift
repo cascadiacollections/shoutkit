@@ -270,7 +270,7 @@ extension SingleRequestStreamSource: URLSessionDataDelegate {
             return
         }
 
-        let metaint = http?.value(forHTTPHeaderField: "icy-metaint").flatMap { Int($0) } ?? 0
+        let metaint = ICYMetadataDemuxer.metadataStep(fromHeaderValue: http?.value(forHTTPHeaderField: "icy-metaint"))
         // Same rule as AudioStreaming's HTTPHeaderParser: a response with two
         // headers or fewer is an old Shoutcast server, whose real headers are
         // at the start of the body.

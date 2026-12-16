@@ -34,6 +34,21 @@ struct ICYMetadataDemuxer {
         metadataStep > 0
     }
 
+    /// The interval an `icy-metaint` value names, or 0 (no metadata) for
+    /// anything but 1 to 15 ASCII digits around optional spaces or tabs.
+    /// `Int(_:)` also takes a sign, so `+16` read as 16; a server sending
+    /// that is not one whose bytes should be cut every 16. The rule is
+    /// shoutkit-browser-extension#290's `parseCount`.
+    static func metadataStep(fromHeaderValue value: String?) -> Int {
+        guard let value else { return 0 }
+        let digits = value.utf8.drop { $0 == 0x20 || $0 == 0x09 }
+            .reversed().drop { $0 == 0x20 || $0 == 0x09 }.reversed()
+        guard (1 ... 15).contains(digits.count), digits.allSatisfy({ (0x30 ... 0x39).contains($0) }) else {
+            return 0
+        }
+        return digits.reduce(0) { $0 * 10 + Int($1 - 0x30) }
+    }
+
     /// A new step starts a new stream: the old position counts against the
     /// old interval. Without the reset, a step below the audio bytes already
     /// read made `process` append a negative count and trap.

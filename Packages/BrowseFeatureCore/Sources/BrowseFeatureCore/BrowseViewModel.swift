@@ -126,6 +126,27 @@ public final class BrowseViewModel {
         await loadLiveContent(generation: generation)
     }
 
+    /// Loads again whatever failed, for a surface coming back to the
+    /// foreground: the station list (an error page, or the offline note over
+    /// saved stations) and a genre filter's list. Does nothing when nothing
+    /// failed, so returning to a working screen costs no request.
+    ///
+    /// A failure while offline otherwise stayed on screen after the
+    /// connection came back, until the listener found Try Again (bauhaus-tv#11).
+    /// Turning Wi-Fi or Airplane Mode back on from Control Center or Settings
+    /// returns the app to the foreground, so this covers coming back online too.
+    public func retryAfterReturning() async {
+        if selectedGenre != nil, case .failed = genrePhase {
+            reloadGenreFilter()
+            await genreTask?.value
+        }
+        if case .failed = phase {
+            await refresh(source: .userInitiated)
+        } else if refreshError != nil {
+            await refresh(source: .userInitiated)
+        }
+    }
+
     /// What an automatic refresh should do with a snapshot it was able to paint.
     private struct SavedContentDecision {
         var stationsAreFresh = false

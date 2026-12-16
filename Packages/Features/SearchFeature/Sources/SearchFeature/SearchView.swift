@@ -11,6 +11,7 @@ public struct SearchView: View {
     @Environment(\.playbackController) private var playback
     @Environment(\.libraryStore) private var library
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.scenePhase) private var scenePhase
     /// Switching into the Search tab should drop the keyboard straight into the
     /// search field, matching Apple Music/Podcasts — nobody switches to Search
     /// to look at it.
@@ -41,6 +42,11 @@ public struct SearchView: View {
         }
         .onChange(of: reactivationToken) { _, _ in
             isSearchFieldFocused = true
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                viewModel.retryAfterReturning()
+            }
         }
         .task {
             await viewModel.loadGenres()

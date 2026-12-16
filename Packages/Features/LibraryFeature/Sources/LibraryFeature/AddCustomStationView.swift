@@ -4,9 +4,11 @@ import SwiftUI
 
 /// A sheet that adds a station by its stream URL and saves it to Favorites.
 ///
-/// A `.pls`, `.m3u`, `.xspf` or `.asx` link is resolved to the stream inside
-/// before saving, so what is stored is always something the audio engine can
-/// play. The station is a normal favorite: it plays, reorders, syncs and deletes like any other.
+/// A `.pls`, `.m3u`, `.xspf` or `.asx` link is read before saving, and refused
+/// if it names no stream. An https playlist is saved as given (playback reads
+/// it, and its entries may carry expiring tokens); an http one is saved as its
+/// first stream, which Apple TV and Apple Watch can play. The station is a
+/// normal favorite: it plays, reorders, syncs and deletes like any other.
 struct AddCustomStationView: View {
     @Environment(\.libraryStore) private var library
     @Environment(\.dismiss) private var dismiss
