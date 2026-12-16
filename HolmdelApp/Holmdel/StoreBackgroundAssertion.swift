@@ -38,13 +38,13 @@ enum StoreBackgroundAssertion {
     private static func phase() -> StoreExecutionPhase {
         switch UIApplication.shared.applicationState {
         case .active:
-            return .foreground
+            .foreground
         case .inactive, .background:
             // Inactive is the transition into suspension, including the one
             // that produced 0xdead10cc. A lock taken here still needs the task.
-            return .background
+            .background
         @unknown default:
-            return .background
+            .background
         }
     }
 }
@@ -60,7 +60,9 @@ private final class UIKitBackgroundTask {
     private var expirationToken: UUID?
 
     func begin() -> Bool {
-        if taskID != .invalid { return true }
+        if taskID != .invalid {
+            return true
+        }
         let token = UUID()
         expirationToken = token
         let gate = ExpireGate()

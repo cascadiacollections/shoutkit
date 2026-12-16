@@ -43,7 +43,9 @@ private final class CoalescedBackgroundAssertion {
     }
 
     func acquire() -> Hold? {
-        if refused { return nil }
+        if refused {
+            return nil
+        }
         if outstanding.isEmpty {
             guard begin() else {
                 refused = true
@@ -56,8 +58,9 @@ private final class CoalescedBackgroundAssertion {
     }
 
     func release(_ hold: Hold) {
-        guard hold.generation == generation else { return }
-        guard outstanding.remove(hold.id) != nil else { return }
+        guard hold.generation == generation,
+              outstanding.remove(hold.id) != nil
+        else { return }
         if outstanding.isEmpty {
             end()
         }
@@ -102,7 +105,7 @@ public final class StoreLockCoordinator {
     private var followUpArmed = false
     private var followUpHold: CoalescedBackgroundAssertion.Hold?
     private var followUpToken = 0
-    private var mirrorObserver: (any NSObjectProtocol)?
+    private var mirrorObserver: any NSObjectProtocol?
     private var mirrorCenter: NotificationCenter?
 
     public init(
@@ -187,9 +190,10 @@ public final class StoreLockCoordinator {
     }
 
     func noteMirrorEventStarted(_ id: UUID) {
-        guard mirrorIDs.insert(id).inserted else { return }
-        guard phase() == .background else { return }
-        guard let hold = assertion.acquire() else { return }
+        guard mirrorIDs.insert(id).inserted,
+              phase() == .background,
+              let hold = assertion.acquire()
+        else { return }
         mirrorHolds[id] = hold
     }
 
