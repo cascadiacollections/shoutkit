@@ -195,7 +195,9 @@ extension PlaybackController {
         stallCeilingTimer.cancel()
         reconnectTimer.cancel()
         resumeWatchdogTimer.cancel()
-        reconnectAttempts = 0
+        // Not a budget refill: a stream that drops again within
+        // `stablePlaybackWindow` keeps spending the same budget.
+        timeSincePlaying = stopwatch(on: clock)
         state = .playing(station)
         tapToAudioTrace?.completeIfNeeded()
         tapToAudioTrace = nil

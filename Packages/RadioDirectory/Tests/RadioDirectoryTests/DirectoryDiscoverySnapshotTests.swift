@@ -106,6 +106,23 @@ struct CachingRadioDirectorySnapshotTests {
         #expect(state?.snapshot.capturedAt == referenceDate)
     }
 
+    @Test func `a snapshot from after the clock was set back is not fresh`() async {
+        // Saved at `referenceDate`, then the clock went back an hour: the
+        // snapshot looks an hour younger than new, and must not skip a refresh.
+        let cache = CachingRadioDirectory(
+            base: CountingDirectory(),
+            snapshotStore: InMemorySnapshotStore(seeded: seededSnapshot()),
+            snapshotTimeToLive: 60,
+            snapshotIdentity: { "test" },
+            now: { referenceDate.addingTimeInterval(-3600) },
+        )
+
+        let state = await cache.discoverySnapshotState()
+
+        #expect(state?.isFresh == false)
+        #expect(state?.snapshot.topStations?.stations.count == 5)
+    }
+
     @Test func `saved snapshot outside its window is still returned but not fresh`() async {
         let cache = CachingRadioDirectory(
             base: CountingDirectory(),

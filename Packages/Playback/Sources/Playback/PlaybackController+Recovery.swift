@@ -130,8 +130,16 @@ extension PlaybackController {
     /// while it re-buffers. Once the attempt budget is spent, `fallback` — the
     /// terminal state we'd have shown with no reconnect at all — is applied and
     /// the lock-screen surface is refreshed to match.
+    ///
+    /// Reaching `.playing` again does not refill the budget by itself; only a
+    /// stream that then stays up for `stablePlaybackWindow` does. Otherwise a
+    /// station that hangs up a few seconds after each rejoin is retried forever.
     func attemptReconnect(for station: Station, fallback: PlaybackState) {
         guard playbackRequested else { return }
+        if let playedFor = timeSincePlaying?(), playedFor >= stablePlaybackWindow {
+            reconnectAttempts = 0
+        }
+        timeSincePlaying = nil
         guard reconnectAttempts < maxReconnectAttempts else {
             reconnectAttempts = 0
             playbackRequested = false

@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-15 (Android parity: reconnect budget, Radio-Browser robustness)
+
+Four Android fixes from 2026-12-15 were checked against this tree. Two applied here.
+
+**Reaching `.playing` no longer refills the reconnect budget.** `handlePlaying` set `reconnectAttempts = 0`, so a live station that hangs up a few seconds after every rejoin was retried forever: each rejoin reached `.playing` and refunded the attempt it had just spent. shoutkit-android#377 found the same loop. Now `.playing` starts a stopwatch on the controller's clock, and `attemptReconnect` refills the budget only when the stream had stayed up for `stablePlaybackWindow` (30 s, injectable like the other windows). Otherwise a drop spends the same three attempts and then parks as `.failed` with Retry. A fresh `play`, `resume` from failed, a resume watchdog rejoin and a clean end of stream still reset it, as before. The stopwatch reads the same `ContinuousClock` as the timers, so time asleep counts.
+
+**Radio-Browser: per-record decoding, and a body must look like JSON.** As on Android (#382): a field of the wrong type or `null` reads as absent, a record that still fails (no `stationuuid` string) is dropped rather than failing the page, and the tags list gets the same treatment. A 200 whose body is empty or does not open with `[` or `{` (after whitespace and a BOM) fails that attempt inside `retryingData`, so the next mirror is tried; before, it was decoded after the retry loop and surfaced as a parse error. Bodies are capped at 4 MiB: `HTTPTransporting.send(_:maximumBodyBytes:)` reads the whole body and checks by default, and `URLSessionHTTPTransport` streams it and stops at the limit. Only the Radio-Browser client asks for the cap; artwork and SHOUTcast are unchanged. The discovery snapshot's freshness treats a capture dated after "now" as stale, so a clock set back no longer keeps it fresh.
+
+**Not applicable here.** iOS does not discover mirrors (no `/json/servers` lookup), so the Android items about the last-resort mirror and `"name": null` in the server list have nothing to fix. The fixed list is `all.api` then `de1`; on 2026-12-15 `/json/servers` listed only `de1`, and `all` resolved to the same address. The ICY cases (shoutkit.koplugin#9, shoutkit-browser-extension#285) were already handled by `ICYMetadataParser`, and the koplugin's two inputs are now test arguments. The sleep timer fires on `ContinuousClock`, which keeps counting while the device sleeps, so the Android drift (#376) does not apply.
+
 ## 2026-12-14 (pin the iOS builds to Xcode 27 and check the device SDK)
 
 **The mac jobs were already on the Xcode 27 image.** Every iOS compile uses `runs-on: xcode-27`. The 2026-12-13 `main` run ([49167219229](https://github.com/cascadiacollections/shoutkit/actions/runs/49167219229)) selected Xcode 27.2 (27B52) and compiled with `iPhoneSimulator27.2.sdk`, `WatchSimulator27.2.sdk`, and `AppleTVSimulator27.2.sdk`. Nothing in that log printed the device SDK. `xcrun --sdk iphoneos --show-sdk-version` was not a step.
