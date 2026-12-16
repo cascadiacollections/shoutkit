@@ -208,91 +208,25 @@ public struct RetryPolicy: Sendable {
     }
 }
 
+/// The first stream a playlist body names, for the two places that keep one
+/// URL: a SHOUTcast tune-in and a station added by URL. The rules are
+/// ``StreamPlaylists``'; playback follows every entry (``PlaylistResolver``).
 enum PlaylistParser {
+    /// The first playable entry of `playlist`, read in any of the four
+    /// formats. Relative entries resolve against `playlistURL`, and are
+    /// refused without one. An HLS body names `playlistURL` itself.
     static func firstStreamURL(
         in playlist: String,
         playlistURL: URL? = nil,
     ) throws(RadioDirectoryError) -> URL {
-        // U+FEFF too: a byte-order mark (Windows Notepad saves one) survives
-        // UTF-8 decoding as its own character, and isn't whitespace, so the
-        // first line no longer started with `http`.
-        let lines = playlist
-            .split(whereSeparator: \.isNewline)
-            .map { line in line.trimmingCharacters(in: lineTrimCharacters) }
-
-        // PLS entries are `FileN=<url>`. Match the key by prefix — a substring
-        // match would also hit `Title1=filedrop.fm` — and case-insensitively
-        // via locale-independent lowercasing (localized folding breaks the
-        // i/I match under e.g. the Turkish locale). A `File` line with no
-        // value (`File1=`) is skipped rather than returning the key itself
-        // as a relative URL.
-        for line in lines where line.lowercased().hasPrefix("file") {
-            guard let equals = line.firstIndex(of: "=") else { continue }
-            let value = line[line.index(after: equals)...].trimmingCharacters(in: .whitespaces)
-            guard
-                value.isEmpty == false,
-                let url = streamURL(from: String(value), playlistURL: playlistURL)
-            else {
-                continue
-            }
-            return url
+        let entries = StreamPlaylists.entries(in: playlist, base: playlistURL)
+        if entries.isHLS, let playlistURL {
+            return playlistURL
         }
-
-        for line in lines {
-            let lowercased = line.lowercased()
-            guard lowercased.hasPrefix("http://") || lowercased.hasPrefix("https://") else {
-                continue
-            }
-            if let url = URL(string: line), hasHost(url) {
-                return url
-            }
+        guard let first = entries.urls.first else {
+            throw RadioDirectoryError.emptyPlaylist
         }
-
-        // An M3U entry may also be a path relative to the playlist
-        // (`#EXTM3U` / `live.mp3`), the same as a PLS `FileN=` value. Not for a
-        // PLS body, whose other keys (`NumberOfEntries=0`) aren't entries, and
-        // only for a line that could be a path: an HTML error page served with
-        // a 200 must still read as no stream, not as a URL made of markup.
-        if let playlistURL, lines.first(where: { $0.isEmpty == false })?.lowercased() != "[playlist]" {
-            for line in lines where isRelativeEntryCandidate(line) {
-                if let url = streamURL(from: line, playlistURL: playlistURL) {
-                    return url
-                }
-            }
-        }
-
-        throw RadioDirectoryError.emptyPlaylist
-    }
-
-    private static let lineTrimCharacters = CharacterSet.whitespacesAndNewlines
-        .union(CharacterSet(charactersIn: "\u{FEFF}"))
-
-    private static func isRelativeEntryCandidate(_ line: String) -> Bool {
-        guard line.isEmpty == false, line.hasPrefix("#") == false else { return false }
-        // A path has a `/` or a file extension; a bare word ("error") doesn't.
-        guard line.contains("/") || line.contains(".") else { return false }
-        return line.contains { character in
-            character.isWhitespace || character == "<" || character == ">" || character == "="
-        } == false
-    }
-
-    private static func streamURL(from value: String, playlistURL: URL?) -> URL? {
-        let parsed = URL(string: value, relativeTo: playlistURL)?.absoluteURL
-        guard let parsed,
-              let scheme = parsed.scheme?.lowercased(),
-              scheme == "http" || scheme == "https",
-              hasHost(parsed)
-        else {
-            return nil
-        }
-        return parsed
-    }
-
-    /// `http:/stream.mp3` and `http:stream.mp3` are URLs to `URL(string:)`, with
-    /// a scheme and a path and no host. Nothing can be played from one, so such
-    /// an entry is passed over for the next, as a blank one is.
-    private static func hasHost(_ url: URL) -> Bool {
-        url.host()?.isEmpty == false
+        return first
     }
 }
 

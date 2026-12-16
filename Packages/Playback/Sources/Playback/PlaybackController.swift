@@ -2,39 +2,6 @@ import Foundation
 import Observation
 import RadioDirectory
 
-/// Supplemental, best-effort resources resolved for a track from an external
-/// catalog: album artwork and a link to open the track in Apple Music. Both
-/// are independently optional — a lookup may yield one, both, or neither.
-public struct TrackResources: Sendable, Equatable {
-    public var artworkURL: URL?
-    public var appleMusicURL: URL?
-
-    public init(artworkURL: URL? = nil, appleMusicURL: URL? = nil) {
-        self.artworkURL = artworkURL
-        self.appleMusicURL = appleMusicURL
-    }
-
-    /// No resources — the value returned when a lookup fails or is disabled.
-    public static let none = TrackResources()
-}
-
-/// A track the listener heard on a station, handed to the app layer's local
-/// listening-history log. Emitted at parse time (before any Apple Music link
-/// is known) and again once resource resolution attaches one.
-public struct HeardTrack {
-    public let station: Station
-    public let track: NowPlayingMetadata
-    public let artworkURL: URL?
-    public let appleMusicURL: URL?
-
-    public init(station: Station, track: NowPlayingMetadata, artworkURL: URL?, appleMusicURL: URL?) {
-        self.station = station
-        self.track = track
-        self.artworkURL = artworkURL
-        self.appleMusicURL = appleMusicURL
-    }
-}
-
 /// App-wide, observable playback state. Injected through the SwiftUI environment so
 /// the mini-player, Now Playing screen, and every station row read and drive the same
 /// playback. Owns the ``AudioOutput`` and mirrors its status into ``PlaybackState``.
@@ -139,12 +106,18 @@ public final class PlaybackController {
     /// Set once the current track's lookup has been published, including a miss.
     @ObservationIgnored var didPublishTrackResources = false
 
-    /// The last endpoint resolved for `activeStation`, reused across reconnect
-    /// attempts so a flaky stream doesn't re-run resolution (a `.pls` fetch +
-    /// parse for SHOUTcast, a `byuuid` round-trip for a Radio-Browser station
-    /// that lost its snapshot URL) on every backoff. Cleared on a fresh
-    /// ``play(_:)`` so a genuinely new choice always re-resolves.
-    @ObservationIgnored var resolvedEndpoint: StreamEndpoint?
+    /// The streams resolved for `activeStation` (one, or a playlist's
+    /// entries), reused across reconnect attempts so a flaky stream doesn't
+    /// re-run resolution (a `.pls` fetch + parse, a `byuuid` round-trip for a
+    /// Radio-Browser station that lost its snapshot URL) on every backoff.
+    /// Cleared on a fresh ``play(_:)`` so a genuinely new choice always
+    /// re-resolves. See PlaybackController+Playlists.swift.
+    @ObservationIgnored var streamCandidates: StreamCandidates?
+    /// Reads a station URL that is a playlist. `nil` plays every URL as it is.
+    @ObservationIgnored let playlistResolver: PlaylistResolver?
+    /// The station whose URL was last checked for being an unnamed playlist,
+    /// so a station is checked at most once per choice.
+    @ObservationIgnored var playlistProbedStationID: Station.ID?
 
     /// Battery hygiene windows (see the schedule methods below). Both are
     /// injectable so tests can use short values; there is deliberately no
@@ -165,6 +138,15 @@ public final class PlaybackController {
     @ObservationIgnored let reconnectBaseDelay: Duration
     @ObservationIgnored let reconnectTimer: OneShotTimer
     @ObservationIgnored var reconnectAttempts = 0
+    /// How long a stream must play before a drop earns a fresh reconnect
+    /// budget. A station that hangs up a few seconds after every rejoin
+    /// reaches `.playing` each time; refilling the budget there retried it
+    /// forever. See ``attemptReconnect(for:fallback:)``.
+    @ObservationIgnored let stablePlaybackWindow: Duration
+    /// Time since the stream last reached `.playing`, or `nil` when it has not
+    /// since the last reconnect attempt.
+    @ObservationIgnored var timeSincePlaying: (@Sendable () -> Duration)?
+    @ObservationIgnored let clock: any Clock<Duration>
     @ObservationIgnored var tapToAudioTrace: TapToAudioLatencyTrace?
 
     /// False until `output.start` has run for the active station.
@@ -205,11 +187,14 @@ public final class PlaybackController {
         stallTimeout: Duration = .seconds(30),
         maxReconnectAttempts: Int = 3,
         reconnectBaseDelay: Duration = .seconds(2),
+        stablePlaybackWindow: Duration = .seconds(30),
         resumeWatchdogTimeout: Duration = .seconds(2),
         hintlessResumeWindow: Duration = .seconds(90),
         clock: any Clock<Duration> = ContinuousClock(),
+        playlistResolver: PlaylistResolver? = nil,
     ) {
         self.directory = directory
+        self.playlistResolver = playlistResolver
         self.output = output
         self.nowPlayingCenter = nowPlayingCenter
         self.pausedReleaseTimeout = pausedReleaseTimeout
@@ -219,6 +204,8 @@ public final class PlaybackController {
         self.maxReconnectAttempts = maxReconnectAttempts
         self.reconnectBaseDelay = reconnectBaseDelay
         self.reconnectTimer = OneShotTimer(clock: clock)
+        self.stablePlaybackWindow = stablePlaybackWindow
+        self.clock = clock
         self.resumeWatchdogTimeout = resumeWatchdogTimeout
         self.resumeWatchdogTimer = OneShotTimer(clock: clock)
         self.hintlessResumeWindow = hintlessResumeWindow
@@ -243,7 +230,8 @@ public final class PlaybackController {
         tapToAudioTrace = TapToAudioLatencyTrace(stationID: station.id)
         // A fresh choice always re-resolves; the cache exists only to spare
         // reconnect attempts from repeating resolution for the same station.
-        resolvedEndpoint = nil
+        streamCandidates = nil
+        playlistProbedStationID = nil
         playbackRequested = true
         isReconnecting = false
         startPlayback(of: station)

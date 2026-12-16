@@ -18,6 +18,7 @@ struct TVRootView: View {
     @Environment(\.playbackController) private var playback
     @Environment(\.tvDirectory) private var directory
     @Environment(\.libraryStore) private var library
+    @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \FavoriteStation.sortIndex) private var favorites: [FavoriteStation]
     @Query(sort: \RecentStation.playedAt, order: .reverse) private var recents: [RecentStation]
 
@@ -32,7 +33,7 @@ struct TVRootView: View {
                     .focusSection()
 
                 if !favorites.isEmpty {
-                    shelf(title: "Favorites", stations: favorites.map(\.station))
+                    shelf(title: "Favorites", stations: Self.distinct(favorites.map(\.station)))
                         .focusSection()
                 }
 
@@ -50,6 +51,12 @@ struct TVRootView: View {
             .padding(60)
         }
         .task { await loadTopStations() }
+        // A shelf that failed offline stayed failed for as long as the app
+        // lived; the TV keeps it in memory for days (bauhaus-tv#11).
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active, loadFailure != nil else { return }
+            Task { await loadTopStations() }
+        }
     }
 
     // MARK: - Now playing
@@ -176,7 +183,15 @@ struct TVRootView: View {
     // MARK: - Data
 
     private var recentStations: [Station] {
-        recents.prefix(10).map(\.station)
+        Self.distinct(recents.prefix(10).map(\.station))
+    }
+
+    /// One card per station. iCloud can deliver a second row for a station
+    /// before the duplicate merge runs, and two cards with one `ForEach` id
+    /// make SwiftUI's identity (and so the focus engine) undefined.
+    private static func distinct(_ stations: [Station]) -> [Station] {
+        var seen = Set<Station.ID>()
+        return stations.filter { seen.insert($0.id).inserted }
     }
 
     private func loadTopStations() async {

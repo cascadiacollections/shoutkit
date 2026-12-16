@@ -49,3 +49,13 @@ func sleeper(
     }
     return deadlineSleep(on: clock)
 }
+
+/// The time elapsed on `clock` since this was called, read each time the
+/// returned closure runs.
+func stopwatch(on clock: any Clock<Duration>) -> @Sendable () -> Duration {
+    func elapsed(on clock: some Clock<Duration>) -> @Sendable () -> Duration {
+        let start = clock.now
+        return { start.duration(to: clock.now) }
+    }
+    return elapsed(on: clock)
+}

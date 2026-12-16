@@ -118,8 +118,9 @@ extension MainSerialExecutorTests {
                 #expect(controller.isReconnecting)
                 await clock.advance(by: Self.fastDelay)
                 await waitUntil { output.startedURLs.count == 2 }
-                output.onStatusChange?(.playing) // recovered → budget refreshes
+                output.onStatusChange?(.playing) // recovered…
                 #expect(controller.isReconnecting == false)
+                await clock.advance(by: .seconds(30)) // …and stayed up → budget refreshes
                 output.onStatusChange?(.failed(.streamFailed("drop")))
                 await clock.advance(by: Self.fastDelay)
                 await waitUntil { output.startedURLs.count == 3 }

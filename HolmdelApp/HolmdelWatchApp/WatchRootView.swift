@@ -129,8 +129,11 @@ struct WatchRootView: View {
         recents.first
     }
 
+    /// One row per station: iCloud can deliver a second row for a station
+    /// before the duplicate merge runs, and the list is keyed by station.
     private var recentStations: [RecentStation] {
-        Array(recents.prefix(10))
+        var seen = Set<String>()
+        return Array(recents.filter { seen.insert($0.stationID).inserted }.prefix(10))
     }
 
     private func playLastStation() {

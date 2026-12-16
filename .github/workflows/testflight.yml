@@ -45,16 +45,15 @@ jobs:
         with:
           persist-credentials: false
 
-      # Same selection as the Release compile: an archive does not load a
-      # simulator runtime, so the newest Xcode on the image is the one that
-      # matches the iOS 26 deployment target. The simulator job pins a
-      # runtime on purpose; this one does not.
-      - name: Select latest Xcode
+      # An archive does not load a simulator runtime. The newest Xcode 27 is
+      # the one whose iphoneos SDK satisfies ITMS-90725. The deployment target
+      # stays iOS 26. The simulator job still pairs Xcode with a runtime; this
+      # one does not.
+      - name: Select Xcode 27
         id: toolchain
         run: |
           set -euo pipefail
-          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer"
-          xcodebuild -version
+          .github/scripts/use_xcode_27.sh
           echo "id=$(xcodebuild -version | shasum -a 256 | cut -c1-12)" >> "$GITHUB_OUTPUT"
 
       - name: Cache SwiftPM clones and binary artifacts

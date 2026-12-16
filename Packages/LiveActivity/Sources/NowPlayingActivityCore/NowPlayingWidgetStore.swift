@@ -57,7 +57,11 @@ public struct NowPlayingWidgetSnapshot: Codable, Sendable, Equatable {
     /// Whether the widget should show this snapshot at `date`: a station is
     /// loaded (playing or paused) and the app confirmed it recently.
     public func isShowable(at date: Date) -> Bool {
-        status != .stopped && date.timeIntervalSince(updatedAt) < Self.maximumAge
+        // An `updatedAt` after `date` means the clock was set back since the
+        // write: its age is unknown, so it is stale rather than fresh until the
+        // app writes again (as `CachingRadioDirectory`'s discovery snapshot).
+        let age = date.timeIntervalSince(updatedAt)
+        return status != .stopped && age >= 0 && age < Self.maximumAge
     }
 
     /// The moment this snapshot stops being showable, for the widget's timeline.

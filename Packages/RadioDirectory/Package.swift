@@ -41,6 +41,9 @@ let package = Package(
                 .product(name: "Clocks", package: "swift-clocks"),
                 .product(name: "ConcurrencyExtras", package: "swift-concurrency-extras"),
             ],
+            // Real playlists, byte for byte as the browser extension and
+            // shoutkit-android test them (CRLF and BOMs included).
+            resources: [.copy("Fixtures/Playlists")],
         ),
     ],
 )

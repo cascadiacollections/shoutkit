@@ -31,9 +31,13 @@ struct TVSearchView: View {
     private let columns = [GridItem(.adaptive(minimum: 240), spacing: 40, alignment: .top)]
 
     @Environment(\.tvDirectory) private var directory
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var query = ""
     @State private var phase: Phase = .idle
+    /// Bumped to run a failed search again when the app comes back, so an
+    /// offline failure doesn't stay up until the query is edited.
+    @State private var retryCount = 0
 
     var body: some View {
         NavigationStack {
@@ -44,7 +48,12 @@ struct TVSearchView: View {
             }
             .searchable(text: $query, prompt: "Station name")
         }
-        .task(id: trimmedQuery) { await search(trimmedQuery) }
+        .task(id: SearchRequest(query: trimmedQuery, attempt: retryCount)) { await search(trimmedQuery) }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active, case .failed = phase {
+                retryCount += 1
+            }
+        }
     }
 
     @ViewBuilder
@@ -73,6 +82,11 @@ struct TVSearchView: View {
         Text(text)
             .font(.title3)
             .foregroundStyle(.secondary)
+    }
+
+    private struct SearchRequest: Equatable {
+        let query: String
+        let attempt: Int
     }
 
     private var trimmedQuery: String {

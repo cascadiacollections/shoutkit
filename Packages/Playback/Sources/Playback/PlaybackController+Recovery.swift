@@ -60,17 +60,30 @@ extension PlaybackController {
         }
     }
 
-    /// Bounds how long a stalled stream may sit buffering — AVPlayer's
+    /// Whether the stream is starting or re-buffering, with no audio yet.
+    var isConnecting: Bool {
+        switch state {
+        case .loading, .buffering: true
+        case .idle, .playing, .paused, .failed: false
+        }
+    }
+
+    /// Bounds how long a stream may sit connecting or buffering — AVPlayer's
     /// `automaticallyWaitsToMinimizeStalling` otherwise retries a stalled
     /// live stream forever, churning the network radio in the background.
     /// After bounded recovery, the stream surfaces a recoverable stall error so
     /// the listener knows why audio stopped and has an explicit Retry action.
     func scheduleStallCeiling(for station: Station) {
         stallCeilingTimer.schedule(after: stallTimeout) { [weak self] in
-            guard let self, case .buffering = self.state else { return }
+            guard let self, self.isConnecting, self.outputStarted,
+                  self.activeStation?.id == station.id else { return }
             self.retireActiveStreamGeneration()
             self.output.stop()
             self.outputStarted = false
+            // A playlist's next entry first, before anything has played.
+            if self.failOverToNextStream(for: station, after: .streamStalled) {
+                return
+            }
             // Try to recover the stalled stream before parking it. When the
             // reconnect budget is spent, `attemptReconnect` parks as
             // `.failed(.streamStalled)` and exposes an explicit Retry action.
@@ -124,14 +137,35 @@ extension PlaybackController {
         startPlayback(of: station, isReconnect: true)
     }
 
+    /// A stream failure with no other entry left to try: a retryable one
+    /// spends the reconnect budget, anything else parks as `.failed`.
+    func settlePlaybackFailure(_ error: PlaybackError, for station: Station) {
+        if error.isRetryable {
+            attemptReconnect(for: station, fallback: .failed(error))
+        } else {
+            playbackRequested = false
+            isReconnecting = false
+            state = .failed(error)
+            pushNowPlaying(for: station, isPlaying: false)
+        }
+    }
+
     /// Bounded, backed-off automatic reconnect. A "reconnect" for live radio is
     /// just a fresh ``startPlayback(of:isReconnect:)`` (there's no position to
     /// resume), preserving the last-known track so the lock screen stays put
     /// while it re-buffers. Once the attempt budget is spent, `fallback` — the
     /// terminal state we'd have shown with no reconnect at all — is applied and
     /// the lock-screen surface is refreshed to match.
+    ///
+    /// Reaching `.playing` again does not refill the budget by itself; only a
+    /// stream that then stays up for `stablePlaybackWindow` does. Otherwise a
+    /// station that hangs up a few seconds after each rejoin is retried forever.
     func attemptReconnect(for station: Station, fallback: PlaybackState) {
         guard playbackRequested else { return }
+        if let playedFor = timeSincePlaying?(), playedFor >= stablePlaybackWindow {
+            reconnectAttempts = 0
+        }
+        timeSincePlaying = nil
         guard reconnectAttempts < maxReconnectAttempts else {
             reconnectAttempts = 0
             playbackRequested = false

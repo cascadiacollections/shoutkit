@@ -41,6 +41,15 @@ struct NowPlayingWidgetSnapshotTests {
         #expect(snapshot(at: base).isShowable(at: stale) == false)
         #expect(snapshot(at: base).expiresAt == stale)
     }
+
+    @Test func `a snapshot from after the clock was set back does not show`() {
+        // Written at `base`, then the clock went back an hour and the app died:
+        // the snapshot looks an hour younger than new, and must not keep a dead
+        // station on air for the hour plus `maximumAge`.
+        #expect(snapshot(at: base).isShowable(at: base.addingTimeInterval(-3600)) == false)
+        #expect(snapshot(at: base).isShowable(at: base.addingTimeInterval(-1)) == false)
+        #expect(snapshot(at: base).isShowable(at: base))
+    }
 }
 
 struct NowPlayingWidgetReloadPolicyTests {

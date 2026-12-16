@@ -205,6 +205,12 @@ struct ICYMetadataParserTests {
     @Test(arguments: [
         "title='x=\"y\"',artist=Someone",
         "title=Song,artist='a='b''",
+        // Found by the KOReader port's fuzz target (shoutkit.koplugin#9,
+        // shoutkit-android#379): `key='` leftovers in a split field, and in an
+        // artist whose title is empty.
+        "title=Song='x",
+        "artist=Ada='x",
+        "StreamTitle='Ada='x - ';",
         // Nothing after the separator, so only an artist is left to check.
         "x-key=\"value\" - ",
     ])

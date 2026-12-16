@@ -248,9 +248,12 @@ public actor CachingRadioDirectory<C: Clock>: RadioDirectoryProviding, Directory
         // The conservative, oldest-half date: a surface may only skip its fetch
         // while *everything* it would render is inside the window.
         guard let capturedAt = snapshot.capturedAt else { return nil }
+        // A capture "in the future" means the clock was set back since: its age
+        // is unknown, so it is stale rather than fresh until the clock catches up.
+        let age = now().timeIntervalSince(capturedAt)
         return DirectoryDiscoverySnapshotState(
             snapshot: snapshot,
-            isFresh: now().timeIntervalSince(capturedAt) < snapshotTimeToLive,
+            isFresh: age >= 0 && age < snapshotTimeToLive,
         )
     }
 

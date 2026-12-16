@@ -15,9 +15,18 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 ## [Unreleased]
 
 ### Added
+- **Stations that link to a playlist now play, and try every server in it.** When a
+  station's address is a `.pls`, `.m3u`, `.xspf` or `.asx` playlist, ShoutKit reads it
+  and plays the streams inside: on iPhone, iPad and Mac, and on Apple TV and Apple Watch
+  when the playlist's address starts with `https`. If the first server doesn't answer,
+  the next one in the list is tried before the station shows as reconnecting. A station
+  whose address has no playlist name but turns out to be one is read once, the first
+  time it fails to play. Playlists that point to other playlists are followed, two
+  levels deep.
 - **Add a station by its URL.** In Favorites, tap + and paste a stream address, or a
-  `.pls` or `.m3u` playlist link, to listen to a station that isn't in the directory.
-  It is saved to Favorites and syncs with your other devices like any other favorite.
+  `.pls`, `.m3u`, `.xspf` or `.asx` playlist link, to listen to a station that isn't in
+  the directory. It is saved to Favorites and syncs with your other devices like any
+  other favorite.
 - **Search and Favorites on Apple TV.** A Search tab finds stations by name with the
   on-screen keyboard. Hold Select on any station to add it to Favorites, or use the
   button beside Play and Stop for the one that is playing. Favorites get their own
@@ -84,6 +93,39 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **An error from being offline goes away when you come back.** If Listen Now, a genre,
+  or a search failed while the connection was down, the error stayed until you tapped
+  Try Again. Returning to ShoutKit, including from turning Wi-Fi back on, now loads
+  them again. On Apple TV, the Popular Stations shelf and Search do the same.
+- **A station that never starts no longer shows "Connecting" for good.** A stream
+  that neither played nor failed was never given up on, and in a playlist it kept the
+  next server from being tried. It now gets 30 seconds from the moment it starts,
+  however often it reports that it is still buffering.
+- **A playlist link added by URL keeps working.** Adding a station by an `https`
+  playlist link now saves the link itself, rather than the first stream inside it,
+  whose address can carry a session key that later expires. `http` playlist links are
+  still saved as their first stream, so Apple TV and Apple Watch can play them.
+- **Logs no longer record full stream addresses**, which can carry a listener's key.
+  Only the server's name is logged.
+- **Song titles are not read from the wrong bytes** when a server announces its
+  metadata interval as `+16` or similar. Only a plain number is accepted.
+- A station that iCloud had briefly copied twice no longer shows twice on Apple TV
+  or Apple Watch.
+- **A station that keeps hanging up is no longer retried forever.** Each time a stream
+  started playing again, the reconnect attempts were refilled, so a station that drops
+  a few seconds after every rejoin never stopped trying. A drop within 30 seconds of
+  playing now counts against the same three attempts; after that, the error and its
+  Retry button show.
+- **One bad station record no longer empties a search or the genre list.** A record
+  with a field of the wrong type is kept without that field, and one with no station ID
+  is skipped, instead of failing the whole page. A directory server that answers with a
+  web page or an empty body, or with more than 4 MB, now fails over to the next server
+  instead of showing an error.
+- **Saved Listen Now stations count as stale after the clock is set back.** The saved
+  copy looked newer than it was and skipped the refresh until the clock caught up.
+- **The Quick Play widget no longer shows a station as playing after the clock is set
+  back.** If ShoutKit was closed without stopping, the widget kept showing the station
+  until the clock caught up, plus 20 minutes. It now shows the quick-play tile instead.
 - **Adding a station from a playlist with a broken first entry.** A `.pls` or `.m3u`
   whose first entry was not a full address, such as `http:/live.mp3`, saved a station
   that could never play. That entry is now skipped for the next one. Typing `[]` as a

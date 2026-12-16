@@ -20,6 +20,8 @@ let allTargets: [FuzzTarget] = [
     icyTrackTarget,
     imagePayloadTarget,
     playlistTarget,
+    playlistEntriesTarget,
+    playlistResolveTarget,
     radioBrowserTarget,
     stationEmitTarget,
     stationLinkTarget,

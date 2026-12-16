@@ -157,6 +157,8 @@ jobs:
       # the workflow-shape checks; it does not archive or talk to Apple.
       - name: Check the TestFlight archive script
         run: .github/scripts/testflight-archive.sh --self-test
+      - name: Check Xcode 27 selection
+        run: python3 .github/scripts/select_xcode_27.py --self-test
 
   # The marketing-site promo window is a date check in plain HTML. It runs here,
   # on a free Linux runner, rather than on the billed mac job that publishes the
@@ -234,10 +236,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select latest Xcode
+      - name: Select Xcode 27
         id: toolchain
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer"
+          .github/scripts/use_xcode_27.sh
           swift --version
           # Folded into the SwiftPM cache key below: `xcode-27` is a rotating
           # image that also picks up betas, and SwiftPM's manifest-compile cache is toolchain
@@ -457,6 +459,12 @@ jobs:
           UDID="$(sed -n 's/^udid=//p' selection.env)"
           sudo xcode-select -s "$DEVELOPER_DIR"
           xcodebuild -version
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iphoneos SDK ${sdk}"
+          case "$sdk" in
+            27.*) ;;
+            *) echo "::error::iphoneos SDK is ${sdk}; expected 27.x"; exit 1 ;;
+          esac
           echo "id=$(xcodebuild -version | shasum -a 256 | cut -c1-12)" >> "$GITHUB_OUTPUT"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
@@ -716,6 +724,71 @@ jobs:
           python3 .github/scripts/xccov_summary.py < coverage.json \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # Device-SDK compile. The simulator job above builds with the iOS Simulator
+  # SDK. App Store Connect's ITMS-90725 check reads the iphoneos SDK the
+  # uploaded binary was compiled against. This job is that compile, with
+  # signing off and no upload: Release, Shipping.xcconfig, generic iOS.
+  #
+  # It runs on non-draft PRs, unlike `release-checks`, because the proof has
+  # to be on the pull request. It is another billed `xcode-27` compile, about
+  # as long as the Release step in `release-checks`. Drafts skip it for the
+  # same reason they skip `build`.
+  ios-sdk:
+    name: Build app (iOS 27 SDK)
+    runs-on: xcode-27
+    needs: lint
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 27
+        id: toolchain
+        run: |
+          set -euo pipefail
+          .github/scripts/use_xcode_27.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "id=$(xcodebuild -version | shasum -a 256 | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache SwiftPM clones and binary artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            DerivedData/SourcePackages
+          key: spm-app-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Holmdel.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            spm-app-${{ steps.toolchain.outputs.id }}-
+
+      # `generic/platform=iOS` is the device SDK (iphoneos), which is what an
+      # archive uses. CODE_SIGNING_ALLOWED=NO keeps the job off provisioning.
+      # The log has to name iPhoneOS27 or the step fails: a green xcodebuild
+      # that compiled for the simulator would not answer ITMS-90725.
+      - name: Build app (Release, iOS device SDK)
+        env:
+          XCODE_XCCONFIG_FILE: ${{ github.workspace }}/HolmdelApp/Config/Shipping.xcconfig
+        run: |
+          set -euo pipefail
+          xcodebuild -workspace Holmdel.xcworkspace -scheme Holmdel \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            GIT_COMMIT_SHA="$(git rev-parse --short HEAD)" build 2>&1 | tee build-iphoneos.log
+          if ! grep -q "iPhoneOS27" build-iphoneos.log; then
+            echo "::error::the device build log never mentioned iPhoneOS27"
+            exit 1
+          fi
+          echo "Confirmed: the Release device build used the iOS 27 SDK."
+
+      - name: Emit device compile errors as annotations
+        if: failure()
+        run: |
+          [ -f build-iphoneos.log ] || exit 0
+          grep -E "[^ /]+\.(swift|h|m|mm):[0-9]+:[0-9]+: (error|fatal error): |^error: " build-iphoneos.log \
+            | sort -u | head -20 | sed 's/^/::error::/' || true
+
   # Launch and memory baselines (#148), in a job of their own. They first ran as
   # steps at the end of "Test app (iOS Simulator)", reusing its build. On the
   # runner the plan took more than 8 minutes, against about 2 locally, and the
@@ -757,6 +830,12 @@ jobs:
           UDID="$(sed -n 's/^udid=//p' selection.env)"
           sudo xcode-select -s "$DEVELOPER_DIR"
           xcodebuild -version
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iphoneos SDK ${sdk}"
+          case "$sdk" in
+            27.*) ;;
+            *) echo "::error::iphoneos SDK is ${sdk}; expected 27.x"; exit 1 ;;
+          esac
           echo "id=$(xcodebuild -version | shasum -a 256 | cut -c1-12)" >> "$GITHUB_OUTPUT"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
@@ -859,11 +938,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select latest Xcode
+      - name: Select Xcode 27
         id: toolchain
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer"
-          xcodebuild -version
+          .github/scripts/use_xcode_27.sh
           echo "id=$(xcodebuild -version | shasum -a 256 | cut -c1-12)" >> "$GITHUB_OUTPUT"
 
       # Shares the `spm-app-` key space with the `build` job deliberately: same
