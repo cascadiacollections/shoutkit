@@ -15,9 +15,18 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 ## [Unreleased]
 
 ### Added
+- **Stations that link to a playlist now play, and try every server in it.** When a
+  station's address is a `.pls`, `.m3u`, `.xspf` or `.asx` playlist, ShoutKit reads it
+  and plays the streams inside: on iPhone, iPad and Mac, and on Apple TV and Apple Watch
+  when the playlist's address starts with `https`. If the first server doesn't answer,
+  the next one in the list is tried before the station shows as reconnecting. A station
+  whose address has no playlist name but turns out to be one is read once, the first
+  time it fails to play. Playlists that point to other playlists are followed, two
+  levels deep.
 - **Add a station by its URL.** In Favorites, tap + and paste a stream address, or a
-  `.pls` or `.m3u` playlist link, to listen to a station that isn't in the directory.
-  It is saved to Favorites and syncs with your other devices like any other favorite.
+  `.pls`, `.m3u`, `.xspf` or `.asx` playlist link, to listen to a station that isn't in
+  the directory. It is saved to Favorites and syncs with your other devices like any
+  other favorite.
 - **Search and Favorites on Apple TV.** A Search tab finds stations by name with the
   on-screen keyboard. Hold Select on any station to add it to Favorites, or use the
   button beside Play and Stop for the one that is playing. Favorites get their own

@@ -71,6 +71,10 @@ extension PlaybackController {
             self.retireActiveStreamGeneration()
             self.output.stop()
             self.outputStarted = false
+            // A playlist's next entry first, before anything has played.
+            if self.failOverToNextStream(for: station, after: .streamStalled) {
+                return
+            }
             // Try to recover the stalled stream before parking it. When the
             // reconnect budget is spent, `attemptReconnect` parks as
             // `.failed(.streamStalled)` and exposes an explicit Retry action.
@@ -122,6 +126,19 @@ extension PlaybackController {
 
         playbackRequested = true
         startPlayback(of: station, isReconnect: true)
+    }
+
+    /// A stream failure with no other entry left to try: a retryable one
+    /// spends the reconnect budget, anything else parks as `.failed`.
+    func settlePlaybackFailure(_ error: PlaybackError, for station: Station) {
+        if error.isRetryable {
+            attemptReconnect(for: station, fallback: .failed(error))
+        } else {
+            playbackRequested = false
+            isReconnecting = false
+            state = .failed(error)
+            pushNowPlaying(for: station, isPlaying: false)
+        }
     }
 
     /// Bounded, backed-off automatic reconnect. A "reconnect" for live radio is

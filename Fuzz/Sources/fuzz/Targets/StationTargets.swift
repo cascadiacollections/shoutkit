@@ -1,7 +1,7 @@
 import Foundation
 @testable import RadioDirectory
 
-/// A PLS or M3U body, as a station's tune-in URL or a pasted link returns it.
+/// A playlist body, as a station's tune-in URL or a pasted link returns it.
 let playlistTarget = FuzzTarget(
     name: "playlist",
     summary: "PlaylistParser returns only http(s) URLs that name a host",

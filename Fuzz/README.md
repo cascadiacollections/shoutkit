@@ -69,7 +69,9 @@ package's own suite as well: that one runs on Apple platforms, and this one does
 | `icy-block` | `ICYMetadataDemuxer.parse` | Any bytes, any encoding; keys are never blank. |
 | `icy-stream` | `ICYMetadataDemuxer.process` | Same audio and metadata however the stream is cut, and equal to a reference demuxer. |
 | `icy-headers` | `ICYInBodyHeaders` | No byte is lost or changed around an in-body `ICY 200 OK` header. |
-| `playlist` | `PlaylistParser` | A PLS or M3U body yields an http(s) URL with a host, or nothing. |
+| `playlist` | `PlaylistParser` | A playlist body yields an http(s) URL with a host, or nothing. |
+| `playlist-entries` | `PlaylistParsers`, `StreamPlaylists` | PLS, M3U, XSPF and ASX bodies yield only playable, credential-free, unique entries; a BOM changes nothing. |
+| `playlist-resolve` | `PlaylistResolver` | Nested playlists on a network the input controls: at most five streams, all playable. |
 | `custom-station` | `CustomStation` | Typed text becomes a URL that plays, stores and re-parses the same, with a name. |
 | `station-link` | `StationLink(url:)` | Only https is accepted from a link; a parsed link reads back the same. |
 | `station-emit` | `StationLink`, Handoff, tags CSV | Any `Station` survives the links and payloads the app builds from it. |

@@ -4,9 +4,9 @@ import SwiftUI
 
 /// A sheet that adds a station by its stream URL and saves it to Favorites.
 ///
-/// A `.pls` or `.m3u` link is resolved to the stream inside before saving, so
-/// what is stored is always something the audio engine can play. The station
-/// is a normal favorite: it plays, reorders, syncs and deletes like any other.
+/// A `.pls`, `.m3u`, `.xspf` or `.asx` link is resolved to the stream inside
+/// before saving, so what is stored is always something the audio engine can
+/// play. The station is a normal favorite: it plays, reorders, syncs and deletes like any other.
 struct AddCustomStationView: View {
     @Environment(\.libraryStore) private var library
     @Environment(\.dismiss) private var dismiss
@@ -43,7 +43,7 @@ struct AddCustomStationView: View {
                             .foregroundStyle(.red)
                     } else {
                         Text(String(
-                            localized: "Paste the address of a stream, or of a .pls or .m3u playlist.",
+                            localized: "Paste the address of a stream, or of a .pls, .m3u, .xspf or .asx playlist.",
                             bundle: .module,
                         ))
                     }

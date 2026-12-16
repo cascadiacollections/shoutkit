@@ -1,5 +1,23 @@
 # Decisions
 
+## 2026-12-16 (playlist station URLs: read at play time, with fall-over)
+
+Checked against shoutkit-browser-extension#287 and #289 and shoutkit-android#383. Before this, iOS read playlists in two places only: the SHOUTcast tune-in `.pls`, and a pasted `.pls`/`.m3u` in "Add station by URL" (2026-12-05). Both took the first entry. A Radio-Browser station whose `url_resolved` is a playlist, a favorite synced from another client, or an `.xspf`/`.asx` link was handed to the engine as is, and failed.
+
+**Parsers.** `PlaylistParsers` in RadioDirectory reads PLS, M3U, XSPF and ASX with the extension's rules: format by extension, then Content-Type, then a sniff of the first 1 KiB; BOM and CRLF tolerated; XML without `XMLParser`, so no DTD is read and only the five predefined entities and numeric references decode; comments skipped; CDATA kept as is. The XSPF and ASX tag scans are #289's linear ones, with the same 200- and 2000-character attribute limits, and a test compares them with #287's expressions on generated tag soup. `StreamPlaylists` decides what may be played: http or https with a host, no user or password, no white space or markup, at most 2000 characters, at most 100 entries, duplicates dropped. HLS (`#EXT-X-` at a line start) is never read as a plain list, and a plain list never counts as HLS. The old `PlaylistParser.firstStreamURL` is now a wrapper, so SHOUTcast and the add sheet read files the same way.
+
+**Resolution happens when a station plays.** `PlaybackController` takes an optional `PlaylistResolver`; all three apps pass `.live` (URLSession). When the stream URL's extension names a playlist, it is read before the engine starts: at most 5 entries, nested playlists two deep, loops skipped, 64 KiB per body, 10 s for the whole read (Android's figure; the extension uses 8 s). A body that turns out to be audio, a binary first 512 bytes, or a media Content-Type ends the read with the URL itself as the stream. Relative entries resolve against the final URL after redirects. The 2026-12-05 rule stays: the add sheet still stores the first entry. It reuses the same parser, so it gains XSPF and ASX.
+
+**Fall-over, as on Android.** `StreamCandidates` holds the entries. Before anything has played, a failure or a stall moves to the next entry without spending the reconnect budget. After the last entry the list rewinds and the failure spends one reconnect, which walks the list again. Once an entry plays, later drops reconnect to that entry only. A playlist that could not be reached plays its own URL and is read again on the reconnect, rather than being cached for the choice.
+
+**The unnamed-playlist check runs once, after a failure.** The extension fetches every URL without an audio extension before playing it. Here that would add a request to every station start, so the check waits until the engine reports `.streamFailed` (a body it can't read), for a single non-playlist URL whose extension is not audio, once per `play(_:)`. While it runs the station shows as reconnecting.
+
+**Deliberate differences.** A relative entry must contain `/` or `.`, so an error page's single word is not taken for a path next to the playlist. `.m3u8` is HLS and plays without a request, since both engines play HLS (the extension can't). SHOUTcast tune-in still takes only the first entry, which is what its directory returns for a station. No playlist-specific error text was added: a playlist with nothing playable fails the way its URL would.
+
+**Apple TV and Apple Watch read only https playlists.** Their Info.plists allow arbitrary loads for media only, which covers AVFoundation and not URLSession. An http playlist fails to load there and its URL is played as before. Widening ATS for this is a separate decision.
+
+**Tests.** The extension's fixtures, byte for byte (also Android's), are in `Tests/RadioDirectoryTests/Fixtures/Playlists`, with `* -text` so Git keeps CRLF and BOMs. The Android and extension parser and resolver cases are ported. Seeded property tests (`PLAYLIST_RUNS`, `PLAYLIST_SEED`) check that parsers never trap, only safe URLs come out, a BOM or CRLF changes nothing, and generated playlists round-trip; hostile 64 KiB bodies must parse in 500 ms, and 1 MiB of repeated tag starts in 2 s. `Fuzz/` gains `playlist-entries` and `playlist-resolve`. `URLSessionPlaylistSource` is not mirrored in `Fuzz/`: `URLSession.bytes(for:)` is not in Foundation on Linux. Its response rules live in `PlaylistResponseReader`, which is.
+
 ## 2026-12-15 (Android parity: reconnect budget, Radio-Browser robustness)
 
 Four Android fixes from 2026-12-15 were checked against this tree. Two applied here.
