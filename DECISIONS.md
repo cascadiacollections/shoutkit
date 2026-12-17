@@ -14,6 +14,52 @@ The main thread was not inside `context.save()`. The lock outlived the call that
 
 Watch and TV construct `LibraryStore` without a coordinator, so they get autosave off and the same explicit saves as before, and no assertion. The crash was the phone. The diagnostics store is still unbracketed: sharing defaults to off, its autosave was already off, and its persist runs off the main actor. A listener who turned diagnostics on can still hit this with that file.
 
+## 2026-12-16 (prewarm gating, warm-up bytes, time to first audio)
+
+The goal is zero-tap play that starts fast without spending data or battery the listener did not agree to. This entry covers three parts: when a warm-up may run, what it downloads, and a time-to-first-audio (TTFA) measurement to judge it by. Context-aware station scoring and new warm-up triggers are not part of it.
+
+**When a warm-up may run.** `PrewarmPolicy` (pure, so it runs on Linux) decides for each `StationConnectionPrewarmer.prewarm(streamURLs:trigger:)` call. The NWPathMonitor glue (`SystemNetworkPathMonitor`) and the `NWConnection` are behind `#if canImport(Network)`, and the path, power and warm function are injected.
+
+| Trigger | Unmetered | Cellular / hotspot (`isExpensive`) | Low Data Mode (`isConstrained`) | No network | Path not known yet | Low Power Mode |
+|---|---|---|---|---|---|---|
+| `.speculative` | up to 2 hosts, connection refuses expensive and constrained paths | skip | skip | skip | skip | skip |
+| `.userIntent` | 1 host, connection refuses constrained paths | 1 host, connection refuses constrained paths | skip | skip | 1 host, connection refuses constrained paths | skip |
+
+The two triggers differ because they spend data for different reasons. A speculative warm-up guesses which station comes next, and is only worth it when it costs nothing. No production code makes one today, because launch prewarming was deleted on 2026-11-20. The rule is here for whatever comes next. An intent warm-up (Siri's `warmupAudioQueue`, which comes right before `playAudio`) is for a station the listener asked for. The play will connect to that host on cellular anyway, so cellular does not stop it, but Low Data Mode still does. Two layers enforce that: the decision itself, and `NWParameters.prohibitConstrainedPaths` on the connection. That setting is the connection-level form of `URLSessionConfiguration.allowsConstrainedNetworkAccess = false`; the warm-up has never used a `URLSession`. "Not known yet" lets an intent through because a cold launch from Siri asks before the monitor's first update lands, and the connection's own Low Data Mode refusal still applies. Low Power Mode skips the intent warm-up too, as it did before: it opens a second connection beside the one the play opens, which is the kind of spend the mode asks apps to drop. A refused path leaves an `NWConnection` `.waiting`. The warm-up now ends there instead of sitting out its 4 s timeout.
+
+**Sparingly.** `PrewarmHostLedger` gives each host (host, port and TLS) a 60 s cooldown after an attempt, whatever the trigger. The claim is atomic, so two overlapping calls warm a host once. Each call is one burst: one connection per host, all at once, with no retries. `maxHosts` went from 5 to 2 for speculative warm-ups, and is 1 for intents.
+
+**What a warm-up downloads.** The prewarmer opens a TCP or TLS connection and cancels it at `.ready`. It writes no request, so no server has anything to answer. This was measured on Linux against local servers that count the bytes they send before the client closes or resets. The stations used a 64 KiB start burst, then 128 kbps.
+
+| Server | This warm-up (connect, close at ready) | `HEAD` via URLSession | `GET`, `.cancel` in `didReceive response` |
+|---|---|---|---|
+| Correct `HEAD` (Icecast 2.4 style) | 0 B | 124 B of headers | 161 KB, not cancelled (Linux) |
+| Ignores the method, `ICY 200 OK` (SHOUTcast v1) | 0 B | 67 KB sent; FoundationNetworking rejects the status line | 67 KB sent, same rejection |
+| Ignores the method, `HTTP/1.0 200` + `icy-*` (Icecast-like) | 0 B | 66-67 KB sent; the client discards it | 161 KB, not cancelled (Linux) |
+| Streams on accept, before any request (pathological) | 0 B when closed at ready; 67 KB if the client lingers 50 ms | n/a | n/a |
+
+So the warm-up stays at the connection level. A `HEAD` would pull the start burst from servers that treat it as `GET`. On Linux, FoundationNetworking did not honour `.cancel` from `didReceive response`: the task ran to its 6 s probe limit. Darwin's documented behaviour is to cancel. Neither of those could be checked here, and neither could two Darwin-side questions: how CFNetwork treats an `ICY 200 OK` status line, and whether the TLS session that `NWConnection` resumes is reused by AudioStreaming's `URLSession`. The 2026-11-14 measurement says only DNS is shared. The probe and servers were session scratch, not in the repo.
+
+**Time to first audio.** `PlaybackController.play(_:trigger:)` starts a `TimeToFirstAudioMeasurement` on the controller's clock, and the first `.playing` after it completes the measurement. Both engines report `.playing` only once time is advancing. A pause, stop, failure or failover before then drops the sample, and so does a `resume()`: a resume rejoins a stream the listener had already chosen, which is a different question. The measurement records:
+
+- `PlayTrigger`: `tap`, `link` (widget, Live Activity, Handoff, URL), `appIntent`, `carPlay`, `watch`.
+- `NetworkKind` at the moment of the request.
+- Whether the resolved stream's host had a completed warm-up within the 60 s window. This is read from the prewarmer's ledger, never from the URL itself.
+
+`TimeToFirstAudioSample.redactedFields` holds only enum values and a bucket (`<0.5s` up to `>=10s`): no station, URL, host or token. ShoutKit has no analytics, so samples go to the `TapToAudio` log line and, in Debug, to Pulse (`DebugPlaybackLog`). `TapToAudioLatencyTrace` now times on the injected clock instead of `Date()`, and keeps its signposts and log fields. The watch measures with network `unknown` and is never warm: it has no prewarmer, and running a path monitor there only for a log line was not worth the battery. tvOS uses the default trigger, `tap`.
+
+## 2026-12-16 (fuzz round 2: backups, SHOUTcast, genres, redaction, playlist round trips)
+
+`Fuzz/` was compared with every parser that reads input the app does not control. Playlists (all four formats, nested resolution), ICY headers and metadata blocks, Radio-Browser, links, the widget files and the discovery snapshot already had targets. Five were added; three found bugs.
+
+**A favorites backup gets the rules of the app's other doors.** `importFavoritesJSONData` stored any `streamURL` and `artworkURL` string, so a backup from someone else could put a `file:`, `javascript:` or host-less URL into the library, and iCloud synced it everywhere. The pure part of the import moved to `FavoritesTransferDocument.importableFavorites(from:)` (no SwiftData, so `Fuzz/` and Linux can run it): a stream URL must be http or https with a host (as `CustomStation.streamURL(from:)` accepts; credentials stay allowed, since a station added by URL may carry them and its own backup must restore), and a favorite whose stream breaks that is left out; artwork that is not https is dropped and the favorite kept (directory mappings never produce http artwork, and ATS blocks it); a blank ID or name is left out, names are trimmed, and a blank URL field means no URL. Order and first-ID-wins are unchanged. `FavoritesImportResult` did not gain a count for what was left out: the message still says how many were added. Android's import got the URL scheme rule in shoutkit-android#365.
+
+**A genre's name is its identity, so each is listed once.** Radio-Browser tags `rock` and `Rock ` both capitalize to `Rock`, and two `Genre`s with one `id` in the genre strip's `ForEach` is undefined. The first, which has more stations, is kept. The SHOUTcast parser now does what the Radio-Browser mapping already did: IDs and genre names trimmed and blank ones dropped, each station ID and genre name once, counts below zero read as none, a bitrate of zero as unknown. SHOUTcast is used only with a developer key.
+
+**Not bugs.** `URL.playbackLogLabel` leaked nothing in 7M runs with secrets planted in the user, password, path, query and fragment, and on any text read alone or as a relative entry under a base with a token. Every playlist's entries, written out as PLS, M3U, XSPF and ASX with hostile titles beside them, read back the same (1M runs), except that an ASX `<ref>` whose escaped `href` is longer than the 2000-character attribute window is skipped; entries may be 2000 characters, so one near that limit survives M3U, PLS and XSPF but not ASX. That window is the extension's and was kept. Each input repeated to 64 KiB parsed within the time limit (21k runs), so no quadratic pattern was found. About 4.5 minutes per target, on Linux.
+
+**SHOUTcast XML is fuzzed through generated, well-formed documents.** Foundation's `XMLParser` on Linux traps on some malformed ones, which is why the target was missing; the attribute values are the input, escaped. Malformed SHOUTcast XML (entity expansion, deep nesting) still runs only through Apple's parser, which never resolves external entities by default.
+
 ## 2026-12-16 (sibling bug round: stalls, tokens, strict metaint, errors on return)
 
 Checked against shoutkit-browser-extension#290, bauhaus-tv#11 and podr#232.

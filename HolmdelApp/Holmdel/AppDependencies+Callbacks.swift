@@ -1,3 +1,8 @@
+#if DEBUG
+    // Debug-only: DebugSupport is a dynamic framework that Release strips from
+    // the bundle, so nothing in Release may reference it (DECISIONS.md, 2026-11-07).
+    import DebugSupport
+#endif
 import DesignSystem
 import Foundation
 import Persistence
@@ -66,6 +71,30 @@ extension AppDependencies {
             let match = await AlbumArtLookup.lookup(artist: track.artist, title: track.title)
             return TrackResources(artworkURL: match.artworkURL, appleMusicURL: match.appleMusicURL)
         }
+    }
+
+    /// Time to first audio: the network kind from the process's path monitor,
+    /// host warmth from the prewarmer's ledger, and each sample to Pulse in
+    /// Debug. Release keeps only the controller's own log line: ShoutKit has no
+    /// analytics, so the bucketed fields go nowhere else.
+    static func configureTimeToFirstAudio(
+        for controller: PlaybackController,
+        prewarmer: StationConnectionPrewarmer,
+    ) {
+        controller.timeToFirstAudio = TimeToFirstAudioHooks(
+            networkKind: { SystemNetworkPathMonitor.shared.currentPath?.kind ?? .unknown },
+            isHostWarm: { prewarmer.isHostWarm(for: $0) },
+            report: { sample in
+                #if DEBUG
+                    let milliseconds = sample.duration.components.seconds * 1000
+                        + sample.duration.components.attoseconds / 1_000_000_000_000_000
+                    DebugPlaybackLog.recordTimeToFirstAudio(
+                        milliseconds: Int(milliseconds),
+                        fields: sample.redactedFields,
+                    )
+                #endif
+            },
+        )
     }
 
     /// The sleep timer, which *pauses* rather than stops: the mini-player

@@ -79,7 +79,7 @@ enum WatchAppDependencies {
         case .paused, .failed:
             services.playbackController.resume()
         case .idle:
-            services.playbackController.play(station)
+            services.playbackController.play(station, trigger: .watch)
         }
     }
 }

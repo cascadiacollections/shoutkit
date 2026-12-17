@@ -60,6 +60,9 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   tinted and clear Home Screens and on the Mac desktop.
 
 ### Changed
+- **Siri's get-ready step spends less.** Before Siri plays a station, ShoutKit warms the
+  connection to it. It no longer does this in Low Data Mode (it already skipped it in
+  Low Power Mode), and it connects to the same server at most once a minute.
 - **Less battery use while a station plays with the screen on.** The small moving bars
   on the playing station's artwork no longer take processor time to animate.
 - **Now Playing is easier on the battery.** The level meter under the artwork moves
@@ -97,6 +100,14 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   saved could make iOS quit ShoutKit. That save now finishes in the background,
   or waits until ShoutKit is open again if iOS will not allow it. Favorites,
   history, and stations already saved are unchanged.
+- **Restoring a favorites backup only adds stations that can play.** A backup file can
+  come from anywhere, and a favorite in it whose address was not a web address (such as
+  a `file:` link) was added and synced to every device. Those are now left out, artwork
+  that is not `https` is dropped, and a favorite with a blank name is skipped.
+- **Genres are listed once.** Two directory tags that read the same once capitalized
+  (`rock` and `Rock`) showed as two Rock genres. With a SHOUTcast key, a station or
+  genre the directory listed twice now shows once, blank ones are dropped, and a
+  negative listener count or a zero bitrate is no longer shown.
 - **An error from being offline goes away when you come back.** If Listen Now, a genre,
   or a search failed while the connection was down, the error stayed until you tapped
   Try Again. Returning to ShoutKit, including from turning Wi-Fi back on, now loads

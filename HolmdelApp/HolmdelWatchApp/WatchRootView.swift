@@ -148,7 +148,7 @@ struct WatchRootView: View {
         case .paused, .failed:
             playback.resume()
         case .idle:
-            playback.play(station)
+            playback.play(station, trigger: .watch)
         }
     }
 

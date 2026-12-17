@@ -190,7 +190,7 @@
                         break
                     }
                 } else {
-                    playback.play(station)
+                    playback.play(station, trigger: .carPlay)
                 }
 
                 self.interfaceController?.presentTemplate(self.nowPlayingTemplate, animated: true, completion: nil)

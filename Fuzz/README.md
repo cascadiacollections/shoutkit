@@ -72,13 +72,18 @@ package's own suite as well: that one runs on Apple platforms, and this one does
 | `playlist` | `PlaylistParser` | A playlist body yields an http(s) URL with a host, or nothing. |
 | `playlist-entries` | `PlaylistParsers`, `StreamPlaylists` | PLS, M3U, XSPF and ASX bodies yield only playable, credential-free, unique entries; a BOM changes nothing. |
 | `playlist-resolve` | `PlaylistResolver` | Nested playlists on a network the input controls: at most five streams, all playable. |
+| `playlist-roundtrip` | `StreamPlaylists`, `PlaylistParsers` | A playlist's entries, written out in each of the four formats beside any titles, read back the same. |
+| `playlist-scale` | `PlaylistParsers`, `StreamPlaylists` | Any input repeated to 64 KiB parses in under 4 s: no pattern costs more than linear time. |
 | `custom-station` | `CustomStation` | Typed text becomes a URL that plays, stores and re-parses the same, with a name. |
+| `log-label` | `URL.playbackLogLabel` | A log line names a host and port; a secret planted in the user, password, path, query or fragment never shows. |
 | `station-link` | `StationLink(url:)` | Only https is accepted from a link; a parsed link reads back the same. |
 | `station-emit` | `StationLink`, Handoff, tags CSV | Any `Station` survives the links and payloads the app builds from it. |
 | `station-text` | `StationNameFormatter`, `StationSearchFilters`, `RadioBrowserGeoFilter` | Names come out tidy; filters take any text. |
 | `radio-browser` | `RadioBrowserDirectoryClient` | Every request path on any response body; results are usable, unique and within the limit. |
 | `discovery-snapshot` | `FileDirectorySnapshotStore` | Any file loads or is refused; what loads is stable once saved. |
+| `shoutcast-xml` | `ShoutcastXMLParser` | Generated, well-formed station and genre lists: unique, non-blank IDs and names, no negative counts. |
 | `diagnostics` | `DiagnosticsMetricSummaryExtractor` | Any MetricKit JSON. |
+| `favorites-backup` | `FavoritesTransferDocument` | A backup file imports only playable, named, unique favorites with https artwork, and what it imports exports and imports the same. |
 | `widget-snapshot` | `NowPlayingWidgetStore`, `QuickPlayFavoritesStore`, `NowPlayingWidgetReloadPolicy` | The widget's App Group files with any content. |
 | `teaser-state` | `RecentlyPlayedTeaserState` | Any sequence of plays, dismissals and undos stays within capacity, without repeats. |
 | `album-art` | `AlbumArtLookup` | Any iTunes Search response; only web artwork and Apple store links come out. |
@@ -130,9 +135,11 @@ targets that needed it, is a fair answer when the file has become Apple-only.
   the same code Apple ships, but not all, and a finding here has to be confirmed by a
   package test that CI runs on a Mac. Two differences are worked around because they
   are Linux's own bugs: `XMLParser` traps on some malformed documents (so the SHOUTcast
-  XML lists are not fuzzed at all), and a case-insensitive search mishandles a NUL (so
+  XML lists are fuzzed only as well-formed documents the target builds, with the input
+  as attribute values), and a case-insensitive search mishandles a NUL (so
   `station-text` skips inputs with one).
 - **Anything behind SwiftData, SwiftUI, AVFoundation or Accelerate**: the library
-  store and its favorites import, the spectrum analyzer, the playback engine.
+  store (its favorites import is fuzzed up to the SwiftData insert, through
+  `FavoritesTransferDocument`), the spectrum analyzer, the playback engine.
 - **`PlaybackController`**, which is a main-actor state machine driven by clocks. Its
   suite in `Packages/Playback` is the place for that.

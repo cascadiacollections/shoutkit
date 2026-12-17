@@ -1,21 +1,39 @@
 import Foundation
-import Network
 import os
+#if canImport(Network)
+    import Network
+#endif
 
-/// Warms the network path to a set of stream hosts by opening — and immediately
-/// tearing down — a transport connection to each. This primes the system's
+/// Warms the network path to stream hosts by opening, and at once tearing
+/// down, a transport connection to each. This primes the system's
 /// (process-wide) DNS cache and TCP/TLS path state, so a later real `play()` to
-/// the same host skips the cold DNS lookup and handshake.
+/// the same host may skip the cold DNS lookup.
 ///
-/// Deliberately connection-level, not an HTTP request: it establishes the
-/// transport without pulling any stream bytes, so it costs a handshake, not a
-/// download. Entirely best-effort and fire-and-forget — every failure is
-/// ignored, because the real play path does its own resolution and error
-/// handling. The DNS/TLS warmth is shared at the OS layer, so it benefits the
-/// AudioStreaming engine's own socket even though this doesn't touch it.
+/// Deliberately connection-level, not an HTTP request: no request is written,
+/// so no server sends audio. Measured 2026-12-16 against local SHOUTcast v1
+/// (`ICY 200 OK`), Icecast-like and well-behaved servers: 0 body bytes from
+/// each, where a `HEAD` drew the 64 KiB start burst from the two that ignore
+/// the method (DECISIONS.md, 2026-12-16). Entirely best-effort and
+/// fire-and-forget: every failure is ignored, because the real play path does
+/// its own resolution and error handling.
+///
+/// When it may run is ``PrewarmPolicy``'s call, per ``PrewarmTrigger``:
+/// speculative warm-ups only on an unmetered, known network outside Low Power
+/// Mode, at most two hosts; an intent warm-up (Siri's `warmupAudioQueue`) on
+/// cellular too, one host. Low Data Mode is refused for both, on the decision
+/// and on the connection. Each host then rests for the policy's cooldown.
 public actor StationConnectionPrewarmer {
-    private let maxHosts: Int
+    /// Opens and tears down one warm-up connection; returns whether the
+    /// handshake completed. Injected so tests never open sockets.
+    public typealias Warm = @Sendable (PrewarmTarget, PrewarmPlan, TimeInterval) async -> Bool
+
+    /// Shared with the playback controller's time-to-first-audio label.
+    public nonisolated let ledger: PrewarmHostLedger
+
+    private let policy: PrewarmPolicy
     private let handshakeTimeout: TimeInterval
+    private let pathProvider: any NetworkPathProviding
+    private let warm: Warm
     private let logger = Logger(subsystem: "ShoutKit.Playback", category: "StationConnectionPrewarmer")
 
     /// Injected so the Low Power Mode branch is testable; production reads the
@@ -24,110 +42,140 @@ public actor StationConnectionPrewarmer {
     private let isLowPowerModeEnabled: @Sendable () -> Bool
 
     public init(
-        maxHosts: Int = 5,
+        policy: PrewarmPolicy = PrewarmPolicy(),
         handshakeTimeout: TimeInterval = 4,
-        isLowPowerModeEnabled: @escaping @Sendable () -> Bool = {
-            ProcessInfo.processInfo.isLowPowerModeEnabled
-        },
+        clock: any Clock<Duration> = ContinuousClock(),
+        pathProvider: any NetworkPathProviding = StationConnectionPrewarmer.systemPathProvider,
+        isLowPowerModeEnabled: @escaping @Sendable () -> Bool = StationConnectionPrewarmer.systemLowPowerMode,
+        warm: @escaping Warm = StationConnectionPrewarmer.connectAndTearDown,
     ) {
-        self.maxHosts = maxHosts
+        self.policy = policy
         self.handshakeTimeout = handshakeTimeout
+        self.pathProvider = pathProvider
         self.isLowPowerModeEnabled = isLowPowerModeEnabled
+        self.warm = warm
+        ledger = PrewarmHostLedger(window: policy.hostCooldown, clock: clock)
     }
 
-    /// Warms up to `maxHosts` distinct hosts drawn from `streamURLs` (in order,
-    /// so the caller's ranking — most-played/favorited first — is honored).
+    /// Warms up to the policy's host limit for `trigger`, drawn from
+    /// `streamURLs` in order (so the caller's ranking is honoured), skipping
+    /// hosts warmed within the cooldown. One burst per call: each host gets one
+    /// connection attempt, all at once, and nothing is retried.
     ///
-    /// A no-op in Low Power Mode. Prewarming spends radio time on stations the
-    /// listener may never tap — up to `maxHosts` DNS lookups and TLS handshakes
-    /// at launch — to save a fraction of a second on one they might. That's a
-    /// good trade normally and the wrong one when the device is conserving, so
-    /// the whole thing is skipped rather than trimmed. Nothing downstream cares:
-    /// `play(_:)` resolves and connects on its own regardless.
-    /// - Returns: how many distinct hosts were *attempted* — 0 when skipped.
-    ///   Deliberately not a success count: ``warm(_:timeout:)`` treats `.ready`,
-    ///   `.failed` and `.cancelled` as equally terminal and the timeout resolves
-    ///   the same way, because none of them changes what the caller does next.
-    ///   Callers fire and forget; the value exists so the skip is observable.
+    /// - Returns: how many distinct hosts were *attempted*, 0 when skipped.
+    ///   Not a success count: a failed or timed-out handshake changes nothing
+    ///   for the caller, which fires and forgets. The value makes skips testable.
     @discardableResult
-    public func prewarm(streamURLs: [URL]) async -> Int {
-        guard isLowPowerModeEnabled() == false else {
-            logger.debug("Skipping station prewarm: Low Power Mode is enabled")
+    public func prewarm(streamURLs: [URL], trigger: PrewarmTrigger) async -> Int {
+        let decision = policy.decision(
+            for: trigger,
+            path: pathProvider.currentPath,
+            isLowPowerModeEnabled: isLowPowerModeEnabled(),
+        )
+        guard case let .warm(plan) = decision else {
+            if case let .skip(reason) = decision {
+                logger.debug("""
+                Skipping \(trigger.rawValue, privacy: .public) prewarm: \(reason.rawValue, privacy: .public)
+                """)
+            }
             return 0
         }
 
-        var seenHosts = Set<String>()
-        let targets = streamURLs
-            .compactMap(Target.init(url:))
-            .filter { seenHosts.insert($0.dedupeKey).inserted }
-            .prefix(maxHosts)
-
+        var seen = Set<PrewarmTarget>()
+        let candidates = streamURLs
+            .compactMap(PrewarmTarget.init(url:))
+            .filter { seen.insert($0).inserted }
+            .prefix(plan.maxHosts)
+        let targets = ledger.claim(Array(candidates))
         guard targets.isEmpty == false else { return 0 }
-        logger.debug("Prewarming \(targets.count, privacy: .public) station host(s)")
+        logger.debug("""
+        Prewarming \(targets.count, privacy: .public) host(s) for \(trigger.rawValue, privacy: .public)
+        """)
 
-        await withTaskGroup(of: Void.self) { group in
+        await withTaskGroup(of: Void.self) { [ledger, warm, handshakeTimeout] group in
             for target in targets {
-                group.addTask { [handshakeTimeout] in
-                    await Self.warm(target, timeout: handshakeTimeout)
+                group.addTask {
+                    if await warm(target, plan, handshakeTimeout) {
+                        ledger.markReady(target)
+                    }
                 }
             }
         }
         return targets.count
     }
 
-    /// A resolved connection destination. Built from a stream URL, defaulting the
-    /// port by scheme and deduplicating by host:port:tls so two stations on the
-    /// same origin only warm it once.
-    private struct Target: Sendable {
-        let host: NWEndpoint.Host
-        let port: NWEndpoint.Port
-        let useTLS: Bool
-        let dedupeKey: String
+    /// Whether a warm-up reached `url`'s host within the cooldown.
+    public nonisolated func isHostWarm(for url: URL) -> Bool {
+        ledger.isWarm(url)
+    }
+}
 
-        init?(url: URL) {
-            guard let host = url.host, host.isEmpty == false else { return nil }
-            let useTLS = url.scheme?.lowercased() == "https"
-            let resolvedPort = url.port ?? (useTLS ? 443 : 80)
-            guard (1 ... 65535).contains(resolvedPort),
-                  let port = NWEndpoint.Port(rawValue: UInt16(resolvedPort)) else { return nil }
-            self.host = NWEndpoint.Host(host)
-            self.port = port
-            self.useTLS = useTLS
-            self.dedupeKey = "\(host):\(resolvedPort):\(useTLS)"
-        }
+// MARK: - Network.framework glue
+
+public extension StationConnectionPrewarmer {
+    /// The process's path monitor where Network.framework exists; otherwise a
+    /// provider that never knows the path, so only intent warm-ups proceed.
+    static var systemPathProvider: any NetworkPathProviding {
+        #if canImport(Network)
+            SystemNetworkPathMonitor.shared
+        #else
+            UnknownNetworkPathProvider()
+        #endif
     }
 
-    private static func warm(_ target: Target, timeout: TimeInterval) async {
-        let parameters: NWParameters = target.useTLS ? .tls : .tcp
-        let connection = NWConnection(host: target.host, port: target.port, using: parameters)
-        let queue = DispatchQueue(label: "com.cascadiacollections.holmdel.prewarm")
+    /// `ProcessInfo.isLowPowerModeEnabled` where it exists (not on Linux).
+    @Sendable
+    static func systemLowPowerMode() -> Bool {
+        #if canImport(Darwin)
+            ProcessInfo.processInfo.isLowPowerModeEnabled
+        #else
+            false
+        #endif
+    }
 
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            // The state handler and the timeout can both fire; the lock makes
-            // teardown-and-resume happen exactly once.
-            let hasFinished = OSAllocatedUnfairLock(initialState: false)
-            @Sendable func finish() {
-                let alreadyFinished = hasFinished.withLock { finished -> Bool in
-                    defer { finished = true }
-                    return finished
-                }
-                guard alreadyFinished == false else { return }
-                connection.cancel()
-                continuation.resume()
-            }
+    /// The production ``Warm``: an `NWConnection` that writes nothing and is
+    /// cancelled as soon as it is ready, fails, or waits for a path the plan
+    /// refuses (a cellular or Low Data Mode path leaves it `.waiting`; there is
+    /// nothing to warm, so it stops rather than sit out the timeout).
+    @Sendable
+    static func connectAndTearDown(_ target: PrewarmTarget, plan: PrewarmPlan, timeout: TimeInterval) async -> Bool {
+        #if canImport(Network)
+            guard let port = NWEndpoint.Port(rawValue: target.port) else { return false }
+            let parameters = NWParameters(tls: target.useTLS ? NWProtocolTLS.Options() : nil)
+            parameters.prohibitConstrainedPaths = plan.prohibitsConstrainedPaths
+            parameters.prohibitExpensivePaths = plan.prohibitsExpensivePaths
+            let connection = NWConnection(host: NWEndpoint.Host(target.host), port: port, using: parameters)
+            let queue = DispatchQueue(label: "com.cascadiacollections.holmdel.prewarm")
 
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .ready, .failed, .cancelled:
-                    // .ready = path fully warm (best case); .failed/.cancelled =
-                    // nothing more to wait for. All three are terminal here.
-                    finish()
-                default:
-                    break
+            return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                // The state handler and the timeout can both fire; the lock makes
+                // teardown-and-resume happen exactly once.
+                let hasFinished = OSAllocatedUnfairLock(initialState: false)
+                @Sendable func finish(reachedReady: Bool) {
+                    let alreadyFinished = hasFinished.withLock { finished -> Bool in
+                        defer { finished = true }
+                        return finished
+                    }
+                    guard alreadyFinished == false else { return }
+                    connection.cancel()
+                    continuation.resume(returning: reachedReady)
                 }
+
+                connection.stateUpdateHandler = { state in
+                    switch state {
+                    case .ready:
+                        finish(reachedReady: true)
+                    case .failed, .cancelled, .waiting:
+                        finish(reachedReady: false)
+                    default:
+                        break
+                    }
+                }
+                queue.asyncAfter(deadline: .now() + timeout) { finish(reachedReady: false) }
+                connection.start(queue: queue)
             }
-            queue.asyncAfter(deadline: .now() + timeout, execute: finish)
-            connection.start(queue: queue)
-        }
+        #else
+            return false
+        #endif
     }
 }

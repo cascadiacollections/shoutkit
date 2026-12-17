@@ -1,0 +1,1 @@
+../../../Packages/Persistence/Sources/Persistence/FavoritesTransferDocument.swift

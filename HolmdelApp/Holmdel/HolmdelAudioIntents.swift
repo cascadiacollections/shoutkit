@@ -2,6 +2,7 @@ import AppIntents
 import CoreSpotlight
 import Foundation
 import OSLog
+import Playback
 import RadioDirectory
 
 private let audioIntentsLogger = Logger(subsystem: "Holmdel.App", category: "AudioIntents")
@@ -58,7 +59,7 @@ struct PlayStationIntent: AudioPlaybackIntent {
         // Reaches the same PlaybackController the app UI drives; bootstrap() is
         // idempotent, so this is safe even when the intent cold-launches the app.
         let services = AppDependencies.bootstrap()
-        services.playbackController.play(station.station)
+        services.playbackController.play(station.station, trigger: .appIntent)
         return .result(dialog: "Playing \(station.name)")
     }
 }
@@ -79,7 +80,7 @@ struct WarmupRadioAudioQueueIntent {
         let station = audioEntity.stationEntity
         do {
             let endpoint = try await services.directory.streamEndpoint(for: station.station)
-            await services.stationConnectionPrewarmer.prewarm(streamURLs: [endpoint.url])
+            await services.stationConnectionPrewarmer.prewarm(streamURLs: [endpoint.url], trigger: .userIntent)
         } catch {
             let errorDescription = String(describing: error)
             audioIntentsLogger.error(
@@ -123,7 +124,7 @@ struct PlayRadioAudioIntent {
         // Reaches the same PlaybackController the app UI drives; bootstrap() is
         // idempotent, so this is safe even when the intent cold-launches the app.
         let services = AppDependencies.bootstrap()
-        services.playbackController.play(station.station)
+        services.playbackController.play(station.station, trigger: .appIntent)
         return .result(dialog: "Playing \(station.name)")
     }
 }

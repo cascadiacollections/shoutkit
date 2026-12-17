@@ -74,11 +74,15 @@ public actor RadioBrowserDirectoryClient: RadioDirectoryProviding, StationPlayRe
         )
 
         let tags = try decodeList(RadioBrowserTag.self, from: data)
+        // `rock` and `Rock ` are separate tags that read the same once
+        // capitalized, and a genre's name is its identity in the strip: keep
+        // the first, which has the most stations.
         return tags.compactMap { tag in
             let name = tag.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             guard name.isEmpty == false else { return nil }
             return Genre(name: name.capitalized, stationCount: tag.stationcount)
         }
+        .uniqued(on: \.name)
     }
 
     /// The most-played stations, with the geo filter's region first.
