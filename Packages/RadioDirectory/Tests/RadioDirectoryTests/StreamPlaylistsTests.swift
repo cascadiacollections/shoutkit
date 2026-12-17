@@ -314,16 +314,17 @@ func `refuses a host whose punycode does not decode`(entry: String) throws {
 }
 
 /// Found by the `url-rules` fuzz target: IDNA maps these to `/`, `@` and
-/// `a/c`, so the URL's own text names another host than it reports.
+/// `a/c`. Foundation on Linux reads them, and the URL's own text then names
+/// another host than it reports; Foundation on macOS does not read them.
 @Test(arguments: [
     "https://radio\u{FF0F}example/live",
     "https://user\u{FF20}radio.example/live",
     "https://radio\u{2100}example/live",
     "https://radio%40.example/live",
 ])
-func `refuses a host that maps into a URL delimiter`(entry: String) throws {
+func `refuses a host that maps into a URL delimiter`(entry: String) {
     #expect(entryURL(entry) == nil)
-    #expect(try StreamPlaylists.isPlayableStreamURL(url(entry)) == false)
+    #expect(URL(string: entry).map(StreamPlaylists.isPlayableStreamURL) != true)
     #expect(throws: CustomStation.InputError.invalidURL) { try CustomStation.streamURL(from: entry) }
 }
 
