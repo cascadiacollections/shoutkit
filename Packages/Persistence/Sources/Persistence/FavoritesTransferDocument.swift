@@ -134,8 +134,16 @@ extension FavoritesTransferDocument.Favorite {
     }
 
     /// Whether `text` reads as a URL with one of `schemes` and a host.
+    ///
+    /// `URLComponents` must read it too: that is how the add-station field
+    /// reads an address, and some text `URL` takes it refuses (`http://1.` and
+    /// a U+FEFF, found by the `url-rules` fuzz target).
     private static func isWebURL(_ text: String, allowing schemes: Set<String>) -> Bool {
-        guard let url = URL(string: text), let scheme = url.scheme?.lowercased() else { return false }
+        guard let url = URL(string: text), let scheme = url.scheme?.lowercased(),
+              URLComponents(string: text) != nil
+        else {
+            return false
+        }
         return schemes.contains(scheme) && StreamPlaylists.hasHost(url)
     }
 }
