@@ -89,9 +89,14 @@ public enum StreamPlaylists {
     }
 
     /// Whether `url` may be handed to the player: http(s), a host, and no credentials.
+    ///
+    /// The credentials are read percent-encoded: decoded, a user or password
+    /// that is not UTF-8 once decoded (`user:pw%90@host`) reads as `nil`, and
+    /// passed for none (found by the `url-rules` fuzz target).
     public static func isPlayableStreamURL(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
-        return hasHost(url) && (url.user ?? "").isEmpty && (url.password ?? "").isEmpty
+        return hasHost(url) && (url.user(percentEncoded: true) ?? "").isEmpty
+            && (url.password(percentEncoded: true) ?? "").isEmpty
     }
 
     /// Whether `url` names a host that both `URL` and `URLComponents` read.

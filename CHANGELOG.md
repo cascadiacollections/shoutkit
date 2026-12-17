@@ -99,7 +99,8 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   station address whose internationalized host name was garbled (such as
   `https://xn--a.example/`), or held a full-width `／` that turns into a `/`, could be played from a playlist or restored from a backup,
   but not added by hand. It is now skipped everywhere, so the next server in a playlist
-  is tried instead.
+  is tried instead. A playlist entry with a login in its address is skipped even when
+  the login is written in an unusual way.
 - **Station links keep their tags.** A shared station link whose first tag was an
   invisible character lost or changed tags when it was opened and shared again.
 - **Restoring a favorites backup only adds stations that can play.** A backup file can

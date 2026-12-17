@@ -327,6 +327,16 @@ func `refuses a host that maps into a URL delimiter`(entry: String) throws {
     #expect(throws: CustomStation.InputError.invalidURL) { try CustomStation.streamURL(from: entry) }
 }
 
+/// From `url-rules`: decoded, credentials that are not UTF-8 read as `nil`.
+@Test(arguments: [
+    "https://user:pw%90@ice.example/live",
+    "https://us%90er@ice.example/live",
+])
+func `refuses credentials that do not decode`(entry: String) throws {
+    #expect(entryURL(entry) == nil)
+    #expect(try StreamPlaylists.isPlayableStreamURL(url(entry)) == false)
+}
+
 /// Also from `url-rules`: the field wrote this as `http://xn--i%6b-qwc`,
 /// which a backup refused.
 @Test

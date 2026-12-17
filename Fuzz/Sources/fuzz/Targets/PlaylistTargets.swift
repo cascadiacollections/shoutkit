@@ -7,7 +7,11 @@ private func requirePlayable(_ url: URL, from body: String, line: UInt = #line) 
     let text = url.absoluteString
     require(isWebScheme(url), "scheme of \(quoted(text)) from \(quoted(body))", line: line)
     require(hasHost(url), "no host in \(quoted(text)) from \(quoted(body))", line: line)
-    require((url.user ?? "").isEmpty && (url.password ?? "").isEmpty, "credentials in \(quoted(text))", line: line)
+    require(
+        (url.user(percentEncoded: true) ?? "").isEmpty && (url.password(percentEncoded: true) ?? "").isEmpty,
+        "credentials in \(quoted(text))",
+        line: line,
+    )
     require(text.utf16.count <= StreamPlaylists.maximumEntryLength, "\(text.utf16.count) characters", line: line)
     require(
         text.unicodeScalars.allSatisfy { scalar in
