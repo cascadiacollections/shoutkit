@@ -95,6 +95,11 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **ShoutKit is no longer closed when it is still saving what you just heard.**
+  Leaving the app or locking the phone while a track or a station was being
+  saved could make iOS quit ShoutKit. That save now finishes in the background,
+  or waits until ShoutKit is open again if iOS will not allow it. Favorites,
+  history, and stations already saved are unchanged.
 - **Playlists and backups refuse the same broken addresses as "Add station by URL".** A
   station address whose internationalized host name was garbled (such as
   `https://xn--a.example/`) could be played from a playlist or restored from a backup,

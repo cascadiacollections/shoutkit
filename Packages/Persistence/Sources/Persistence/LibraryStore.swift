@@ -34,10 +34,18 @@ public final class LibraryStore {
     // private) so the same-module extension files (LibraryStore+Prewarm,
     // LibraryStore+RecentlyHeard) can share the persistence plumbing.
     @ObservationIgnored let context: ModelContext
+    /// Installed by the phone app. Nil on watch, TV, and in tests that are not
+    /// exercising suspension. Internal so ``LibraryStore+Lock`` can reach it.
+    @ObservationIgnored let lockCoordinator: StoreLockCoordinator?
     @ObservationIgnored private let logger = Logger(subsystem: "ShoutKit.Persistence", category: "LibraryStore")
 
-    public init(context: ModelContext) {
+    /// Without a coordinator, saves behave as before, except autosave stays off:
+    /// every mutation here already calls ``save(operation:)``, and an automatic
+    /// save at suspension is a SQLite lock nothing gets to bracket.
+    public init(context: ModelContext, lockCoordinator: StoreLockCoordinator? = nil) {
         self.context = context
+        self.lockCoordinator = lockCoordinator
+        context.autosaveEnabled = false
         mergeDuplicateStations()
         reloadFavoriteIDs()
         normalizeSortIndicesIfNeeded()
@@ -337,7 +345,9 @@ extension LibraryStore {
     @discardableResult
     func save(operation: String) -> Bool {
         do {
-            try context.save()
+            // Deferred, not failed: the edits stay in the context and nothing
+            // is rolled back. The next foreground flushes them.
+            guard try commit() else { return false }
             lastErrorMessage = nil
             return true
         } catch {

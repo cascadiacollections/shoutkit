@@ -47,6 +47,7 @@ struct HolmdelApp: App {
                 services.stationLaunchRouter.open(url: url)
             }
             .onChange(of: scenePhase) { _, newPhase in
+                services.libraryStore.noteScenePhaseForLock()
                 if newPhase == .background {
                     backgroundRefresh.schedule()
                 }
