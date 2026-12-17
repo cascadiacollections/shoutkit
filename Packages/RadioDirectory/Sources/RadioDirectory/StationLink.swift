@@ -186,15 +186,11 @@ public struct StationLink: Equatable, Sendable {
 
     /// Remote URLs arriving through a link must be https: a crafted deep link
     /// must not be able to point playback or artwork at cleartext or
-    /// local-scheme resources.
+    /// local-scheme resources. They must also meet the rule a favorites
+    /// backup restores by (``StreamPlaylists/stationURL(from:allowing:)``),
+    /// since a linked station can be saved as a favorite.
     private static func httpsURLValue(in items: [URLQueryItem], named name: String) -> URL? {
-        guard let url = value(in: items, named: name).flatMap(URL.init(string:)),
-              url.scheme?.caseInsensitiveCompare("https") == .orderedSame
-        else {
-            return nil
-        }
-
-        return url
+        value(in: items, named: name).flatMap { StreamPlaylists.stationURL(from: $0, allowing: ["https"]) }
     }
 
     private static func isHTTPSURL(_ url: URL) -> Bool {

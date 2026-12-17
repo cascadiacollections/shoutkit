@@ -80,6 +80,34 @@ func `drops stations without name or stream URL`() throws {
 }
 
 @Test
+func `drops stations whose stream URL a backup would refuse`() throws {
+    // Each is refused when a favorites backup is restored, so a station saved
+    // from one of these records could be played but not restored. The record
+    // is dropped like a nameless one; the rest of the list is kept.
+    let json = """
+    [
+        {"stationuuid": "a", "name": "Undecodable Punycode", "url": "https://xn--a.example/live"},
+        {"stationuuid": "b", "name": "Escaped Host", "url": "http://%41.example/live"},
+        {"stationuuid": "c", "name": "No Host", "url": "http:///live"},
+        {"stationuuid": "d", "name": "Other Scheme", "url": "ftp://stream.example.com/live"},
+        {"stationuuid": "e", "name": "Relative", "url": "stream.example.com/live"},
+        {"stationuuid": "f", "name": "Bad Resolved", "url": "https://x.example/f", "url_resolved": "http://"},
+        {"stationuuid": "g", "name": "Keeper", "url": "https://stream.example.com/g"},
+        {"stationuuid": "h", "name": "IDN Keeper", "url": "https://xn--bcher-kva.example/h"}
+    ]
+    """
+
+    let stations = try decodeStations(json).compactMap(RadioBrowserDirectoryClient.station(from:))
+
+    #expect(stations.map(\.name) == ["Keeper", "IDN Keeper"])
+    for station in stations {
+        let stream = try #require(station.preferredStreamURL)
+        #expect(StreamPlaylists.stationURL(from: stream.absoluteString) == stream)
+        #expect((try? CustomStation.streamURL(from: stream.absoluteString)) != nil)
+    }
+}
+
+@Test
 func `genre falls back to country then placeholder`() throws {
     let json = """
     [

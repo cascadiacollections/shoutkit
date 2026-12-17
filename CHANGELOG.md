@@ -100,6 +100,11 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   saved could make iOS quit ShoutKit. That save now finishes in the background,
   or waits until ShoutKit is open again if iOS will not allow it. Favorites,
   history, and stations already saved are unchanged.
+- **Directory stations and station links with a broken address are left out.** A
+  Radio-Browser station whose stream address was garbled (such as
+  `https://xn--a.example/`) was listed and could be saved as a favorite, but a backup
+  of that favorite would not restore. Those stations are now skipped, and a shared
+  station link drops such an address. The rest of the list is unchanged.
 - **Playlists and backups refuse the same broken addresses as "Add station by URL".** A
   station address whose internationalized host name was garbled (such as
   `https://xn--a.example/`) could be played from a playlist or restored from a backup,

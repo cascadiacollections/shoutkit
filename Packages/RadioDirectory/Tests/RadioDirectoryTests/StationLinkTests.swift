@@ -120,6 +120,25 @@ struct StationLinkTests {
         #expect(parsed?.station.artworkURL == nil)
     }
 
+    @Test(arguments: [
+        // A punycode label that does not decode, and a percent escape in the
+        // host (`%2541` is `%41` once the query is read): a favorites backup
+        // refuses both, so a station saved from the link would not restore.
+        "https://xn--a.example/live",
+        "https://%2541.example/live",
+        "https://",
+        "https:live.example/x",
+    ])
+    func `drops remote UR ls a backup would refuse`(remote: String) throws {
+        let url = try #require(URL(string: "holmdel://station?id=kexp&streamURL=\(remote)&artworkURL=\(remote)"))
+
+        let parsed = StationLink(url: url)
+
+        #expect(parsed?.station.id == "kexp")
+        #expect(parsed?.station.preferredStreamURL == nil)
+        #expect(parsed?.station.artworkURL == nil)
+    }
+
     @Test
     func `round trips handoff user info`() {
         let station = Station(

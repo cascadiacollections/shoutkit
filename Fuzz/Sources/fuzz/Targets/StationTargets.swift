@@ -134,7 +134,11 @@ let stationEmitTarget = FuzzTarget(
             (station.preferredStreamURL, parsed.station.preferredStreamURL),
             (station.artworkURL, parsed.station.artworkURL),
         ] {
-            guard let sent, sent.scheme?.lowercased() == "https" else { continue }
+            // A link parses only https URLs a backup would restore.
+            guard let sent, StreamPlaylists.stationURL(from: sent.absoluteString, allowing: ["https"]) != nil else {
+                require(received == nil, "\(quoted(sent?.absoluteString)) came back as \(quoted(received?.absoluteString))")
+                continue
+            }
             require(
                 received == sent,
                 "\(quoted(sent.absoluteString)) came back as \(quoted(received?.absoluteString))",

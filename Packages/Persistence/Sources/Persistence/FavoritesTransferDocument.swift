@@ -137,13 +137,10 @@ extension FavoritesTransferDocument.Favorite {
     ///
     /// `URLComponents` must read it too: that is how the add-station field
     /// reads an address, and some text `URL` takes it refuses (`http://1.` and
-    /// a U+FEFF, found by the `url-rules` fuzz target).
+    /// a U+FEFF, found by the `url-rules` fuzz target). The rule is shared
+    /// with Radio-Browser records and station links, so a favorite saved from
+    /// either restores from its backup.
     private static func isWebURL(_ text: String, allowing schemes: Set<String>) -> Bool {
-        guard let url = URL(string: text), let scheme = url.scheme?.lowercased(),
-              URLComponents(string: text) != nil
-        else {
-            return false
-        }
-        return schemes.contains(scheme) && StreamPlaylists.hasHost(url)
+        StreamPlaylists.stationURL(from: text, allowing: schemes) != nil
     }
 }

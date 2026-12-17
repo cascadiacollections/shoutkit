@@ -22,10 +22,13 @@ extension RadioBrowserDirectoryClient {
         }
 
         // `url_resolved` is the directly playable stream; fall back to `url`.
+        // The record is dropped, as a nameless one is, unless that address
+        // meets the rule a favorites backup restores by: a station saved
+        // from the directory must come back from its own backup.
         let rawStream = [dto.urlResolved, dto.url]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .first { $0.isEmpty == false }
-        guard let rawStream, let streamURL = URL(string: rawStream) else {
+        guard let rawStream, let streamURL = StreamPlaylists.stationURL(from: rawStream) else {
             return nil
         }
 
