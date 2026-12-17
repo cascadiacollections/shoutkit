@@ -66,6 +66,10 @@ public final class PlaybackController {
     /// for by opting in, not what a finished broadcast does on its own.
     @ObservationIgnored public var isStreamLoopingEnabledProvider: (@MainActor () -> Bool) = { false }
 
+    /// Network kind, host warmth, and the sink for time-to-first-audio samples
+    /// (``TimeToFirstAudioSample``). Read when each ``play(_:trigger:)`` starts.
+    @ObservationIgnored public var timeToFirstAudio = TimeToFirstAudioHooks()
+
     public var currentStation: Station? {
         activeStation
     }
@@ -110,7 +114,7 @@ public final class PlaybackController {
     /// entries), reused across reconnect attempts so a flaky stream doesn't
     /// re-run resolution (a `.pls` fetch + parse, a `byuuid` round-trip for a
     /// Radio-Browser station that lost its snapshot URL) on every backoff.
-    /// Cleared on a fresh ``play(_:)`` so a genuinely new choice always
+    /// Cleared on a fresh ``play(_:trigger:)`` so a genuinely new choice always
     /// re-resolves. See PlaybackController+Playlists.swift.
     @ObservationIgnored var streamCandidates: StreamCandidates?
     /// Reads a station URL that is a playlist. `nil` plays every URL as it is.
@@ -223,11 +227,15 @@ public final class PlaybackController {
     /// Failures surface through ``state`` as ``PlaybackState/failed(_:)``
     /// rather than being thrown.
     ///
-    /// - Parameter station: The station to play.
-    public func play(_ station: Station) {
+    /// - Parameters:
+    ///   - station: The station to play.
+    ///   - trigger: Where the request came from, for time to first audio.
+    public func play(_ station: Station, trigger: PlayTrigger = .tap) {
         reconnectAttempts = 0
         tapToAudioTrace?.cancel()
-        tapToAudioTrace = TapToAudioLatencyTrace(stationID: station.id)
+        tapToAudioTrace = TapToAudioLatencyTrace(
+            stationID: station.id, trigger: trigger, hooks: timeToFirstAudio, clock: clock,
+        )
         // A fresh choice always re-resolves; the cache exists only to spare
         // reconnect attempts from repeating resolution for the same station.
         streamCandidates = nil

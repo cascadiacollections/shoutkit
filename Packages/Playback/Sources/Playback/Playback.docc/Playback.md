@@ -65,3 +65,15 @@ made against the former, so an ``AudioOutput``-only conformance silently reports
 
 - ``SleepTimer``
 - ``StationConnectionPrewarmer``
+- ``PrewarmPolicy``
+- ``PrewarmTrigger``
+- ``PrewarmHostLedger``
+- ``NetworkPathProviding``
+- ``NetworkKind``
+
+### Time to First Audio
+
+- ``PlayTrigger``
+- ``TimeToFirstAudioSample``
+- ``TimeToFirstAudioBucket``
+- ``TimeToFirstAudioHooks``
