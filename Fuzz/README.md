@@ -76,7 +76,7 @@ package's own suite as well: that one runs on Apple platforms, and this one does
 | `playlist-scale` | `PlaylistParsers`, `StreamPlaylists` | Any input repeated to 64 KiB parses in under 4 s: no pattern costs more than linear time. |
 | `custom-station` | `CustomStation` | Typed text (the first line) becomes a URL that plays, stores and re-parses the same, with a name; a playlist it names, served as the rest, saves a playable stream. |
 | `log-label` | `URL.playbackLogLabel` | A log line names a host and port, an IPv6 host in brackets; a secret planted in the user, password, path, query or fragment never shows. |
-| `url-rules` | `StreamPlaylists`, `CustomStation`, `FavoritesTransferDocument`, `playbackLogLabel` | One address through each rule that reads it: a playable playlist entry is also a backup's stream and an address the add-station field takes, and a backup keeps a stream exactly when that field would take it. |
+| `url-rules` | `StreamPlaylists`, `CustomStation`, `FavoritesTransferDocument`, `playbackLogLabel` | One address through each rule that reads it: a playable playlist entry is also a backup's stream and an address the add-station field takes; what a backup keeps the field takes, and what the field saves a backup keeps. |
 | `station-link` | `StationLink(url:)` | Only https is accepted from a link; a parsed link reads back the same. |
 | `station-emit` | `StationLink`, Handoff, tags CSV | Any `Station` survives the links and payloads the app builds from it. |
 | `station-text` | `StationNameFormatter`, `StationSearchFilters`, `RadioBrowserGeoFilter` | Names come out tidy; filters take any text. |

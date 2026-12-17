@@ -45,15 +45,22 @@ let urlRulesTarget = FuzzTarget(
             )
         }
 
-        // A backup keeps a stream URL exactly when the add-station field
-        // would take the same text (FavoritesTransferDocument, #329).
+        // What a backup keeps, the add-station field takes; and what the
+        // field saves, a backup of it keeps (FavoritesTransferDocument,
+        // #329). Not the reverse of the first: the field escapes what `URL`
+        // refuses or reads another way (a control character, a second `@`),
+        // and a backup stores its text as it is, so it refuses that text.
         let lowered = trimmed.lowercased()
         guard lowered.hasPrefix("http://") || lowered.hasPrefix("https://") else { continue }
         let typed = try? CustomStation.streamURL(from: trimmed)
-        let kept = backupKeepsStream(trimmed)
-        require(
-            kept == (typed != nil),
-            "backup \(kept ? "keeps" : "drops") \(quoted(trimmed)), the field reads \(quoted(typed?.absoluteString))",
-        )
+        if backupKeepsStream(trimmed) {
+            require(typed != nil, "a backup keeps \(quoted(trimmed)), which the field refuses")
+        }
+        if let typed {
+            require(
+                backupKeepsStream(typed.absoluteString),
+                "a backup drops \(quoted(typed.absoluteString)), which the field saved from \(quoted(trimmed))",
+            )
+        }
     }
 }
