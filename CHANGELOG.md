@@ -97,7 +97,7 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 ### Fixed
 - **Playlists and backups refuse the same broken addresses as "Add station by URL".** A
   station address whose internationalized host name was garbled (such as
-  `https://xn--a.example/`) could be played from a playlist or restored from a backup,
+  `https://xn--a.example/`), or held a full-width `／` that turns into a `/`, could be played from a playlist or restored from a backup,
   but not added by hand. It is now skipped everywhere, so the next server in a playlist
   is tried instead.
 - **Station links keep their tags.** A shared station link whose first tag was an

@@ -102,8 +102,23 @@ public enum StreamPlaylists {
     /// playlist entry or a backed-up favorite on such a host could not be
     /// added by hand. shoutkit-android#391 drops the same entries, because
     /// OkHttp refuses them too.
+    ///
+    /// It also refuses a host that IDNA maps into a URL delimiter: U+FF0F
+    /// becomes `/`, so `https://radio／example/` reports the host
+    /// `radio/example` and is written `https://radio/example/`, whose host is
+    /// `radio`. The add-station field, Android and browsers refuse those.
     public static func hasHost(_ url: URL) -> Bool {
-        url.host()?.isEmpty == false && URLComponents(url: url, resolvingAgainstBaseURL: true)?.host?.isEmpty == false
+        guard url.host()?.isEmpty == false,
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
+              components.host?.isEmpty == false
+        else {
+            return false
+        }
+        let isIPLiteral = components.encodedHost?.hasPrefix("[") == true
+        let host = url.host(percentEncoded: false) ?? ""
+        return host.unicodeScalars.contains { scalar in
+            "/?#@\\".unicodeScalars.contains(scalar) || (scalar == ":" && isIPLiteral == false)
+        } == false
     }
 
     /// One entry as an absolute stream URL, or `nil`.
@@ -126,10 +141,12 @@ public enum StreamPlaylists {
         } else {
             nil
         }
+        // The host is asked of this first reading too: one that IDNA maps
+        // into a delimiter reads back as a different, valid host.
+        guard let absolute = url.flatMap({ hasHost($0) ? $0.absoluteString : nil }) else { return nil }
         // Read back from its own text, so what is returned is what a later
         // `URL(string:)` (a saved favorite, a deep link) will see.
-        guard let absolute = url?.absoluteString,
-              absolute.utf16.count <= maximumEntryLength, isSafe(absolute),
+        guard absolute.utf16.count <= maximumEntryLength, isSafe(absolute),
               let resolved = URL(string: absolute), isPlayableStreamURL(resolved)
         else {
             return nil

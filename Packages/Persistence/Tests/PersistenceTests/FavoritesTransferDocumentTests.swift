@@ -36,6 +36,8 @@ struct FavoritesTransferDocumentTests {
         "not a url",
         // Punycode that does not decode: the add-station field refuses it.
         "https://xn--a.example/live",
+        // U+FF0F, which IDNA maps to `/`: the URL's text names the host `radio`.
+        "https://radio\u{FF0F}example/live",
     ])
     func `a favorite whose stream could not play is not imported`(stream: String) throws {
         let data = backup([favorite(id: "bad", stream: stream), favorite(id: "good", sortIndex: 1)])
