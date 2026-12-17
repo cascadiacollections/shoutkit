@@ -327,6 +327,15 @@ func `refuses a host that maps into a URL delimiter`(entry: String) throws {
     #expect(throws: CustomStation.InputError.invalidURL) { try CustomStation.streamURL(from: entry) }
 }
 
+/// Also from `url-rules`: the field wrote this as `http://xn--i%6b-qwc`,
+/// which a backup refused.
+@Test
+func `refuses a percent escape in a host name, but not in an IPv6 zone`() {
+    #expect(entryURL("http://\u{130}%6B/live") == nil)
+    #expect(throws: CustomStation.InputError.invalidURL) { try CustomStation.streamURL(from: "http://\u{130}%6B/live") }
+    #expect(entryURL("http://[fe80::1%25en0]:8000/live") != nil)
+}
+
 @Test(arguments: [
     "https://xn--bcher-kva.example/live.mp3",
     "https://XN--BCHER-KVA.example/live.mp3",

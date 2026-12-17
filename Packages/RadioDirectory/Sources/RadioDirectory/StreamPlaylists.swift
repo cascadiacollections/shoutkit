@@ -106,15 +106,19 @@ public enum StreamPlaylists {
     /// It also refuses a host that IDNA maps into a URL delimiter: U+FF0F
     /// becomes `/`, so `https://radio／example/` reports the host
     /// `radio/example` and is written `https://radio/example/`, whose host is
-    /// `radio`. The add-station field, Android and browsers refuse those.
+    /// `radio`. Android and browsers refuse those. A percent escape in a
+    /// host name (`%40`, or one IDNA folds into punycode) is refused for the
+    /// same reason; only an IPv6 zone (`%25en0`) may have one.
     public static func hasHost(_ url: URL) -> Bool {
         guard url.host()?.isEmpty == false,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
-              components.host?.isEmpty == false
+              components.host?.isEmpty == false,
+              let encodedHost = components.encodedHost
         else {
             return false
         }
-        let isIPLiteral = components.encodedHost?.hasPrefix("[") == true
+        let isIPLiteral = encodedHost.hasPrefix("[")
+        guard isIPLiteral || encodedHost.contains("%") == false else { return false }
         let host = url.host(percentEncoded: false) ?? ""
         return host.unicodeScalars.contains { scalar in
             "/?#@\\".unicodeScalars.contains(scalar) || (scalar == ":" && isIPLiteral == false)
