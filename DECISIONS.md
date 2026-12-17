@@ -1,5 +1,17 @@
 # Decisions
 
+## 2026-12-16 (fuzz round 2: backups, SHOUTcast, genres, redaction, playlist round trips)
+
+`Fuzz/` was compared with every parser that reads input the app does not control. Playlists (all four formats, nested resolution), ICY headers and metadata blocks, Radio-Browser, links, the widget files and the discovery snapshot already had targets. Five were added; three found bugs.
+
+**A favorites backup gets the rules of the app's other doors.** `importFavoritesJSONData` stored any `streamURL` and `artworkURL` string, so a backup from someone else could put a `file:`, `javascript:` or host-less URL into the library, and iCloud synced it everywhere. The pure part of the import moved to `FavoritesTransferDocument.importableFavorites(from:)` (no SwiftData, so `Fuzz/` and Linux can run it): a stream URL must be http or https with a host (as `CustomStation.streamURL(from:)` accepts; credentials stay allowed, since a station added by URL may carry them and its own backup must restore), and a favorite whose stream breaks that is left out; artwork that is not https is dropped and the favorite kept (directory mappings never produce http artwork, and ATS blocks it); a blank ID or name is left out, names are trimmed, and a blank URL field means no URL. Order and first-ID-wins are unchanged. `FavoritesImportResult` did not gain a count for what was left out: the message still says how many were added. Android's import got the URL scheme rule in shoutkit-android#365.
+
+**A genre's name is its identity, so each is listed once.** Radio-Browser tags `rock` and `Rock ` both capitalize to `Rock`, and two `Genre`s with one `id` in the genre strip's `ForEach` is undefined. The first, which has more stations, is kept. The SHOUTcast parser now does what the Radio-Browser mapping already did: IDs and genre names trimmed and blank ones dropped, each station ID and genre name once, counts below zero read as none, a bitrate of zero as unknown. SHOUTcast is used only with a developer key.
+
+**Not bugs.** `URL.playbackLogLabel` leaked nothing in 7M runs with secrets planted in the user, password, path, query and fragment, and on any text read alone or as a relative entry under a base with a token. Every playlist's entries, written out as PLS, M3U, XSPF and ASX with hostile titles beside them, read back the same (1M runs), except that an ASX `<ref>` whose escaped `href` is longer than the 2000-character attribute window is skipped; entries may be 2000 characters, so one near that limit survives M3U, PLS and XSPF but not ASX. That window is the extension's and was kept. Each input repeated to 64 KiB parsed within the time limit (21k runs), so no quadratic pattern was found. About 4.5 minutes per target, on Linux.
+
+**SHOUTcast XML is fuzzed through generated, well-formed documents.** Foundation's `XMLParser` on Linux traps on some malformed ones, which is why the target was missing; the attribute values are the input, escaped. Malformed SHOUTcast XML (entity expansion, deep nesting) still runs only through Apple's parser, which never resolves external entities by default.
+
 ## 2026-12-16 (sibling bug round: stalls, tokens, strict metaint, errors on return)
 
 Checked against shoutkit-browser-extension#290, bauhaus-tv#11 and podr#232.

@@ -73,8 +73,14 @@ let playlistRoundTripTarget = FuzzTarget(
     for format in PlaylistFormat.allCases {
         let written = writePlaylist(entries.urls, titles: titles, as: format)
         let again = StreamPlaylists.entries(in: written, base: base)
+        // An ASX tag is read only when its attributes fit the extension's
+        // window (`maximumASXAttributes`, DECISIONS.md 2026-12-16), which an
+        // entry near the 2000-character limit, escaped and quoted, can pass.
+        let expected = format != .asx ? entries.urls : entries.urls.filter { url in
+            "href=\"\(xmlEscaped(url.absoluteString))\"/".unicodeScalars.count <= PlaylistParsers.maximumASXAttributes
+        }
         require(
-            again.urls == entries.urls,
+            again.urls == expected,
             "\(format) wrote \(entries.urls.map(\.absoluteString)) and read back \(again.urls.map(\.absoluteString))"
                 + " (from \(quoted(body)))",
         )
@@ -108,8 +114,9 @@ let playlistScaleTarget = FuzzTarget(
     while body.utf8.count * 2 <= limit {
         body += body
     }
-    // The fuzzer's coverage counters slow every branch; the package's own
-    // test asks for 500 ms without them.
+    // The fuzzer's coverage counters slow every branch, and CI runs four
+    // targets on a small machine; the package's own test asks for 500 ms
+    // without either. A pattern that is quadratic in 64 KiB takes far longer.
     let seconds = slowestRead(of: body)
-    require(seconds < 2, "\(seconds) s for \(body.utf8.count) bytes of \(quoted(String(unit.prefix(200))))")
+    require(seconds < 4, "\(seconds) s for \(body.utf8.count) bytes of \(quoted(String(unit.prefix(200))))")
 }
