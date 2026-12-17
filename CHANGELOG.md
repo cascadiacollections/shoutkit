@@ -60,6 +60,9 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   tinted and clear Home Screens and on the Mac desktop.
 
 ### Changed
+- **Siri's get-ready step spends less.** Before Siri plays a station, ShoutKit warms the
+  connection to it. It no longer does this in Low Data Mode (it already skipped it in
+  Low Power Mode), and it connects to the same server at most once a minute.
 - **Less battery use while a station plays with the screen on.** The small moving bars
   on the playing station's artwork no longer take processor time to animate.
 - **Now Playing is easier on the battery.** The level meter under the artwork moves

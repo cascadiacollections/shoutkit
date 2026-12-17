@@ -68,6 +68,7 @@ enum AppDependencies {
         let directory = registerProductionDirectory(directoryServices)
         let controller = PlaybackController(directory: directory)
         let stationConnectionPrewarmer = StationConnectionPrewarmer()
+        configureTimeToFirstAudio(for: controller, prewarmer: stationConnectionPrewarmer)
 
         // A no-op on engines that don't support an equalizer (see
         // `RadioPlaybackEngine.supportsEqualizer`), and safe at `.normal`.

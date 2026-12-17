@@ -14,7 +14,7 @@ import RadioDirectory
 extension PlaybackController {
     /// Starts (or restarts) the stream for `station` without treating it as a
     /// new listening choice: `onStationPlayed` (recents logging, play
-    /// reporting) fires only from ``play(_:)``, so internal restarts — resume
+    /// reporting) fires only from ``play(_:trigger:)``, so internal restarts — resume
     /// after the paused-release teardown, retry after a failure — don't
     /// double-log or double-report.
     func startPlayback(of station: Station, isReconnect: Bool = false) {

@@ -205,7 +205,7 @@ struct RootView: View {
         case .paused, .failed:
             playback.resume()
         case .idle:
-            playback.play(link.station)
+            playback.play(link.station, trigger: .link)
         }
     }
 

@@ -14,7 +14,7 @@ is quiet by design and worth recognising:
 
 - the app compiles and links,
 - it launches,
-- ``PlaybackController/play(_:)`` moves ``PlaybackState`` to `.loading`,
+- ``PlaybackController/play(_:trigger:)`` moves ``PlaybackState`` to `.loading`,
 - and it stays there. No audio, no error, no timeout.
 
 There is no build-time error because the container always resolves to *something*; that is what
