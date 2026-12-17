@@ -175,6 +175,12 @@ struct PlaybackPlaylistTests {
         #expect(try #require(URL(string: "file:///live.mp3")).playbackLogLabel == "(no host)")
     }
 
+    @Test func `an IPv6 host keeps its brackets in a log line`() throws {
+        #expect(try #require(URL(string: "http://[2001:db8::1]:8000/live")).playbackLogLabel == "[2001:db8::1]:8000")
+        #expect(try #require(URL(string: "http://[2001:db8::1]/live")).playbackLogLabel == "[2001:db8::1]")
+        #expect(try #require(URL(string: "http://[::1]:8000/live?token=secret")).playbackLogLabel == "[::1]:8000")
+    }
+
     @Test func `without a resolver a playlist URL is played as it is`() async {
         let source = CannedPlaylists([playlistLink: body(somaFM)])
         let output = FakeAudioOutput()

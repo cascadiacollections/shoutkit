@@ -75,7 +75,7 @@ public struct Station: Codable, Equatable, Hashable, Identifiable, Sendable {
         let parsed = csv?
             .unicodeScalars
             .split(separator: ",")
-            .map { String(String.UnicodeScalarView($0)).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .map { String(String.UnicodeScalarView($0)).trimmingCharacters(in: .stationTextPadding) }
             .filter { $0.isEmpty == false }
         // Keep `nil` for empty/absent tags so optional fields stay omitted when encoded.
         return parsed?.isEmpty == true ? nil : parsed
@@ -85,11 +85,20 @@ public struct Station: Codable, Equatable, Hashable, Identifiable, Sendable {
     public static func tagsCSV(from tags: [String]?) -> String? {
         guard let tags else { return nil }
         let normalized = tags
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .map { $0.trimmingCharacters(in: .stationTextPadding) }
             .filter { $0.isEmpty == false }
         guard !normalized.isEmpty else { return nil }
         return normalized.joined(separator: ",")
     }
+}
+
+extension CharacterSet {
+    /// White space, line breaks and U+FEFF, the byte-order mark, which is
+    /// invisible. Foundation on Linux drops a BOM at the start of a
+    /// percent-decoded value, so a tag or link value that began with one read
+    /// back from a `holmdel://` link without it (found by the `station-link`
+    /// fuzz target); trimming it here makes the round trip not depend on that.
+    static let stationTextPadding = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}"))
 }
 
 extension Station.ID: Codable {
