@@ -37,8 +37,8 @@ jobs:
   fuzz:
     name: Fuzz
     runs-on: ubuntu-latest
-    # 18 targets, four at a time, three minutes each is about a quarter of an
-    # hour; the rest is the build and room for a manual run asked to go longer.
+    # 25 targets, four at a time, three minutes each is about 20 minutes; the
+    # rest is the build and room for a manual run asked to go longer.
     timeout-minutes: 90
     container:
       # Keep in step with the `fuzz-replay` job in ci.yml.

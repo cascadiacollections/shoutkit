@@ -44,6 +44,8 @@ let radioBrowserTarget = FuzzTarget(
 
     blocking {
         if let genres = try? await client.genres() {
+            // A genre's name is its identity in the genre strip.
+            require(Set(genres.map(\.name)).count == genres.count, "radio-browser: the same genre twice")
             for genre in genres {
                 require(
                     genre.name.isEmpty == false

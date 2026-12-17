@@ -128,3 +128,55 @@ func `skips a station whose name cleans up to nothing`() throws {
 
     #expect(stations.map(\.name) == ["Midnight Jazz"])
 }
+
+// Found by the fuzz target `shoutcast-xml`: the directory's attribute values
+// reached the station list as they came.
+
+@Test
+func `a SHOUTcast station with a blank ID is dropped, and an ID is listed once`() throws {
+    let xml = """
+    <stationlist>
+        <station name="No ID" id="" />
+        <station name="Blank ID" id=" &#9;" />
+        <station name="First" id=" 77 " lc="3" />
+        <station name="Second" id="77" lc="5" />
+    </stationlist>
+    """
+
+    let stations = try ShoutcastXMLParser.parseStations(from: Data(xml.utf8))
+
+    #expect(stations.map(\.id) == ["77"])
+    #expect(stations.map(\.name) == ["First"])
+}
+
+@Test
+func `a SHOUTcast count below zero is no count, and a zero bitrate is unknown`() throws {
+    let xml = """
+    <stationlist>
+        <station name="Negative" id="1" lc="-5" br="-128" />
+        <station name="Zero" id="2" lc="0" br="0" />
+        <station name="Fallback" id="3" lc="-1" listeners="12" br=" 64 " />
+    </stationlist>
+    """
+
+    let stations = try ShoutcastXMLParser.parseStations(from: Data(xml.utf8))
+
+    #expect(stations.map(\.listenerCount) == [0, 0, 12])
+    #expect(stations.map(\.bitrate) == [nil, nil, 64])
+}
+
+@Test
+func `SHOUTcast genre names are trimmed, blank ones dropped, and each listed once`() throws {
+    let xml = """
+    <genrelist>
+        <genre name=" Jazz " count="12" />
+        <genre name="&#9;" count="3" />
+        <genre name="Jazz" count="4" />
+        <genre name="Talk" count="-2" />
+    </genrelist>
+    """
+
+    let genres = try ShoutcastXMLParser.parseGenres(from: Data(xml.utf8))
+
+    #expect(genres == [Genre(name: "Jazz", stationCount: 12), Genre(name: "Talk", stationCount: nil)])
+}

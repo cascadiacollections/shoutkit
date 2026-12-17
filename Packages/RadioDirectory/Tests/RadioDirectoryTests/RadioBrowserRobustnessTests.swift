@@ -82,6 +82,18 @@ struct RadioBrowserRobustnessTests {
         #expect(genres.first?.stationCount == nil)
     }
 
+    @Test func `tags that read the same once capitalized are one genre`() async throws {
+        // Found by the fuzz target `radio-browser`: two genres with one name
+        // are two rows with one identity in the genre strip.
+        let body = #"[{"name": "rock", "stationcount": 9}, {"name": "Rock ", "stationcount": 4}, {"name": "jazz"}]"#
+        let transport = MirrorTransport([Data(body.utf8)])
+
+        let genres = try await client(transport).genres()
+
+        #expect(genres.map(\.name) == ["Rock", "Jazz"])
+        #expect(genres.first?.stationCount == 9)
+    }
+
     @Test(arguments: [
         "<!DOCTYPE html><html><body>502 Bad Gateway</body></html>",
         "",
