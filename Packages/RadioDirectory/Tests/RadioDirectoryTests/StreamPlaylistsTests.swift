@@ -319,6 +319,7 @@ func `refuses a host whose punycode does not decode`(entry: String) throws {
     "https://radio\u{FF0F}example/live",
     "https://user\u{FF20}radio.example/live",
     "https://radio\u{2100}example/live",
+    "https://radio%40.example/live",
 ])
 func `refuses a host that maps into a URL delimiter`(entry: String) throws {
     #expect(entryURL(entry) == nil)

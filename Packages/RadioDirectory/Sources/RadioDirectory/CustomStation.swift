@@ -53,10 +53,9 @@ public enum CustomStation {
         }
         guard scheme == "http" || scheme == "https" else { throw .unsupportedScheme }
         // Asked of the URL as well as the components: for `[]` the components
-        // report a host of `[]`, and the URL they build has none.
-        guard let host = components.host, host.isEmpty == false,
-              let url = components.url, url.host()?.isEmpty == false
-        else {
+        // report a host of `[]`, and the URL they build has none. The rule is
+        // the one playlists and backups use, so all three take the same hosts.
+        guard components.host?.isEmpty == false, let url = components.url, StreamPlaylists.hasHost(url) else {
             throw .invalidURL
         }
         return url
