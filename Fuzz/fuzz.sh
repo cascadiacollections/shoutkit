@@ -27,6 +27,20 @@ build() {
     binary="$(swift build -c release ${SWIFT_BUILD_ARGS:-} --show-bin-path)/fuzz"
 }
 
+# The dictionary for a target: tokens libFuzzer splices into inputs, so a
+# mutation can reach `File1=`, `xn--` or `"stationuuid":` without guessing it
+# byte by byte. Targets that read their input as numbers have none.
+dictionary_for() {
+    case "$1" in
+    playlist*) echo Dictionaries/playlist.dict ;;
+    custom-station | station-link | station-emit | log-label | url-rules) echo Dictionaries/url.dict ;;
+    icy-*) echo Dictionaries/icy.dict ;;
+    radio-browser | favorites-backup | discovery-snapshot | widget-snapshot | album-art | diagnostics)
+        echo Dictionaries/json.dict
+        ;;
+    esac
+}
+
 # Fuzzes one target for `seconds`, starting from the committed inputs plus
 # whatever earlier runs found. Non-zero when it crashes or a property fails.
 fuzz_one() {
@@ -47,8 +61,11 @@ fuzz_one() {
         fi
     fi
 
-    local status=0
-    FUZZ_TARGET="$target" "$binary" "$found" "Corpus/$target" \
+    local status=0 dictionary=()
+    if [[ -n "$(dictionary_for "$target")" ]]; then
+        dictionary=(-dict="$(dictionary_for "$target")")
+    fi
+    FUZZ_TARGET="$target" "$binary" "$found" "Corpus/$target" "${dictionary[@]}" \
         -max_total_time="$seconds" -timeout=10 -rss_limit_mb=2048 -max_len=4096 \
         -artifact_prefix="$crashes/" -print_final_stats=1 >"$log" 2>&1 || status=$?
 

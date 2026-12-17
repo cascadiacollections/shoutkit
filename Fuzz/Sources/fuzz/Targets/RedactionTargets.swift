@@ -36,6 +36,11 @@ let logLabelTarget = FuzzTarget(
             label.lowercased().contains(secretMarker) == false,
             "label \(quoted(label)) leaks the base's query for \(quoted(url.absoluteString))",
         )
+        // `::1:8000` could be an address and a port or an address alone.
+        require(
+            url.host()?.contains(":") != true || label.hasPrefix("["),
+            "IPv6 label \(quoted(label)) for \(quoted(url.absoluteString))",
+        )
     }
 
     // A URL with a secret in every part but the host and port.

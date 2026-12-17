@@ -89,9 +89,45 @@ public enum StreamPlaylists {
     }
 
     /// Whether `url` may be handed to the player: http(s), a host, and no credentials.
+    ///
+    /// The credentials are read percent-encoded: decoded, a user or password
+    /// that is not UTF-8 once decoded (`user:pw%90@host`) reads as `nil`, and
+    /// passed for none (found by the `url-rules` fuzz target).
     public static func isPlayableStreamURL(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
-        return url.host()?.isEmpty == false && (url.user ?? "").isEmpty && (url.password ?? "").isEmpty
+        return hasHost(url) && (url.user(percentEncoded: true) ?? "").isEmpty
+            && (url.password(percentEncoded: true) ?? "").isEmpty
+    }
+
+    /// Whether `url` names a host that both `URL` and `URLComponents` read.
+    ///
+    /// They disagree on a punycode label that does not decode (`xn--`,
+    /// `xn--a.example`): `URL` keeps it as written, `URLComponents` has no
+    /// host, and the add-station field (``CustomStation``) refuses it. So a
+    /// playlist entry or a backed-up favorite on such a host could not be
+    /// added by hand. shoutkit-android#391 drops the same entries, because
+    /// OkHttp refuses them too.
+    ///
+    /// It also refuses a host that IDNA maps into a URL delimiter: U+FF0F
+    /// becomes `/`, so `https://radio／example/` reports the host
+    /// `radio/example` and is written `https://radio/example/`, whose host is
+    /// `radio`. Android and browsers refuse those. A percent escape in a
+    /// host name (`%40`, or one IDNA folds into punycode) is refused for the
+    /// same reason; only an IPv6 zone (`%25en0`) may have one.
+    public static func hasHost(_ url: URL) -> Bool {
+        guard url.host()?.isEmpty == false,
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
+              components.host?.isEmpty == false,
+              let encodedHost = components.encodedHost
+        else {
+            return false
+        }
+        let isIPLiteral = encodedHost.hasPrefix("[")
+        guard isIPLiteral || encodedHost.contains("%") == false else { return false }
+        let host = url.host(percentEncoded: false) ?? ""
+        return host.unicodeScalars.contains { scalar in
+            "/?#@\\".unicodeScalars.contains(scalar) || (scalar == ":" && isIPLiteral == false)
+        } == false
     }
 
     /// One entry as an absolute stream URL, or `nil`.
@@ -114,10 +150,12 @@ public enum StreamPlaylists {
         } else {
             nil
         }
+        // The host is asked of this first reading too: one that IDNA maps
+        // into a delimiter reads back as a different, valid host.
+        guard let absolute = url.flatMap({ hasHost($0) ? $0.absoluteString : nil }) else { return nil }
         // Read back from its own text, so what is returned is what a later
         // `URL(string:)` (a saved favorite, a deep link) will see.
-        guard let absolute = url?.absoluteString,
-              absolute.utf16.count <= maximumEntryLength, isSafe(absolute),
+        guard absolute.utf16.count <= maximumEntryLength, isSafe(absolute),
               let resolved = URL(string: absolute), isPlayableStreamURL(resolved)
         else {
             return nil
