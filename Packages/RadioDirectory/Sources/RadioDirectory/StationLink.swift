@@ -181,7 +181,7 @@ public struct StationLink: Equatable, Sendable {
             return nil
         }
 
-        return value.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        return value.trimmingCharacters(in: .stationTextPadding).nilIfEmpty
     }
 
     /// Remote URLs arriving through a link must be https: a crafted deep link

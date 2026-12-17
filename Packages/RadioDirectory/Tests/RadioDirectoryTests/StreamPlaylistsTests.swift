@@ -298,3 +298,27 @@ func `an HTML error page yields nothing`() throws {
     #expect(try entries("<html><body>404 Not Found</body></html>").isEmpty)
     #expect(try entries("<!DOCTYPE html>\n<html>\n<body>Not found</body>\n</html>\nerror\n").isEmpty)
 }
+
+// MARK: - Hosts (shoutkit-android#391)
+
+@Test(arguments: [
+    "https://xn--/live.mp3",
+    "https://xn--a.example/live.mp3",
+    "http://radio.xn--/stream",
+])
+func `refuses a host whose punycode does not decode`(entry: String) throws {
+    #expect(entryURL(entry) == nil)
+    #expect(try StreamPlaylists.isPlayableStreamURL(url(entry)) == false)
+    // The add-station field already refused it.
+    #expect(throws: CustomStation.InputError.invalidURL) { try CustomStation.streamURL(from: entry) }
+}
+
+@Test(arguments: [
+    "https://xn--bcher-kva.example/live.mp3",
+    "https://XN--BCHER-KVA.example/live.mp3",
+    "http://[2001:db8::1]:8000/live",
+])
+func `keeps punycode that decodes and IPv6 hosts`(entry: String) throws {
+    #expect(entryURL(entry) == entry)
+    #expect(try CustomStation.streamURL(from: entry) == url(entry))
+}

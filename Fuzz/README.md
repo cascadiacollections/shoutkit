@@ -70,12 +70,13 @@ package's own suite as well: that one runs on Apple platforms, and this one does
 | `icy-stream` | `ICYMetadataDemuxer.process` | Same audio and metadata however the stream is cut, and equal to a reference demuxer. |
 | `icy-headers` | `ICYInBodyHeaders` | No byte is lost or changed around an in-body `ICY 200 OK` header. |
 | `playlist` | `PlaylistParser` | A playlist body yields an http(s) URL with a host, or nothing. |
-| `playlist-entries` | `PlaylistParsers`, `StreamPlaylists` | PLS, M3U, XSPF and ASX bodies yield only playable, credential-free, unique entries; a BOM changes nothing. |
+| `playlist-entries` | `PlaylistParsers`, `StreamPlaylists` | PLS, M3U, XSPF and ASX bodies yield only playable, credential-free, unique entries that read back as the same text; a BOM changes nothing. |
 | `playlist-resolve` | `PlaylistResolver` | Nested playlists on a network the input controls: at most five streams, all playable. |
 | `playlist-roundtrip` | `StreamPlaylists`, `PlaylistParsers` | A playlist's entries, written out in each of the four formats beside any titles, read back the same. |
 | `playlist-scale` | `PlaylistParsers`, `StreamPlaylists` | Any input repeated to 64 KiB parses in under 4 s: no pattern costs more than linear time. |
-| `custom-station` | `CustomStation` | Typed text becomes a URL that plays, stores and re-parses the same, with a name. |
-| `log-label` | `URL.playbackLogLabel` | A log line names a host and port; a secret planted in the user, password, path, query or fragment never shows. |
+| `custom-station` | `CustomStation` | Typed text (the first line) becomes a URL that plays, stores and re-parses the same, with a name; a playlist it names, served as the rest, saves a playable stream. |
+| `log-label` | `URL.playbackLogLabel` | A log line names a host and port, an IPv6 host in brackets; a secret planted in the user, password, path, query or fragment never shows. |
+| `url-rules` | `StreamPlaylists`, `CustomStation`, `FavoritesTransferDocument`, `playbackLogLabel` | One address through each rule that reads it: a playable playlist entry is also a backup's stream and an address the add-station field takes, and a backup keeps a stream exactly when that field would take it. |
 | `station-link` | `StationLink(url:)` | Only https is accepted from a link; a parsed link reads back the same. |
 | `station-emit` | `StationLink`, Handoff, tags CSV | Any `Station` survives the links and payloads the app builds from it. |
 | `station-text` | `StationNameFormatter`, `StationSearchFilters`, `RadioBrowserGeoFilter` | Names come out tidy; filters take any text. |
@@ -94,6 +95,10 @@ Inputs are plain bytes. Most targets read them as the text or the file they stan
 so a seed in `Corpus/` is a file you can open. A few read one or more leading bytes as
 numbers first (`icy-stream`: the metadata interval; `station-emit`: flags and three
 integers; `teaser-state` and `audio-levels`: all of it).
+
+`Dictionaries/` holds the tokens libFuzzer splices into inputs (playlist keys and
+tags, URL syntax with IDN, punycode and IPv6 hosts, ICY fields, JSON keys and extreme
+numbers); `fuzz.sh` picks one per target in `dictionary_for`.
 
 ## How it is built
 

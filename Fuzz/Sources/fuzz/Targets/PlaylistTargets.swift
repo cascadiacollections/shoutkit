@@ -16,6 +16,20 @@ private func requirePlayable(_ url: URL, from body: String, line: UInt = #line) 
         "unsafe character in \(quoted(text)) from \(quoted(body))",
         line: line,
     )
+    // The player, a saved favorite and a deep link all get this text parsed
+    // again. shoutkit-android#391: OkHttp printed a non-ASCII host as
+    // punycode it then refused, so an entry could not be opened.
+    let again = URL(string: text)
+    require(
+        again.map(StreamPlaylists.isPlayableStreamURL) == true,
+        "\(quoted(text)) does not parse again as playable, from \(quoted(body))",
+        line: line,
+    )
+    require(
+        again?.absoluteString == text,
+        "\(quoted(text)) reads back as \(quoted(again?.absoluteString)), from \(quoted(body))",
+        line: line,
+    )
 }
 
 /// A playlist body in any of the four formats, as a station URL returns it.

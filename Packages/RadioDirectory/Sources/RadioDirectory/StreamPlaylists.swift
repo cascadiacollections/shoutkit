@@ -91,7 +91,19 @@ public enum StreamPlaylists {
     /// Whether `url` may be handed to the player: http(s), a host, and no credentials.
     public static func isPlayableStreamURL(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
-        return url.host()?.isEmpty == false && (url.user ?? "").isEmpty && (url.password ?? "").isEmpty
+        return hasHost(url) && (url.user ?? "").isEmpty && (url.password ?? "").isEmpty
+    }
+
+    /// Whether `url` names a host that both `URL` and `URLComponents` read.
+    ///
+    /// They disagree on a punycode label that does not decode (`xn--`,
+    /// `xn--a.example`): `URL` keeps it as written, `URLComponents` has no
+    /// host, and the add-station field (``CustomStation``) refuses it. So a
+    /// playlist entry or a backed-up favorite on such a host could not be
+    /// added by hand. shoutkit-android#391 drops the same entries, because
+    /// OkHttp refuses them too.
+    public static func hasHost(_ url: URL) -> Bool {
+        url.host()?.isEmpty == false && URLComponents(url: url, resolvingAgainstBaseURL: true)?.host?.isEmpty == false
     }
 
     /// One entry as an absolute stream URL, or `nil`.

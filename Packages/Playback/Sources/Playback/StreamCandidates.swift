@@ -80,8 +80,13 @@ extension URL {
     /// in sysdiagnoses and Console captures. The rest of Playback already logs
     /// hosts only (`TapToAudioLatencyTrace`); shoutkit-browser-extension#290
     /// had the same leak through a saved URL.
+    ///
+    /// An IPv6 address keeps its brackets, as shoutkit-android's
+    /// `LogRedaction` writes it: `::1:8000` could be either address and port
+    /// or an address alone.
     var playbackLogLabel: String {
         guard let host = host(), host.isEmpty == false else { return "(no host)" }
-        return port.map { "\(host):\($0)" } ?? host
+        let named = host.contains(":") ? "[\(host)]" : host
+        return port.map { "\(named):\($0)" } ?? named
     }
 }

@@ -32,6 +32,7 @@ let allTargets: [FuzzTarget] = [
     stationLinkTarget,
     stationTextTarget,
     teaserStateTarget,
+    urlRulesTarget,
     widgetSnapshotTarget,
 ]
 

@@ -27,6 +27,21 @@ struct StationLinkTests {
         #expect(parsed == link)
     }
 
+    /// Found by the `station-link` fuzz target: a tag that was only a
+    /// byte-order mark was kept, written first in the link's `tags`, and
+    /// lost when Foundation dropped the BOM decoding it.
+    @Test
+    func `a byte-order mark is padding in tags and values`() throws {
+        let text = "holmdel://station?id=%EF%BB%BFau&name=A&tags=,%EF%BB%BF,rock,%EF%BB%BFjazz%20"
+        let url = try #require(URL(string: text))
+        let link = try #require(StationLink(url: url))
+
+        #expect(link.station.id == "au")
+        #expect(link.station.tags == ["rock", "jazz"])
+        #expect(StationLink(url: link.url()) == link)
+        #expect(Station.tags(fromCSV: Station.tagsCSV(from: ["\u{FEFF}", "a\u{FEFF}b"])) == ["a\u{FEFF}b"])
+    }
+
     @Test
     func `omits cleartext remote UR ls when building link URL`() {
         let station = Station(

@@ -34,6 +34,8 @@ struct FavoritesTransferDocumentTests {
         "ftp://files.example/live.mp3",
         "https:///no-host",
         "not a url",
+        // Punycode that does not decode: the add-station field refuses it.
+        "https://xn--a.example/live",
     ])
     func `a favorite whose stream could not play is not imported`(stream: String) throws {
         let data = backup([favorite(id: "bad", stream: stream), favorite(id: "good", sortIndex: 1)])

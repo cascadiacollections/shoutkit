@@ -15,12 +15,18 @@ let playlistTarget = FuzzTarget(
     }
 }
 
-/// What a listener types or pastes into "Add station by URL".
+/// What a listener types or pastes into "Add station by URL" (the first
+/// line), and, when that names a playlist, the body its server sends (the
+/// rest). Without the body the target reached only the address rules, and
+/// stopped finding anything new a second into a run.
 let customStationTarget = FuzzTarget(
     name: "custom-station",
-    summary: "CustomStation.streamURL gives a playable, storable URL or refuses",
+    summary: "CustomStation.streamURL gives a playable, storable URL or refuses; a playlist's stream is playable",
 ) { input in
-    let typed = input.restText
+    let text = input.restText
+    let lineEnd = text.firstIndex(of: "\n") ?? text.endIndex
+    let typed = String(text[..<lineEnd])
+    let body = lineEnd < text.endIndex ? String(text[text.index(after: lineEnd)...]) : ""
     guard let url = try? CustomStation.streamURL(from: typed) else { return }
     require(isWebScheme(url), "scheme of \(quoted(url.absoluteString)) from \(quoted(typed))")
     require(hasHost(url), "no host in \(quoted(url.absoluteString)) from \(quoted(typed))")
@@ -37,7 +43,19 @@ let customStationTarget = FuzzTarget(
         station.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false,
         "blank station name for \(quoted(stored))",
     )
-    _ = CustomStation.isPlaylistURL(url)
+    // Saving a playlist URL reads the playlist for the stream to keep. An
+    // https playlist is kept as it is; any other gives its first entry.
+    guard CustomStation.isPlaylistURL(url) else { return }
+    let transport = CannedTransport(body: Data(body.utf8), contentType: "audio/x-scpls")
+    let saved = blocking { try? await CustomStation.resolveStreamURL(for: url, transport: transport, timeout: 1) }
+    guard let saved else { return }
+    require(
+        isWebScheme(saved) && StreamPlaylists.hasHost(saved),
+        "saved \(quoted(saved.absoluteString)) for \(quoted(stored))",
+    )
+    if url.scheme?.lowercased() == "https" {
+        require(saved == url, "https playlist \(quoted(stored)) saved as \(quoted(saved.absoluteString))")
+    }
 }
 
 /// A `holmdel://` link, which any app or web page can open.
@@ -109,7 +127,7 @@ let stationEmitTarget = FuzzTarget(
     let id = station.id.rawValue
     if let parsed = StationLink(url: url) {
         // A blank id is replaced by the stream URL, and a padded one is trimmed.
-        if id.isEmpty == false, id == id.trimmingCharacters(in: .whitespacesAndNewlines) {
+        if id.isEmpty == false, id == id.trimmingCharacters(in: .stationTextPadding) {
             require(parsed.station.id == station.id, "id \(quoted(id)) came back as \(quoted(parsed.station.id.rawValue))")
         }
         for (sent, received) in [
@@ -125,7 +143,7 @@ let stationEmitTarget = FuzzTarget(
         require(parsed.autoPlay == link.autoPlay && parsed.presentNowPlaying == link.presentNowPlaying, "flags changed")
     } else {
         require(
-            id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            id.trimmingCharacters(in: .stationTextPadding).isEmpty,
             "own link does not parse: \(quoted(url.absoluteString))",
         )
     }
@@ -136,7 +154,7 @@ let stationEmitTarget = FuzzTarget(
 
     // 3. The tags column.
     if let tags = station.tags {
-        let kept = tags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { $0.isEmpty == false }
+        let kept = tags.map { $0.trimmingCharacters(in: .stationTextPadding) }.filter { $0.isEmpty == false }
         let stored = Station.tags(fromCSV: Station.tagsCSV(from: tags))
         require(stored == (kept.isEmpty ? nil : kept), "tags \(tags) stored as \(String(describing: stored))")
     }

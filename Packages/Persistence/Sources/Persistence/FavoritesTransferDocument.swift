@@ -1,4 +1,5 @@
 import Foundation
+import RadioDirectory
 
 public struct FavoritesTransferDocument: Codable, Equatable, Sendable {
     public static let currentSchemaVersion = 1
@@ -135,6 +136,6 @@ extension FavoritesTransferDocument.Favorite {
     /// Whether `text` reads as a URL with one of `schemes` and a host.
     private static func isWebURL(_ text: String, allowing schemes: Set<String>) -> Bool {
         guard let url = URL(string: text), let scheme = url.scheme?.lowercased() else { return false }
-        return schemes.contains(scheme) && url.host()?.isEmpty == false
+        return schemes.contains(scheme) && StreamPlaylists.hasHost(url)
     }
 }

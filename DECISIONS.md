@@ -1,5 +1,17 @@
 # Decisions
 
+## 2026-12-17 (fuzz round 3: long runs, IDN hosts, Android parity)
+
+Each `Fuzz/` target ran about 15 minutes (four at a time, `-rss_limit_mb=2048`), seeded with playlists in all five formats whose entries had IDN and punycode hosts, IPv6 literals with zones, userinfo, odd ports, BOMs, CRLF mixes and UTF-16; ICY titles in Latin-1 and split UTF-8; Radio-Browser JSON with numbers past `Int`; and SHOUTcast attribute values. `Fuzz/Dictionaries/` now gives libFuzzer the tokens of each format. The longer runs mattered for the playlist, ICY stream and Radio-Browser targets, which were still finding new coverage after 13 to 15 minutes. `log-label`, `image-payload`, `audio-levels`, `teaser-state` and `station-text` found nothing new after their first seconds, which is the code under them being small; `custom-station` did too, and that one was the harness (below).
+
+**Hosts, after shoutkit-android#391.** That bug was OkHttp printing a non-ASCII host as punycode it then refused. Here the same kind of host splits two Foundation types: for a punycode label that does not decode (`xn--`, `xn--a.example`), `URL.host()` returns it as written and `URLComponents.host` returns `nil`. The add-station field reads hosts through `URLComponents` and refused these. A playlist entry and a backed-up favorite read them through `URL` and kept them, so a stream could be played and backed up but not added by hand. `StreamPlaylists.hasHost(_:)` now asks both, and the playlist rules and `FavoritesTransferDocument` use it. A label that decodes to something odd (`xn--l(-0fu`, which Android also refuses) still passes: Foundation reads it on every path, and the browser extension accepts it too, so refusing it would make this client the odd one out. A new target, `url-rules`, feeds one address to every rule that reads it and fails when they disagree.
+
+**Log labels.** `playbackLogLabel` wrote an IPv6 host without brackets, so `::1:8000` could be an address and a port or an address alone. It now writes `[::1]:8000`, as Android's `LogRedaction` does.
+
+**A byte-order mark is padding.** A `holmdel://` link whose `tags` held a tag that was only U+FEFF kept it, and the link built from that station put it first, where Foundation on Linux drops a BOM while percent-decoding. Tags and link values now trim U+FEFF with white space (`CharacterSet.stationTextPadding`), so the round trip does not depend on that.
+
+**Harness.** `custom-station` stopped finding coverage a second into a run: it only reached the address rules. It now serves the rest of its input as the playlist a typed `.pls`/`.m3u` address returns, through `CustomStation.resolveStreamURL`. The `playlist-entries` property now asks that every entry parses again as itself and still plays, which is the property #391 broke on Android.
+
 ## 2026-12-16 (prewarm gating, warm-up bytes, time to first audio)
 
 The goal is zero-tap play that starts fast without spending data or battery the listener did not agree to. This entry covers three parts: when a warm-up may run, what it downloads, and a time-to-first-audio (TTFA) measurement to judge it by. Context-aware station scoring and new warm-up triggers are not part of it.
