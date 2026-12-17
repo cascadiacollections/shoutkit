@@ -97,4 +97,24 @@ struct LibraryStoreFavoritesTransferTests {
             try store.importFavoritesJSONData(JSONEncoder().encode(document))
         }
     }
+
+    @Test func `import leaves out a favorite whose stream could not play`() throws {
+        let (store, context) = makeTransferStoreAndContext()
+        let document = FavoritesTransferDocument(
+            favorites: [
+                .init(id: "f", name: "F", streamURL: "file:///etc/hosts", genre: "", artworkURL: nil, sortIndex: 0),
+                .init(
+                    id: "g", name: "G", streamURL: "https://g.example/live",
+                    genre: "", artworkURL: "file:///etc/hosts", sortIndex: 1,
+                ),
+            ],
+        )
+
+        let result = try store.importFavoritesJSONData(JSONEncoder().encode(document))
+
+        #expect(result.addedCount == 1)
+        let favorites = try context.fetch(FetchDescriptor<FavoriteStation>())
+        #expect(favorites.map(\.stationID) == ["g"])
+        #expect(favorites.first?.artworkURLString == nil)
+    }
 }

@@ -231,16 +231,31 @@ enum PlaylistParser {
 }
 
 enum ShoutcastXMLParser {
+    /// A genre's name is its identity in the genre strip, as a station's ID
+    /// is in a list, so each is kept once, the first time it appears: two
+    /// rows with one identity confuse SwiftUI's `ForEach`.
     static func parseGenres(from data: Data) throws(RadioDirectoryError) -> [Genre] {
         let delegate = GenreParserDelegate()
         try parse(data: data, delegate: delegate)
-        return delegate.genres
+        return delegate.genres.uniqued(on: \.name)
     }
 
     static func parseStations(from data: Data) throws(RadioDirectoryError) -> [Station] {
         let delegate = StationParserDelegate()
         try parse(data: data, delegate: delegate)
-        return delegate.stations
+        return delegate.stations.uniqued(on: \.id)
+    }
+
+    /// A count attribute as a number of at least zero, or `nil`.
+    static func count(_ text: String?) -> Int? {
+        text.flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }.flatMap { $0 >= 0 ? $0 : nil }
+    }
+
+    /// An attribute's text without surrounding white space, or `nil` when
+    /// that leaves nothing.
+    static func trimmed(_ text: String?) -> String? {
+        let value = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return value.isEmpty ? nil : value
     }
 
     private static func parse(data: Data, delegate: XMLParserDelegate) throws(RadioDirectoryError) {
@@ -271,14 +286,14 @@ private final class GenreParserDelegate: NSObject, XMLParserDelegate {
             return
         }
 
-        let name = attributeDict["name"] ?? attributeDict["Name"]
+        let name = ShoutcastXMLParser.trimmed(attributeDict["name"] ?? attributeDict["Name"])
         let count = attributeDict["count"] ?? attributeDict["stationcount"] ?? attributeDict["stationCount"]
 
-        guard let name, name.isEmpty == false else {
+        guard let name else {
             return
         }
 
-        genres.append(Genre(name: name, stationCount: count.flatMap(Int.init)))
+        genres.append(Genre(name: name, stationCount: ShoutcastXMLParser.count(count)))
     }
 }
 
@@ -297,15 +312,17 @@ private final class StationParserDelegate: NSObject, XMLParserDelegate {
         // does: `[HD]` alone cleans up to nothing, and a station with no name
         // is a blank row.
         guard elementName.caseInsensitiveCompare("station") == .orderedSame,
-              let id = attributeDict["id"],
+              let id = ShoutcastXMLParser.trimmed(attributeDict["id"]),
               let name = attributeDict["name"].map(StationNameFormatter.normalize),
               name.isEmpty == false else {
             return
         }
 
         let genre = attributeDict["genre"] ?? "Unknown"
-        let listeners = attributeDict["lc"].flatMap(Int.init) ?? attributeDict["listeners"].flatMap(Int.init) ?? 0
-        let bitrate = attributeDict["br"].flatMap(Int.init)
+        // A count below zero is no count; a bitrate of zero is unknown.
+        let listeners = ShoutcastXMLParser.count(attributeDict["lc"])
+            ?? ShoutcastXMLParser.count(attributeDict["listeners"]) ?? 0
+        let bitrate = ShoutcastXMLParser.count(attributeDict["br"]).flatMap { $0 > 0 ? $0 : nil }
 
         stations.append(
             Station(

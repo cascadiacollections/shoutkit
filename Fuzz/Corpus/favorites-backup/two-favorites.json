@@ -1,0 +1,20 @@
+{
+  "favorites" : [
+    {
+      "artworkURL" : "https://img.example/a.png",
+      "genre" : "Jazz",
+      "id" : "960e57c8-0601-11e8-ae97-52543be04c81",
+      "name" : "Jazz FM",
+      "sortIndex" : 0,
+      "streamURL" : "https://jazz.example/stream"
+    },
+    {
+      "genre" : "kexp.org",
+      "id" : "custom-0d3b1f2e-1111-4a3b-9c55-1d2e3f405060",
+      "name" : "KEXP",
+      "sortIndex" : 1,
+      "streamURL" : "http://live-mp3-128.kexp.org/kexp128.mp3"
+    }
+  ],
+  "schemaVersion" : 1
+}
