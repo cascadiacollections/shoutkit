@@ -136,7 +136,8 @@ struct StationConnectionPrewarmerTests {
         #expect(warmed == 1)
         #expect(recorder.hosts == ["a.example"])
         #expect(recorder.plans == [PrewarmPlan(maxHosts: 1, prohibitsExpensivePaths: false)])
-        #expect(recorder.plans.allSatisfy { $0.prohibitsConstrainedPaths })
+        let everyPlanRefusesLowDataMode = recorder.plans.allSatisfy(\.prohibitsConstrainedPaths)
+        #expect(everyPlanRefusesLowDataMode)
     }
 
     @Test(arguments: [lowDataMode, offline])
