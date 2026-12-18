@@ -95,6 +95,9 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **Play Last on Apple Watch counts a station once.** When the watch had no recent
+  stations of its own and played the one synced from the phone, that play was counted
+  twice, which pushed the station up the most-played order on every device.
 - **ShoutKit is no longer closed when it is still saving what you just heard.**
   Leaving the app or locking the phone while a track or a station was being
   saved could make iOS quit ShoutKit. That save now finishes in the background,

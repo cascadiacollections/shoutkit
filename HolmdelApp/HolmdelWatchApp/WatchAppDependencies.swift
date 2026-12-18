@@ -69,9 +69,9 @@ enum WatchAppDependencies {
         let services = bootstrap()
         let localRecent = services.libraryStore.mostRecentStation()
         guard let station = localRecent ?? watchLastStationSync.syncedStation() else { return }
-        if localRecent?.id != station.id {
-            services.libraryStore.logRecent(station)
-        }
+        // No explicit logRecent here: `play` below reports the station through
+        // `onStationPlayed`, which logs it. Logging it here as well counted a
+        // phone-synced station's first watch play twice.
 
         switch services.playbackController.phase(for: station) {
         case .playing, .loading:
