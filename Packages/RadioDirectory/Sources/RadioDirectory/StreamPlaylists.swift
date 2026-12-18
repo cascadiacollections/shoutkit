@@ -130,6 +130,29 @@ public enum StreamPlaylists {
         } == false
     }
 
+    /// `text` as a URL a station may keep, or `nil`: one of `schemes`, a
+    /// host (``hasHost(_:)``), and text that both `URL` and `URLComponents`
+    /// read, exactly as written.
+    ///
+    /// This is the rule a favorites backup applies on import, so it is also
+    /// the rule for every other place a station's address arrives from
+    /// outside: a Radio-Browser record and a `holmdel://` link. A directory
+    /// station that broke it could be played and saved as a favorite, and
+    /// then its backup did not restore. Credentials are allowed here, as the
+    /// add-station field allows them; a playlist entry may not carry them
+    /// (``isPlayableStreamURL(_:)``).
+    public static func stationURL(
+        from text: String,
+        allowing schemes: Set<String> = ["http", "https"],
+    ) -> URL? {
+        guard let url = URL(string: text), let scheme = url.scheme?.lowercased(),
+              schemes.contains(scheme), URLComponents(string: text) != nil, hasHost(url)
+        else {
+            return nil
+        }
+        return url
+    }
+
     /// One entry as an absolute stream URL, or `nil`.
     ///
     /// Relative entries resolve against `base`, the playlist's own URL after
