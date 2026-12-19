@@ -72,7 +72,7 @@ struct StreamCandidates: Equatable {
     }
 }
 
-extension URL {
+public extension URL {
     /// How a log line names a stream: its host and port, nothing else.
     ///
     /// A stream or playlist URL can carry a listener's session token in its
@@ -84,6 +84,9 @@ extension URL {
     /// An IPv6 address keeps its brackets, as shoutkit-android's
     /// `LogRedaction` writes it: `::1:8000` could be either address and port
     /// or an address alone.
+    ///
+    /// Public so the GPL settings report can redact the same way without
+    /// copying the rule into a second package.
     var playbackLogLabel: String {
         guard let host = host(), host.isEmpty == false else { return "(no host)" }
         let named = host.contains(":") ? "[\(host)]" : host

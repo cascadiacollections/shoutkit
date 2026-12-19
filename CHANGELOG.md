@@ -15,6 +15,12 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 ## [Unreleased]
 
 ### Added
+- **Shake to Report.** On iPhone, iPad and Mac, shake the device to open a problem
+  report. Settings → Feedback & Support has the same report, a Shake to Report
+  switch, and the existing GitHub issues link. The report can include a screenshot,
+  a short description, and recent in-app logs with stream addresses reduced to host
+  and port. Nothing is sent until you share it or open a GitHub issue. The switch
+  starts on in Debug and TestFlight builds and off in App Store builds.
 - **Stations that link to a playlist now play, and try every server in it.** When a
   station's address is a `.pls`, `.m3u`, `.xspf` or `.asx` playlist, ShoutKit reads it
   and plays the streams inside: on iPhone, iPad and Mac, and on Apple TV and Apple Watch
