@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto, with_lists
+from Rattle.icy.crate.needs use
+  demux-loop-i-2-preserved-goal,
+  demux_by_byte-loop-i-2-preserved-goal
+from RattleGenerated.Prelude use inl, inr
+from native.List use lengths
+
+pub ruleset default_tactic = (auto, with_lists, lengths)
+
+pub demux-loop-i-2-preserved {𝓁} : demux-loop-i-2-preserved-goal {𝓁}
+demux-loop-i-2-preserved known =
+  elim known.if-phase-eq0.branch [
+    inl way ↦
+      elim way.if-audio_read-step.branch [
+        inl way2 ↦ grind (with_lists, lengths) |
+        inr way2 ↦ grind (with_lists, lengths)
+      ] |
+    inr way ↦
+      elim way.if-phase-eq1.branch [
+        inl way2 ↦
+          elim way2.if-meta_len-eq0.branch [
+            inl way3 ↦ grind (with_lists, lengths) |
+            inr way3 ↦ grind (with_lists, lengths)
+          ] |
+        inr way2 ↦
+          elim way2.if-got-meta_len.branch [
+            inl way3 ↦ grind (with_lists, lengths) |
+            inr way3 ↦ grind (with_lists, lengths)
+          ]
+      ]
+  ]
+
+pub demux_by_byte-loop-i-2-preserved {𝓁} : demux_by_byte-loop-i-2-preserved-goal {𝓁}
+demux_by_byte-loop-i-2-preserved known =
+  elim known.if-phase-eq0.branch [
+    inl way ↦
+      elim way.if-audio_read-step.branch [
+        inl way2 ↦ grind (with_lists, lengths) |
+        inr way2 ↦ grind (with_lists, lengths)
+      ] |
+    inr way ↦
+      elim way.if-phase-eq1.branch [
+        inl way2 ↦
+          elim way2.if-meta_len-eq0.branch [
+            inl way3 ↦ grind (with_lists, lengths) |
+            inr way3 ↦ grind (with_lists, lengths)
+          ] |
+        inr way2 ↦
+          elim way2.if-got-meta_len.branch [
+            inl way3 ↦ grind (with_lists, lengths) |
+            inr way3 ↦ grind (with_lists, lengths)
+          ]
+      ]
+  ]

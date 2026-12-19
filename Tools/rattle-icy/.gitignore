@@ -1,0 +1,6 @@
+/target/
+/src/icy.rs
+/src/icy_lib.rs
+/src/icy_cabi.rs
+/build/
+/*.bin
