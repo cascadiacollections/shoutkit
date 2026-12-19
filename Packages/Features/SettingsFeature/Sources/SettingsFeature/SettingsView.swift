@@ -35,7 +35,7 @@ public struct SettingsView: View {
                     featureFlagsSection
                 #endif
                 FavoritesBackupSection()
-                supportSection
+                FeedbackSupportSection(shakeToReport: .shared)
                 aboutSection
             }
             .navigationTitle("Settings")
@@ -45,6 +45,7 @@ public struct SettingsView: View {
                     Button("Done") { dismiss() }
                 }
             }
+            .shakeToReportSettingsHost()
         }
     }
 
@@ -186,24 +187,6 @@ public struct SettingsView: View {
                     """)
                 }
             }
-        }
-    }
-
-    private var supportSection: some View {
-        Section {
-            Link(destination: ProjectLinks.issues) {
-                Label("Report an Issue", systemImage: "ladybug")
-            }
-            Link(destination: ProjectLinks.sponsors) {
-                Label("Support ShoutKit", systemImage: "heart")
-            }
-        } header: {
-            Text("Feedback & Support")
-        } footer: {
-            Text("""
-            ShoutKit is free software — everything works whether or not you donate. \
-            On beta builds you can also send feedback by taking a screenshot in TestFlight.
-            """)
         }
     }
 

@@ -1,5 +1,27 @@
 # Decisions
 
+## 2026-12-19 (Shake to Report stays on-device, GPL, and out of MetricKit)
+
+Shake to Report is a listener-facing bug report, not a revival of the internal
+`diagnostics` MetricKit instrument (2026-08-13). The report is assembled on the
+device from the app version, OS, hardware identifier, an optional screenshot,
+and this process's recent `OSLogStore` lines. Those lines go through
+`URL.playbackLogLabel` so a stream token in a path or query never leaves in the
+share text. MetricKit payloads stay in `DiagnosticsPayloadStore` and are not
+exported.
+
+The feature lives in GPL `SettingsFeature` and `SettingsFeatureCore`. The
+toggle is stored in that package's UserDefaults key rather than MIT
+`Persistence.SettingsStore`, so an MIT package never has to know about a GPL
+report flow. `playbackLogLabel` is public so the redaction rule stays in
+Playback instead of being copied.
+
+Shake detection uses `UIWindow.motionEnded(.motionShake)` and needs no Motion
+permission. watchOS and tvOS do not install the listener. Debug and TestFlight
+builds default the switch on (`sandboxReceipt`); App Store builds default it
+off. Delivery is the system share sheet, plus a prefilled GitHub issue URL
+that matches `bug_report.yml` and truncates to a conservative length cap.
+
 ## 2026-12-19 (Rattle-proved ICY demuxer stays a Linux tool)
 
 The ICY demuxer's framing is small enough to model twice: once in the Swift

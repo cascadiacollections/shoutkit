@@ -104,6 +104,7 @@ struct RootView: View {
                 guard isPersistentStoreAvailable else { return }
                 QuickPlayWidgetPublisher.publish(favorites)
             }
+            .shakeToReport()
             .onContinueUserActivity(StationLink.handoffActivityType) { activity in
                 launchRouter.open(userActivity: activity)
             }
