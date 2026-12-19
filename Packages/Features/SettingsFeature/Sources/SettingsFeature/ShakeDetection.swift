@@ -7,11 +7,11 @@ import UIKit
 
 extension Notification.Name {
     /// Posted when the key window receives a system shake. No Motion permission.
-    static let shoutKitDeviceDidShake = Notification.Name("shoutKitDeviceDidShake")
+    nonisolated static let shoutKitDeviceDidShake = Notification.Name("shoutKitDeviceDidShake")
 }
 
 extension UIWindow {
-    override open func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
+    override open nonisolated func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
         super.motionEnded(motion, with: event)
         if motion == .motionShake {
             NotificationCenter.default.post(name: .shoutKitDeviceDidShake, object: nil)

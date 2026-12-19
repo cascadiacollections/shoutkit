@@ -11,7 +11,7 @@ import UIKit
 /// and the current window; it never talks to the network and never reads
 /// MetricKit payloads from `DiagnosticsPayloadStore`.
 enum ProblemReportCollector {
-    static let logLookback: TimeInterval = 5 * 60
+    nonisolated static let logLookback: TimeInterval = 5 * 60
 
     nonisolated static func deviceModel() -> String {
         var systemInfo = utsname()
