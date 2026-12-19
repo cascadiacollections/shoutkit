@@ -1,0 +1,56 @@
+name: Rattle ICY demuxer
+
+# Linux x86-64 only. Rattle does not run on macOS, and this job must not
+# start a billed Mac runner. Path-filtered so ordinary app changes skip the
+# ~1 GB toolchain download.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Tools/rattle-icy/**"
+      - ".github/workflows/rattle-icy.yml"
+  pull_request:
+    paths:
+      - "Tools/rattle-icy/**"
+      - ".github/workflows/rattle-icy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rattle-icy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dual-build:
+    name: rustc + proved Rattle (Linux x86-64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Dual-build rustc and proved Rattle
+        uses: KevinTCoughlin/rattle-action@223ce5595babcc962ee82311b2f341d0f110c9a8 # v1
+        with:
+          crate: icy
+          working-directory: Tools/rattle-icy
+
+      - name: Swift framing reference and golden transcript
+        run: |
+          python3 Tools/rattle-icy/scripts/swift_parity.py
+          cmp "$RUNNER_TEMP/dual-build/rustc.stdout" Tools/rattle-icy/vectors/golden.txt
+          cmp "$RUNNER_TEMP/dual-build/rattle.stdout" Tools/rattle-icy/vectors/golden.txt
+
+      - name: Optional C ABI object (not linked into the app)
+        working-directory: Tools/rattle-icy
+        run: |
+          mkdir -p build src
+          python3 scripts/strip_rt.py icy/src/main.rt src/icy_cabi.rs --cabi
+          rustc --edition 2021 --crate-type staticlib -C panic=abort \
+            c-abi/bridge.rs -o build/librattle_icy.a
+          test -f c-abi/bridge.h
+          test -s build/librattle_icy.a

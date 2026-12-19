@@ -1,5 +1,28 @@
 # Decisions
 
+## 2026-12-19 (Rattle-proved ICY demuxer stays a Linux tool)
+
+The ICY demuxer's framing is small enough to model twice: once in the Swift
+playback engine, and once as a Rattle crate under `Tools/rattle-icy/`. The
+crate is not a SwiftPM package and is not linked into the app. Putting it
+under `Packages/` would pull a Linux-only prover into the MIT package graph
+and into Xcode; putting it under `Fuzz/` would mix a proof harness with the
+libFuzzer mirrors.
+
+Rattle (Anthropic, research preview, x86-64 Linux with AVX2) can prove the
+Rust-dialect model never panics on arbitrary bytes, caps a metadata block at
+`255 * 16`, and keeps audio no longer than the input. The same source is
+stripped of contracts and compiled with `rustc`; CI checks the two transcripts
+match. Title decoding stays in Swift: `ICYText` produces a `String`, and
+Swift `String` is UTF-16, while the framing itself is bytes.
+
+The workflow is Linux only. A macOS job could not run the prover, and this
+repository already spends its billed minutes on the Xcode jobs. CI runs the
+dual build through `KevinTCoughlin/rattle-action` pinned at the `v1` commit, which installs the same
+pinned rattleup toolchain and refuses an unproved fallback. The golden
+transcript, Swift framing reference, and optional C ABI check stay in the
+ShoutKit workflow beside that action.
+
 ## 2026-12-17 (directory records and station links take the backup's URL rule)
 
 #331 gave the add-station field, playlist entries and backup import one host rule, and left two doors out. A Radio-Browser record's stream URL only had to parse (`URL(string:)`), and a `holmdel://` link's only had to be https. A record or link with `https://xn--a.example/` or `http://%41.example/` was shown, played and saved as a favorite, and then that favorite's backup did not restore, because import refuses it. Both now go through `StreamPlaylists.stationURL(from:allowing:)`, which is the import rule itself (`FavoritesTransferDocument` calls it too): one of the allowed schemes, a host by `hasHost`, and text both `URL` and `URLComponents` read as written. Credentials stay allowed, as the field and import allow them; a playlist entry still refuses them.
