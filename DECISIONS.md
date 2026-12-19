@@ -18,7 +18,7 @@ Swift `String` is UTF-16, while the framing itself is bytes.
 
 The workflow is Linux only. A macOS job could not run the prover, and this
 repository already spends its billed minutes on the Xcode jobs. CI runs the
-dual build through `KevinTCoughlin/rattle-action@v1`, which installs the same
+dual build through `KevinTCoughlin/rattle-action` pinned at the `v1` commit, which installs the same
 pinned rattleup toolchain and refuses an unproved fallback. The golden
 transcript, Swift framing reference, and optional C ABI check stay in the
 ShoutKit workflow beside that action.

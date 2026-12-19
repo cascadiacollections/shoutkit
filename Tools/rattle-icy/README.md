@@ -49,7 +49,7 @@ Both binaries print the same transcript. `vectors/golden.txt` is that transcript
 `scripts/swift_parity.py` is a byte-for-byte reference of the Swift framing
 (not the UTF-16 title parser) and is run in CI.
 
-CI uses [`KevinTCoughlin/rattle-action@v1`](https://github.com/KevinTCoughlin/rattle-action)
+CI uses [`KevinTCoughlin/rattle-action`](https://github.com/KevinTCoughlin/rattle-action) at `v1` (`223ce5595babcc962ee82311b2f341d0f110c9a8`)
 to install the pinned rattleup toolchain, prove the crate, and compare rustc
 and Rattle stdout. The job then checks the golden transcript, the Swift
 framing reference, and the optional C ABI build.
@@ -79,7 +79,7 @@ rustc --crate-type staticlib -C panic=abort c-abi/bridge.rs -o build/librattle_i
 
 ## Toolchain pin
 
-CI installs the toolchain through `KevinTCoughlin/rattle-action@v1`, which
+CI installs the toolchain through `KevinTCoughlin/rattle-action` pinned at the `v1` commit, which
 downloads [mikamika06/rattleup](https://github.com/mikamika06/rattleup) release
 `rattle-3237c1496`:
 
