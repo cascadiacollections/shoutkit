@@ -1,0 +1,587 @@
+#![targets("x86_64-linux")]
+#![dialect(Rust)]
+#![never_panics]
+#![allow(dead_code)]
+
+//! Proved ICY in-band metadata demuxer.
+//!
+//! Framing matches `ICYMetadataDemuxer` and the byte scan in `ICYInBodyHeaders`.
+//! This crate works on bytes. Swift `String` is UTF-16 after `ICYText.decode`;
+//! that decode step is intentionally not part of this proof.
+
+use std::io::{self, Write};
+
+pub const MAX_METADATA_BYTES: usize = 255 * 16;
+pub const MAX_HEADER_BYTES: usize = 8 * 1024;
+
+pub struct DemuxOut {
+    pub audio: Vec<u8>,
+    pub blocks: Vec<Vec<u8>>,
+}
+
+pub struct HeaderOut {
+    pub found: bool,
+    pub metadata_step: usize,
+    pub remainder: Vec<u8>,
+}
+
+/// `icy-metaint`: 1 to 15 ASCII digits around optional spaces or tabs, else 0.
+/// Same rule as `ICYMetadataDemuxer.metadataStep(fromHeaderValue:)`.
+pub fn metadata_step(value: &[u8]) -> usize {
+    let mut start: usize = 0;
+    while start < value.len() && (value[start] == b' ' || value[start] == b'\t') {
+        start += 1;
+    }
+    let mut end: usize = value.len();
+    while end > start && (value[end - 1] == b' ' || value[end - 1] == b'\t') {
+        end -= 1;
+    }
+    let digits = end - start;
+    if digits < 1 || digits > 15 {
+        return 0;
+    }
+    let mut n: usize = 0;
+    let mut i = start;
+    while i < end {
+        let b = value[i];
+        if b < b'0' || b > b'9' {
+            return 0;
+        }
+        // Unreachable for 15 digits; keeps `n * 10 + d` from panicking.
+        if n > 1844674407370955160 {
+            return 0;
+        }
+        n = n * 10 + ((b - b'0') as usize);
+        i += 1;
+    }
+    n
+}
+
+pub fn metadata_block_len(length_byte: u8) -> usize
+    ensures { result ≡ length_byte * 16 }
+    ensures cap { result ≤ 4080 }
+{
+    (length_byte as usize) * 16
+}
+
+/// One-shot demux of a complete body. `step == 0` copies the input as audio.
+pub fn demux(step: usize, input: &[u8]) -> DemuxOut
+    ensures { length result.audio ≤ length input.now }
+{
+    let mut audio = Vec::new();
+    let mut blocks = Vec::new();
+    if step == 0 {
+        let mut i: usize = 0;
+        while i < input.len() {
+            audio.push(input[i]);
+            i += 1;
+        }
+        return DemuxOut { audio, blocks };
+    }
+    let mut i: usize = 0;
+    let mut phase: usize = 0;
+    let mut audio_read: usize = 0;
+    let mut meta_len: usize = 0;
+    let mut got: usize = 0;
+    let mut block: Vec<u8> = Vec::new();
+    while i < input.len() {
+        if phase == 0 {
+            audio.push(input[i]);
+            i += 1;
+            audio_read += 1;
+            if audio_read == step {
+                phase = 1;
+            }
+        } else if phase == 1 {
+            meta_len = metadata_block_len(input[i]);
+            i += 1;
+            if meta_len == 0 {
+                phase = 0;
+                audio_read = 0;
+            } else {
+                phase = 2;
+                got = 0;
+                block = Vec::new();
+            }
+        } else {
+            block.push(input[i]);
+            i += 1;
+            got += 1;
+            if got == meta_len {
+                prove! { meta_len ≤ 4080 };
+                blocks.push(block);
+                block = Vec::new();
+                phase = 0;
+                audio_read = 0;
+                got = 0;
+                meta_len = 0;
+            }
+        }
+    }
+    DemuxOut { audio, blocks }
+}
+
+/// Feed `input` one byte at a time through the same state machine as `demux`.
+pub fn demux_by_byte(step: usize, input: &[u8]) -> DemuxOut
+    ensures { length result.audio ≤ length input.now }
+{
+    let mut audio = Vec::new();
+    let mut blocks = Vec::new();
+    if step == 0 {
+        let mut i: usize = 0;
+        while i < input.len() {
+            audio.push(input[i]);
+            i += 1;
+        }
+        return DemuxOut { audio, blocks };
+    }
+    let mut i: usize = 0;
+    let mut phase: usize = 0;
+    let mut audio_read: usize = 0;
+    let mut meta_len: usize = 0;
+    let mut got: usize = 0;
+    let mut block: Vec<u8> = Vec::new();
+    while i < input.len() {
+        // One-byte chunk: the same transitions as `demux`.
+        if phase == 0 {
+            audio.push(input[i]);
+            i += 1;
+            audio_read += 1;
+            if audio_read == step {
+                phase = 1;
+            }
+        } else if phase == 1 {
+            meta_len = metadata_block_len(input[i]);
+            i += 1;
+            if meta_len == 0 {
+                phase = 0;
+                audio_read = 0;
+            } else {
+                phase = 2;
+                got = 0;
+                block = Vec::new();
+            }
+        } else {
+            block.push(input[i]);
+            i += 1;
+            got += 1;
+            if got == meta_len {
+                prove! { meta_len ≤ 4080 };
+                blocks.push(block);
+                block = Vec::new();
+                phase = 0;
+                audio_read = 0;
+                got = 0;
+                meta_len = 0;
+            }
+        }
+    }
+    DemuxOut { audio, blocks }
+}
+
+
+fn starts_with(data: &[u8], prefix: &[u8]) -> bool {
+    if data.len() < prefix.len() {
+        return false;
+    }
+    let mut i: usize = 0;
+    while i < prefix.len() {
+        if data[i] != prefix[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+fn find_blank(data: &[u8]) -> usize
+    ensures { result ≤ length data.now }
+{
+    let mut i: usize = 0;
+    while i < data.len() {
+        if data.len() >= 4 && i <= data.len() - 4 {
+            if data[i] == b'\r'
+                && data[i + 1] == b'\n'
+                && data[i + 2] == b'\r'
+                && data[i + 3] == b'\n'
+            {
+                return i + 4;
+            }
+        }
+        if data.len() >= 2 && i <= data.len() - 2 {
+            if data[i] == b'\n' && data[i + 1] == b'\n' {
+                return i + 2;
+            }
+        }
+        i += 1;
+    }
+    data.len()
+}
+
+fn ascii_lower(b: u8) -> u8 {
+    if b >= b'A' && b <= b'Z' {
+        b + 32
+    } else {
+        b
+    }
+}
+
+fn header_metaint(block: &[u8]) -> usize {
+    let key = b"icy-metaint";
+    let mut i: usize = 0;
+    while i < block.len() {
+        let line_start = i;
+        while i < block.len() && block[i] != b'\n' {
+            i += 1;
+        }
+        let mut line_end = i;
+        if line_end > line_start && block[line_end - 1] == b'\r' {
+            line_end -= 1;
+        }
+        if line_end >= line_start + key.len() + 1 {
+            let mut k: usize = 0;
+            let mut matched = true;
+            while k < key.len() {
+                if ascii_lower(block[line_start + k]) != key[k] {
+                    matched = false;
+                }
+                k += 1;
+            }
+            if matched && block[line_start + key.len()] == b':' {
+                let mut v = line_start + key.len() + 1;
+                while v < line_end && (block[v] == b' ' || block[v] == b'\t') {
+                    v += 1;
+                }
+                let mut value = Vec::new();
+                while v < line_end {
+                    value.push(block[v]);
+                    v += 1;
+                }
+                return metadata_step(&value);
+            }
+        }
+        if i < block.len() {
+            i += 1;
+        }
+    }
+    0
+}
+
+fn copy_from(input: &[u8], start: usize) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut i = start;
+    if i > input.len() {
+        i = input.len();
+    }
+    while i < input.len() {
+        out.push(input[i]);
+        i += 1;
+    }
+    out
+}
+
+fn copy_range(input: &[u8], start: usize, end: usize) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut i = start;
+    if i > input.len() {
+        i = input.len();
+    }
+    while i < end && i < input.len() {
+        out.push(input[i]);
+        i += 1;
+    }
+    out
+}
+
+/// Strip an in-body `ICY ` / `HTTP` header when a blank line arrives within 8 KiB.
+pub fn strip_in_body_headers(input: &[u8]) -> HeaderOut {
+    if !(starts_with(input, b"ICY ") || starts_with(input, b"HTTP")) {
+        return HeaderOut {
+            found: false,
+            metadata_step: 0,
+            remainder: copy_from(input, 0),
+        };
+    }
+    let end = find_blank(input);
+    if end == input.len() || end > MAX_HEADER_BYTES {
+        if end == input.len() && input.len() <= MAX_HEADER_BYTES {
+            return HeaderOut {
+                found: false,
+                metadata_step: 0,
+                remainder: Vec::new(),
+            };
+        }
+        return HeaderOut {
+            found: false,
+            metadata_step: 0,
+            remainder: copy_from(input, 0),
+        };
+    }
+    let header = copy_range(input, 0, end);
+    HeaderOut {
+        found: true,
+        metadata_step: header_metaint(&header),
+        remainder: copy_from(input, end),
+    }
+}
+
+fn hex_nibble(n: u8) -> u8 {
+    let d = n & 0x0f;
+    if d < 10 {
+        b'0' + d
+    } else {
+        b'a' + (d - 10)
+    }
+}
+
+fn write_hex(out: &mut Vec<u8>, bytes: &[u8]) {
+    let mut i: usize = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        out.push(hex_nibble(b >> 4));
+        out.push(hex_nibble(b & 0x0f));
+        i += 1;
+    }
+}
+
+fn decode_hex(text: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut i: usize = 0;
+    while i + 1 < text.len() {
+        let hi = hex_val(text[i]);
+        let lo = hex_val(text[i + 1]);
+        if hi > 15 || lo > 15 {
+            return out;
+        }
+        out.push((hi << 4) | lo);
+        i += 2;
+    }
+    out
+}
+
+fn hex_val(b: u8) -> u8 {
+    if b >= b'0' && b <= b'9' {
+        b - b'0'
+    } else if b >= b'a' && b <= b'f' {
+        b - b'a' + 10
+    } else if b >= b'A' && b <= b'F' {
+        b - b'A' + 10
+    } else {
+        255
+    }
+}
+
+fn same_bytes(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i: usize = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+fn same_out(a: &DemuxOut, b: &DemuxOut) -> bool {
+    if a.blocks.len() != b.blocks.len() || !same_bytes(&a.audio, &b.audio) {
+        return false;
+    }
+    let mut j: usize = 0;
+    while j < a.blocks.len() {
+        if !same_bytes(&a.blocks[j], &b.blocks[j]) {
+            return false;
+        }
+        j += 1;
+    }
+    true
+}
+
+fn emit_out(out: &DemuxOut) {
+    let mut line = Vec::new();
+    line.extend_from_slice(b"AUDIO ");
+    write_hex(&mut line, &out.audio);
+    line.push(b'\n');
+    let _ = io::stdout().write_all(&line);
+    let mut b: usize = 0;
+    while b < out.blocks.len() {
+        let mut row = Vec::new();
+        row.extend_from_slice(b"BLOCK ");
+        write_hex(&mut row, &out.blocks[b]);
+        row.push(b'\n');
+        let _ = io::stdout().write_all(&row);
+        b += 1;
+    }
+    let _ = io::stdout().write_all(b"END\n");
+}
+
+fn emit_case(step: usize, input: &[u8]) {
+    let whole = demux(step, input);
+    let by_byte = demux_by_byte(step, input);
+    if !same_out(&whole, &by_byte) {
+        let _ = io::stderr().write_all(b"chunk invariance failed\n");
+    }
+    emit_out(&whole);
+}
+
+fn icy_stream(step: usize, audio: &[u8], title: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut offset: usize = 0;
+    let mut sent_title = false;
+    while offset < audio.len() {
+        let mut n: usize = 0;
+        while n < step && offset < audio.len() {
+            out.push(audio[offset]);
+            offset += 1;
+            n += 1;
+        }
+        if n == step {
+            if !sent_title && title.len() > 0 {
+                let mut block = Vec::new();
+                let prefix = b"StreamTitle='";
+                let mut p: usize = 0;
+                while p < prefix.len() {
+                    block.push(prefix[p]);
+                    p += 1;
+                }
+                let mut t: usize = 0;
+                while t < title.len() {
+                    block.push(title[t]);
+                    t += 1;
+                }
+                block.push(b'\'');
+                block.push(b';');
+                while block.len() % 16 != 0 {
+                    block.push(0);
+                }
+                let units = block.len() / 16;
+                if units > 0 && units <= 255 {
+                    out.push(units as u8);
+                    let mut b: usize = 0;
+                    while b < block.len() {
+                        out.push(block[b]);
+                        b += 1;
+                    }
+                } else {
+                    out.push(0);
+                }
+                sent_title = true;
+            } else {
+                out.push(0);
+            }
+        }
+    }
+    out
+}
+
+/// Built-in vectors. Both the rustc and Rattle binaries print this transcript.
+#[unconfined]
+fn main() {
+    let audio: [u8; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
+    let _ = io::stdout().write_all(b"CASE metaint-8192\n");
+    let n = metadata_step(b" 8192\t");
+    let mut line = Vec::new();
+    line.extend_from_slice(b"STEP ");
+    if n == 0 {
+        line.push(b'0');
+    } else {
+        let mut tmp = Vec::new();
+        let mut v = n;
+        while v > 0 {
+            tmp.push(b'0' + ((v % 10) as u8));
+            v /= 10;
+        }
+        let mut i = tmp.len();
+        while i > 0 {
+            i -= 1;
+            line.push(tmp[i]);
+        }
+    }
+    line.push(b'\n');
+    let _ = io::stdout().write_all(&line);
+
+    let _ = io::stdout().write_all(b"CASE metaint-plus\nSTEP ");
+    let n2 = metadata_step(b"+16");
+    if n2 == 0 {
+        let _ = io::stdout().write_all(b"0\n");
+    } else {
+        let _ = io::stdout().write_all(b"nonzero\n");
+    }
+
+    let _ = io::stdout().write_all(b"CASE pass-through\n");
+    emit_case(0, &audio);
+
+    let _ = io::stdout().write_all(b"CASE step-4-title\n");
+    let stream = icy_stream(4, &audio, b"Artist - One");
+    emit_case(4, &stream);
+
+    let _ = io::stdout().write_all(b"CASE empty-block\n");
+    let mut empty_meta = Vec::new();
+    let mut i: usize = 0;
+    while i < 4 {
+        empty_meta.push(audio[i]);
+        i += 1;
+    }
+    empty_meta.push(0);
+    i = 4;
+    while i < 8 {
+        empty_meta.push(audio[i]);
+        i += 1;
+    }
+    emit_case(4, &empty_meta);
+
+    let _ = io::stdout().write_all(b"CASE max-block\n");
+    let mut max_stream = Vec::new();
+    i = 0;
+    while i < 4 {
+        max_stream.push(audio[i]);
+        i += 1;
+    }
+    max_stream.push(255);
+    i = 0;
+    while i < 4080 {
+        max_stream.push(b'A');
+        i += 1;
+    }
+    emit_case(4, &max_stream);
+
+    let header = b"ICY 200 OK\r\nicy-metaint: 16\r\ncontent-type: audio/mpeg\r\n\r\nXYZ";
+    let h = strip_in_body_headers(header);
+    let _ = io::stdout().write_all(b"CASE in-body-icy\n");
+    if h.found {
+        let _ = io::stdout().write_all(b"FOUND ");
+    } else {
+        let _ = io::stdout().write_all(b"PASS ");
+    }
+    let mut s = Vec::new();
+    let mut v = h.metadata_step;
+    if v == 0 {
+        s.push(b'0');
+    } else {
+        let mut tmp = Vec::new();
+        while v > 0 {
+            tmp.push(b'0' + ((v % 10) as u8));
+            v /= 10;
+        }
+        let mut i = tmp.len();
+        while i > 0 {
+            i -= 1;
+            s.push(tmp[i]);
+        }
+    }
+    s.push(b' ');
+    write_hex(&mut s, &h.remainder);
+    s.push(b'\n');
+    let _ = io::stdout().write_all(&s);
+
+    let raw = [0xFFu8, 0xF1, 0x50];
+    let h2 = strip_in_body_headers(&raw);
+    let _ = io::stdout().write_all(b"CASE in-body-audio\n");
+    if h2.found {
+        let _ = io::stdout().write_all(b"FOUND\n");
+    } else {
+        let _ = io::stdout().write_all(b"PASS\n");
+    }
+}

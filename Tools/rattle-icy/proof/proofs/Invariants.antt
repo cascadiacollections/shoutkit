@@ -1,0 +1,137 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.icy.crate.given use
+  metadata_step-given,
+  demux-given,
+  demux_by_byte-given,
+  starts_with-given,
+  find_blank-given,
+  header_metaint-given,
+  copy_from-given,
+  copy_range-given,
+  write_hex-given,
+  decode_hex-given,
+  same_bytes-given,
+  same_out-given,
+  icy_stream-given,
+  main-given
+from native.List use length
+from RattleGenerated.Prelude use ◌≡◌, ◌≤◌, ◌<◌, ◌⊎◌, ◌≢◌, ⊤
+
+abbrev pub metadata_step {𝓁} : metadata_step-given {𝓁, _}
+metadata_step = record {
+  loop-start = λ now. now.start ≤ length now.value.now;
+  loop-end = λ now. (now.start ≤ now.end) × (now.end ≤ length now.value.now);
+  loop-i = λ now.
+    (now.start ≤ now.i)
+    × (now.i ≤ now.end)
+    × (now.end ≤ length now.value.now);
+}
+
+abbrev pub demux {𝓁} : demux-given {𝓁, _}
+demux = record {
+  loop-i = λ now. (now.i ≤ length now.input.now) × (length now.audio ≡ now.i);
+  loop-i-2 = λ now.
+    (now.i ≤ length now.input.now)
+    × (now.audio_read ≤ now.step)
+    × (length now.audio ≤ now.i)
+    × (now.meta_len ≤ 4080)
+    × (now.got ≤ now.meta_len)
+    × (length now.block ≡ now.got)
+    × ((now.phase ≡ 0) ⊎ (now.phase ≡ 1) ⊎ (now.phase ≡ 2))
+    × ((now.phase ≡ 2) ⊎ (now.got ≡ 0))
+    × ((now.phase ≡ 0) → (now.audio_read < now.step))
+    × (((now.phase ≡ 1) ⊎ (now.phase ≡ 2)) → (now.audio_read ≡ now.step))
+    × ((now.phase ≡ 2) → (now.got < now.meta_len))
+    × ((now.phase ≡ 2) → (now.meta_len ≢ 0));
+}
+
+abbrev pub demux_by_byte {𝓁} : demux_by_byte-given {𝓁, _}
+demux_by_byte = record {
+  loop-i = λ now. (now.i ≤ length now.input.now) × (length now.audio ≡ now.i);
+  loop-i-2 = λ now.
+    (now.i ≤ length now.input.now)
+    × (now.audio_read ≤ now.step)
+    × (length now.audio ≤ now.i)
+    × (now.meta_len ≤ 4080)
+    × (now.got ≤ now.meta_len)
+    × (length now.block ≡ now.got)
+    × ((now.phase ≡ 0) ⊎ (now.phase ≡ 1) ⊎ (now.phase ≡ 2))
+    × ((now.phase ≡ 2) ⊎ (now.got ≡ 0))
+    × ((now.phase ≡ 0) → (now.audio_read < now.step))
+    × (((now.phase ≡ 1) ⊎ (now.phase ≡ 2)) → (now.audio_read ≡ now.step))
+    × ((now.phase ≡ 2) → (now.got < now.meta_len))
+    × ((now.phase ≡ 2) → (now.meta_len ≢ 0));
+}
+
+abbrev pub starts_with {𝓁} : starts_with-given {𝓁, _}
+starts_with = record {
+  loop-i = λ now. now.i ≤ length now.prefix.now × (length now.prefix.now ≤ length now.data.now);
+}
+
+abbrev pub find_blank {𝓁} : find_blank-given {𝓁, _}
+find_blank = record {
+  loop-i = λ now. now.i ≤ length now.data.now;
+}
+
+abbrev pub header_metaint {𝓁} : header_metaint-given {𝓁, _}
+header_metaint = record {
+  loop-i = λ now. now.i ≤ length now.block.now;
+  loop-i-2 = λ now. now.i ≤ length now.block.now;
+  loop-k = λ now. now.k ≤ length now.key.now;
+  loop-v = λ now. now.v ≤ now.line_end × now.line_end ≤ length now.block.now;
+  loop-v-then-block-eq58 = λ now. now.v ≤ now.line_end × now.line_end ≤ length now.block.now;
+}
+
+abbrev pub copy_from {𝓁} : copy_from-given {𝓁, _}
+copy_from = record {
+  loop-i = λ now. now.i ≤ length now.input.now;
+}
+
+abbrev pub copy_range {𝓁} : copy_range-given {𝓁, _}
+copy_range = record {
+  loop-i = λ now. now.i ≤ length now.input.now;
+}
+
+abbrev pub write_hex {𝓁} : write_hex-given {𝓁, _}
+write_hex = record {
+  loop-i = λ now. now.i ≤ length now.bytes.now;
+}
+
+abbrev pub decode_hex {𝓁} : decode_hex-given {𝓁, _}
+decode_hex = record {
+  loop-i = λ now. now.i ≤ length now.text.now;
+}
+
+abbrev pub same_bytes {𝓁} : same_bytes-given {𝓁, _}
+same_bytes = record {
+  loop-i = λ now. now.i ≤ length now.a.now;
+}
+
+abbrev pub same_out {𝓁} : same_out-given {𝓁, _}
+same_out = record {
+  loop-j = λ now. now.j ≤ length now.a.now.blocks;
+}
+
+abbrev pub icy_stream {𝓁} : icy_stream-given {𝓁, _}
+icy_stream = record {
+  loop-offset = λ now. now.offset ≤ length now.audio.now;
+  loop-n = λ now. now.offset ≤ length now.audio.now;
+  loop-p = λ now. ⊤;
+  loop-t = λ now. now.t ≤ length now.title.now;
+  loop-b = λ now. ⊤;
+  loop-block = λ now. ⊤;
+}
+
+abbrev pub main {𝓁} : main-given {𝓁, _}
+main = record {
+  loop-v = λ now. ⊤;
+  loop-i = λ now. now.i ≤ length now.tmp;
+  loop-i-2 = λ now. now.i ≤ 8;
+  loop-i-3 = λ now. now.i ≤ 8;
+  loop-i-4 = λ now. now.i ≤ 8;
+  loop-i-5 = λ now. ⊤;
+  loop-v-else-v-eq0 = λ now. ⊤;
+  loop-i-else-v-eq0 = λ now. now.i ≤ length now.tmp;
+}
