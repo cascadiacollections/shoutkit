@@ -6,8 +6,8 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
 mkdir -p src build
-python3 scripts/strip_rt.py proof/src/main.rt src/icy.rs
-python3 scripts/strip_rt.py proof/src/main.rt src/icy_lib.rs --lib
+python3 scripts/strip_rt.py icy/src/main.rt src/icy.rs
+python3 scripts/strip_rt.py icy/src/main.rt src/icy_lib.rs --lib
 python3 scripts/swift_parity.py
 
 mkdir -p build
@@ -27,7 +27,7 @@ if ! command -v rattle-run >/dev/null; then
   exit 1
 fi
 
-rattle-run --proved --name icy --build-only -o build/rattle-icy-rattle proof
+rattle-run --proved --name icy --build-only -o build/rattle-icy-rattle icy
 ./build/rattle-icy-rattle > build/rattle.out
 
 if ! cmp -s build/rustc.out build/rattle.out; then

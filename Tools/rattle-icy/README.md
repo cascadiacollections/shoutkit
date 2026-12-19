@@ -14,7 +14,7 @@ and an in-body `ICY 200 OK` block does not leak into the audio.
 
 ## What is proved
 
-`proof/` is a Rattle crate in the Rust dialect. `rattle-run --proved` checks
+`icy/` is a Rattle crate in the Rust dialect. `rattle-run --proved` checks
 proofs (`proved = False` is not used). The verdict covers:
 
 - **Never panics** on arbitrary `&[u8]` input (`#![never_panics]`).
@@ -42,12 +42,17 @@ block of bytes here; any UTF-16 boundary shows up only in the Swift parser.
 
 The same `.rt` file is:
 
-1. Proved and compiled by Rattle (`proof/`).
+1. Proved and compiled by Rattle (`icy/`).
 2. Stripped of contracts and compiled by `rustc` (`scripts/strip_rt.py`).
 
 Both binaries print the same transcript. `vectors/golden.txt` is that transcript.
 `scripts/swift_parity.py` is a byte-for-byte reference of the Swift framing
 (not the UTF-16 title parser) and is run in CI.
+
+CI uses [`KevinTCoughlin/rattle-action@v1`](https://github.com/KevinTCoughlin/rattle-action)
+to install the pinned rattleup toolchain, prove the crate, and compare rustc
+and Rattle stdout. The job then checks the golden transcript, the Swift
+framing reference, and the optional C ABI build.
 
 ```sh
 # Linux x86-64 with AVX2
@@ -68,13 +73,14 @@ pattern. Nothing in the Xcode project links them.
 
 ```sh
 cd Tools/rattle-icy
-python3 scripts/strip_rt.py proof/src/main.rt src/icy_lib.rs --lib
+python3 scripts/strip_rt.py icy/src/main.rt src/icy_lib.rs --lib
 rustc --crate-type staticlib -C panic=abort c-abi/bridge.rs -o build/librattle_icy.a
 ```
 
 ## Toolchain pin
 
-CI installs [mikamika06/rattleup](https://github.com/mikamika06/rattleup) release
+CI installs the toolchain through `KevinTCoughlin/rattle-action@v1`, which
+downloads [mikamika06/rattleup](https://github.com/mikamika06/rattleup) release
 `rattle-3237c1496`:
 
 | Artifact | SHA-256 |
