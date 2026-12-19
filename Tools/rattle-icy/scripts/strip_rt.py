@@ -69,7 +69,9 @@ def main() -> int:
         src = "\n".join(
             line for line in src.splitlines() if not line.startswith("#![")
         ) + "\n"
-    pathlib.Path(sys.argv[2]).write_text(src)
+    out = pathlib.Path(sys.argv[2])
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(src)
     return 0
 
 

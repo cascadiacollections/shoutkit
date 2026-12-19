@@ -5,6 +5,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
+mkdir -p src build
 python3 scripts/strip_rt.py proof/src/main.rt src/icy.rs
 python3 scripts/strip_rt.py proof/src/main.rt src/icy_lib.rs --lib
 python3 scripts/swift_parity.py

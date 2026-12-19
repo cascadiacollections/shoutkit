@@ -42,7 +42,7 @@ jobs:
       - name: Optional C ABI object (not linked into the app)
         working-directory: Tools/rattle-icy
         run: |
-          mkdir -p build
+          mkdir -p build src
           python3 scripts/strip_rt.py proof/src/main.rt src/icy_cabi.rs --cabi
           rustc --edition 2021 --crate-type staticlib -C panic=abort \
             c-abi/bridge.rs -o build/librattle_icy.a
