@@ -193,6 +193,7 @@ fn starts_with(data: &[u8], prefix: &[u8]) -> bool {
     true
 }
 
+/// Return the offset after the blank line, or zero if it is missing.
 fn find_blank(data: &[u8]) -> usize
     ensures { result ≤ length data.now }
 {
@@ -214,7 +215,7 @@ fn find_blank(data: &[u8]) -> usize
         }
         i += 1;
     }
-    data.len()
+    0
 }
 
 fn ascii_lower(b: u8) -> u8 {
@@ -302,8 +303,8 @@ pub fn strip_in_body_headers(input: &[u8]) -> HeaderOut {
         };
     }
     let end = find_blank(input);
-    if end == input.len() || end > MAX_HEADER_BYTES {
-        if end == input.len() && input.len() <= MAX_HEADER_BYTES {
+    if end == 0 || end > MAX_HEADER_BYTES {
+        if end == 0 && input.len() <= MAX_HEADER_BYTES {
             return HeaderOut {
                 found: false,
                 metadata_step: 0,
@@ -574,6 +575,14 @@ fn main() {
     write_hex(&mut s, &h.remainder);
     s.push(b'\n');
     let _ = io::stdout().write_all(&s);
+
+    let exact = strip_in_body_headers(b"ICY 200 OK\r\nicy-metaint: 16\r\n\r\n");
+    let _ = io::stdout().write_all(b"CASE in-body-header-only\n");
+    if exact.found && exact.metadata_step == 16 && exact.remainder.len() == 0 {
+        let _ = io::stdout().write_all(b"FOUND 16\n");
+    } else {
+        let _ = io::stdout().write_all(b"FAIL\n");
+    }
 
     let raw = [0xFFu8, 0xF1, 0x50];
     let h2 = strip_in_body_headers(&raw);

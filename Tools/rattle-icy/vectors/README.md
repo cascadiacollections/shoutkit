@@ -12,6 +12,7 @@ proved Rattle binary. Each `CASE` is a deterministic input:
 | `empty-block` | a zero length byte emits no metadata |
 | `max-block` | length byte 255 yields a 4080-byte block |
 | `in-body-icy` | `ICY 200 OK` headers are stripped; remainder is `XYZ` |
+| `in-body-header-only` | the blank line completes the header even without trailing audio |
 | `in-body-audio` | a body that is not a header is passed through |
 
 The cases follow the Swift tests in `ICYParsingTests` and the `icy-stream` /
