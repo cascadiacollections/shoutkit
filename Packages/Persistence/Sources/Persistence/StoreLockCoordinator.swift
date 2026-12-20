@@ -73,6 +73,7 @@ private final class CoalescedBackgroundAssertion {
     /// The system already ended the task. Forget every ticket without ending
     /// a second time.
     func invalidate() {
+        refused = true
         generation += 1
         outstanding.removeAll()
     }
@@ -179,14 +180,23 @@ public final class StoreLockCoordinator {
         deferred = false
     }
 
-    /// The system expired the task. Tickets from before this are stale.
+    /// Request time before copying the old shared store, even at foreground
+    /// launch. The copy may overlap a transition out of the app.
+    func performStoreCopy(_ copy: () throws -> Void) rethrows -> Bool {
+        guard let hold = assertion.acquire() else { return false }
+        defer { assertion.release(hold) }
+        try copy()
+        return true
+    }
+
+    /// Expiration exhausts this background interval. Reacquiring here would
+    /// let a queued export or save run as UIKit suspends us.
     public func invalidateAssertion() {
         assertion.invalidate()
         mirrorHolds.removeAll()
         followUpHold = nil
-        Task { @MainActor [weak self] in
-            self?.refreshBackgroundHolds()
-        }
+        followUpArmed = false
+        followUpToken += 1
     }
 
     func noteMirrorEventStarted(_ id: UUID) {

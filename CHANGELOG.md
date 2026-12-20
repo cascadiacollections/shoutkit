@@ -108,11 +108,11 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 - **Play Last on Apple Watch counts a station once.** When the watch had no recent
   stations of its own and played the one synced from the phone, that play was counted
   twice, which pushed the station up the most-played order on every device.
-- **ShoutKit is no longer closed when it is still saving what you just heard.**
-  Leaving the app or locking the phone while a track or a station was being
-  saved could make iOS quit ShoutKit. That save now finishes in the background,
-  or waits until ShoutKit is open again if iOS will not allow it. Favorites,
-  history, and stations already saved are unchanged.
+- **Reduced the risk of iOS closing ShoutKit when you lock the phone.**
+  ShoutKit now keeps the library database in the app’s private storage and
+  shares a snapshot of favorites with the widget. Existing favorites, recent
+  stations and listening history carry over. If background time runs out,
+  pending library saves wait until you return to the app.
 - **Directory stations and station links with a broken address are left out.** A
   Radio-Browser station whose stream address was garbled (such as
   `https://xn--a.example/`) was listed and could be saved as a favorite, but a backup

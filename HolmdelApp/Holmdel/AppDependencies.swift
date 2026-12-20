@@ -63,7 +63,7 @@ enum AppDependencies {
         // was recorded on; watch and TV keep the unbracketed save.
         let storeLock = StoreBackgroundAssertion.makeCoordinator()
         storeLock.observeMirrorEvents()
-        let container = makeLibraryContainer(settings: settings)
+        let container = makeLibraryContainer(settings: settings, lockCoordinator: storeLock)
         let isPersistentStoreAvailable = ShoutKitModelContainer.isPersistentStoreAvailable
         storeLock.coversMirrorFollowUp = ShoutKitModelContainer.isCloudSyncActive
         let store = LibraryStore(context: container.mainContext, lockCoordinator: storeLock)
