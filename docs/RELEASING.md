@@ -295,6 +295,10 @@ including a path the repo does not have yet.
   `Package.resolved`. A Dependabot or hand edit of a lockfile changes the
   binary, so it uploads. A CodeQL or Actions bump does not.
 - `Holmdel.xcworkspace/**` — the workspace and its SwiftPM lockfile.
+- `TestFlight/**` and `HolmdelApp/TestFlight/**` — What to Test notes.
+  Xcode Cloud attaches those files to the uploaded build, so a notes-only
+  push still has to archive. The two copies exist because the workflow may
+  point at the workspace or at `HolmdelApp/Holmdel.xcodeproj`.
 
 **These paths do not upload**, and only when every file in the push is one of
 them:
@@ -309,7 +313,32 @@ them:
   `.swiftlint.yml`, `LICENSE`.
 
 `HolmdelApp/ci_scripts/` is the one directory inside `HolmdelApp/` that does
-not upload. It is the Xcode Cloud hook, not the app.
+not upload. It is the Xcode Cloud hook, not the app. `HolmdelApp/TestFlight/`
+does upload: those notes ship with the TestFlight build.
+
+### What to Test
+
+`TestFlight/WhatToTest.en-US.txt` is the English tester note. Xcode Cloud
+looks for `TestFlight/WhatToTest.<locale>.txt` in the same folder as the
+workspace or the xcodeproj. The workflow configuration lives in App Store
+Connect, and `ci_scripts/` is already duplicated for that reason, so the
+notes are duplicated too. CI fails if either copy is missing, empty, not
+UTF-8, longer than 4000 characters, or different from the other.
+
+Xcode Cloud applies the file when it uploads. No App Store Connect API call
+is required on that path.
+
+The manual GitHub Actions upload cannot rely on Xcode Cloud. After
+`xcrun altool --upload-app` or `iTMSTransporter` succeeds,
+`.github/scripts/testflight-archive.sh` uses the same
+`APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, and
+`APP_STORE_CONNECT_API_KEY_P8` secrets to poll `/v1/builds` for bundle
+`com.cascadiacollections.holmdel`, `CFBundleShortVersionString`, and
+`CFBundleVersion`. When the build appears it PATCHes an existing `en-US`
+`betaBuildLocalizations` row or POSTs a new one, setting `whatsNew` to the
+notes file. A timeout is a warning: the IPA is already uploaded, and the
+operator can paste `TestFlight/WhatToTest.en-US.txt` in App Store Connect.
+The poll never logs the API key or the JWT.
 
 To force a build anyway:
 
@@ -372,6 +401,8 @@ On a machine with the repo:
 ```sh
 .github/scripts/testflight-changes.sh --self-test
 git diff --name-only HEAD^ HEAD | .github/scripts/testflight-changes.sh --classify
+python3 .github/scripts/testflight-what-to-test.py validate --changelog
+python3 .github/scripts/test_testflight_what_to_test.py
 ```
 
 `--classify` prints `build` (exit 0) or `skip` (exit 10). CI runs `--self-test`
@@ -414,9 +445,10 @@ an unreviewed branch would hand those secrets to that branch's copy.
 downloads provisioning profiles and exports an IPA. It does not upload that
 IPA, and the IPA is not saved as a GitHub artifact (this repository is
 public). A checked run uploads with `xcrun altool` (or `iTMSTransporter` if
-`altool` is gone). It does not submit the build for Beta App Review and does
-not add it to the External beta group. That stays the hand step in
-`docs/TESTFLIGHT.md`.
+`altool` is gone), then sets TestFlight What to Test from
+`TestFlight/WhatToTest.en-US.txt` as described above. It does not submit the
+build for Beta App Review and does not add it to the External beta group.
+That stays the hand step in `docs/TESTFLIGHT.md`.
 
 **build_number** is required when upload is checked. It is passed to that
 archive as `CURRENT_PROJECT_VERSION` and is not committed. The tree stays at

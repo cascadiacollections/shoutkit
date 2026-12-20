@@ -20,6 +20,8 @@
 # GitHub Actions sets REQUIRE_SIGNING=1 and passes the repository secrets.
 # The names to create are in docs/RELEASING.md. This script never prints those
 # values. It is bash 3.2 compatible: that is /bin/bash on the macOS runner.
+# After a successful upload it asks App Store Connect to set What to Test
+# from TestFlight/WhatToTest.en-US.txt. A slow processing queue is a warning.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -93,6 +95,30 @@ validate_issuer() {
   fi
 }
 
+validate_what_to_test() {
+  command -v python3 >/dev/null 2>&1 || die "python3 is required to validate TestFlight What to Test notes."
+  python3 "$ROOT/.github/scripts/testflight-what-to-test.py" validate --changelog \
+    || die "TestFlight/WhatToTest.en-US.txt is missing or invalid. Xcode Cloud and this upload both read that file."
+}
+
+apply_what_to_test() {
+  local version="$1" build="$2" status=0
+  [ -n "${ASC_KEY_PATH:-}" ] || {
+    echo "::warning::Upload succeeded, but ASC_KEY_PATH is unset, so What to Test was not applied. Paste the notes from TestFlight/WhatToTest.en-US.txt."
+    return 0
+  }
+  python3 "$ROOT/.github/scripts/testflight-what-to-test.py" apply \
+    --version "$version" \
+    --build "$build" \
+    --key-id "$ASC_KEY_ID" \
+    --issuer-id "$ASC_ISSUER_ID" \
+    --key-path "$ASC_KEY_PATH" || status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "::warning::Upload succeeded, but What to Test could not be applied (status ${status}). Paste the notes from TestFlight/WhatToTest.en-US.txt."
+  fi
+  return 0
+}
+
 check_inputs() {
   validate_team
   validate_build_number
@@ -105,6 +131,7 @@ check_inputs() {
     fi
     validate_key_id
     validate_issuer
+    validate_what_to_test
   fi
 }
 
@@ -638,6 +665,7 @@ archive_app() {
   if upload_requested; then
     upload_ipa "$ipa"
     echo "Upload finished. App Store Connect still has to process the build. Add it to the External beta group by hand (docs/TESTFLIGHT.md)."
+    apply_what_to_test "$VERIFIED_VERSION" "$VERIFIED_BUILD"
   else
     echo "Upload skipped. Signed IPA: ${ipa}"
   fi
@@ -680,6 +708,14 @@ self_test() {
 
   [ -x "$script" ] || fail "testflight-archive.sh is not executable"
   [ -f "$workflow" ] || fail "testflight.yml is missing"
+  [ -f "$ROOT/.github/scripts/testflight-what-to-test.py" ] || fail "testflight-what-to-test.py is missing"
+  [ -f "$ROOT/TestFlight/WhatToTest.en-US.txt" ] || fail "TestFlight/WhatToTest.en-US.txt is missing"
+  [ -f "$ROOT/HolmdelApp/TestFlight/WhatToTest.en-US.txt" ] || fail "HolmdelApp/TestFlight/WhatToTest.en-US.txt is missing"
+  if ! grep -q "apply_what_to_test" "$script"; then
+    fail "archive script must apply What to Test after upload"
+  fi
+  python3 "$ROOT/.github/scripts/testflight-what-to-test.py" validate --changelog >/dev/null \
+    || fail "What to Test notes failed validation"
 
   triggers="$(awk '
     $0 == "on:" { in_on = 1; next }

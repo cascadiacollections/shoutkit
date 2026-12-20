@@ -1,5 +1,24 @@
 # Decisions
 
+## 2026-12-20 (TestFlight What to Test notes are checked in, and duplicated)
+
+Xcode Cloud fills TestFlight "What to Test" from `TestFlight/WhatToTest.<locale>.txt`
+in the same folder as the workspace or the xcodeproj. The workflow that archives
+`main` is configured in App Store Connect, not in this repository, and
+`ci_scripts/` is already kept in two places because that workflow may point at
+`Holmdel.xcworkspace` or at `HolmdelApp/Holmdel.xcodeproj`. The notes follow the
+same rule: `TestFlight/WhatToTest.en-US.txt` and
+`HolmdelApp/TestFlight/WhatToTest.en-US.txt` are identical twins, and CI fails
+if they drift.
+
+The notes are tester-facing, so `testflight-changes.sh` treats `TestFlight/` as
+shipping. A notes-only push still uploads; otherwise Xcode Cloud would never
+attach the new text. The GitHub Actions TestFlight upload does not go through
+Xcode Cloud, so after `altool` or `iTMSTransporter` succeeds it polls App Store
+Connect and writes `betaBuildLocalizations.whatsNew`. A poll timeout is a
+warning. The IPA is already accepted, and failing the job would invite a second
+upload of the same build number.
+
 ## 2026-12-19 (Shake to Report stays on-device, GPL, and out of MetricKit)
 
 Shake to Report is a listener-facing bug report, not a revival of the internal
