@@ -66,6 +66,9 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   tinted and clear Home Screens and on the Mac desktop.
 
 ### Changed
+- **TestFlight builds now include What to Test notes.** Xcode Cloud reads
+  `TestFlight/WhatToTest.en-US.txt`, and a manual GitHub Actions upload sets
+  the same notes through App Store Connect after the IPA is accepted.
 - **The playback engine carries three AudioStreaming fixes that are not in a release yet.** On the library's own stream source, a dead connection is noticed after 15 seconds instead of 60, a loop-tracking race is closed, and a second skip in quick succession starts the item that was asked for. A normal live station still opens one request through ShoutKit's own source, with the same 60-second timeout and the same 30-second stall limit. The pin is a commit on a fork until upstream tags a release that includes the fixes.
 - **Siri's get-ready step spends less.** Before Siri plays a station, ShoutKit warms the
   connection to it. It no longer does this in Low Data Mode (it already skipped it in
