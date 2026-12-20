@@ -32,8 +32,27 @@ public final class ShakeToReportController {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let defaultsKey = "settings.shakeToReportEnabled"
 
-    public init(defaults: UserDefaults = .standard) {
+    @ObservationIgnored private var activeReportID: UUID?
+    @ObservationIgnored private let logProvider: @MainActor () async -> String
+    @ObservationIgnored private let screenshotProvider: @MainActor () -> Data?
+    @ObservationIgnored private(set) var collectionTask: Task<Void, Never>?
+
+    public convenience init(defaults: UserDefaults = .standard) {
+        self.init(
+            defaults: defaults,
+            logProvider: ProblemReportCollector.recentLogText,
+            screenshotProvider: ProblemReportCollector.captureScreenshotPNG,
+        )
+    }
+
+    init(
+        defaults: UserDefaults,
+        logProvider: @escaping @MainActor () async -> String,
+        screenshotProvider: @escaping @MainActor () -> Data?,
+    ) {
         self.defaults = defaults
+        self.logProvider = logProvider
+        self.screenshotProvider = screenshotProvider
         isEnabled = Self.resolvedEnabled(defaults: defaults, key: "settings.shakeToReportEnabled")
     }
 
@@ -58,6 +77,8 @@ public final class ShakeToReportController {
     }
 
     public func reportDismissed() {
+        activeReportID = nil
+        collectionTask = nil
         isReportPresented = false
         gate.reportDismissed()
         screenshotPNG = nil
@@ -82,21 +103,25 @@ public final class ShakeToReportController {
     }
 
     private func beginReport(captureScreenshot: Bool) {
+        let reportID = UUID()
+        activeReportID = reportID
         if captureScreenshot {
-            screenshotPNG = ProblemReportCollector.captureScreenshotPNG()
+            screenshotPNG = screenshotProvider()
             includesScreenshot = screenshotPNG != nil
         }
         userDescription = ""
+        logText = ""
         isReportPresented = true
         isCollectingLogs = true
-        Task { await collectLogs() }
+        collectionTask = Task { await collectLogs(for: reportID) }
     }
 
-    private func collectLogs() async {
-        let collected = await ProblemReportCollector.recentLogText()
-        guard isReportPresented else { return }
+    private func collectLogs(for reportID: UUID) async {
+        let collected = await logProvider()
+        guard activeReportID == reportID, isReportPresented else { return }
         logText = collected
         isCollectingLogs = false
+        collectionTask = nil
     }
 
     private static func resolvedEnabled(defaults: UserDefaults, key: String) -> Bool {
