@@ -34,6 +34,8 @@
 #   HolmdelApp/**   except HolmdelApp/ci_scripts/**
 #   Packages/**
 #   Holmdel.xcworkspace/**
+#   TestFlight/**   What to Test notes Xcode Cloud attaches to the upload
+#   HolmdelApp/TestFlight/**   the same notes beside the xcodeproj
 #
 # `gate` exits 1 only for an Xcode Cloud branch push whose entire diff is
 # non-shipping. That exit is the skip: Xcode Cloud will not archive and will
@@ -54,7 +56,7 @@ is_non_shipping() {
   # Checked after the exclusions above so the hook directory, which lives
   # inside HolmdelApp, does not count as an app change.
   case "$path" in
-    HolmdelApp/* | Packages/* | Holmdel.xcworkspace/*)
+    HolmdelApp/* | Packages/* | Holmdel.xcworkspace/* | TestFlight/*)
       return 1
       ;;
   esac
@@ -308,6 +310,9 @@ self_test() {
     Packages/Playback/Tests/PlaybackTests/SleepTimerTests.swift
   assert_class build "unrecognized path" \
     scripts/new-tool.sh
+  assert_class build "TestFlight What to Test notes" \
+    TestFlight/WhatToTest.en-US.txt \
+    HolmdelApp/TestFlight/WhatToTest.en-US.txt
   assert_class build "empty input"
 
   if [ ! -x "$root/ci_scripts/ci_post_clone.sh" ] || [ ! -x "$root/HolmdelApp/ci_scripts/ci_post_clone.sh" ]; then

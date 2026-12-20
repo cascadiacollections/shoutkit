@@ -157,6 +157,10 @@ jobs:
       # the workflow-shape checks; it does not archive or talk to Apple.
       - name: Check the TestFlight archive script
         run: .github/scripts/testflight-archive.sh --self-test
+      - name: Check TestFlight What to Test notes
+        run: python3 .github/scripts/testflight-what-to-test.py validate --changelog
+      - name: Test TestFlight What to Test apply
+        run: python3 .github/scripts/test_testflight_what_to_test.py
       - name: Check Xcode 27 selection
         run: python3 .github/scripts/select_xcode_27.py --self-test
 

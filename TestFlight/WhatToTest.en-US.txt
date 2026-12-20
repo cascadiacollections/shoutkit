@@ -1,0 +1,20 @@
+ShoutKit 0.5.1
+
+Please try these and report anything that feels wrong.
+
+New
+- Shake the iPhone, iPad, or Mac to open a problem report. Settings → Feedback & Support has the same report.
+- Stations whose address is a playlist (.pls, .m3u, .xspf, .asx) now play, and try the next server if the first one fails.
+- Favorites → + to add a station by stream or playlist URL.
+- Favorites, recents, and listening history sync through iCloud. Settings shows whether sync is working.
+- First launch offers a starting genre. Christmas is selected from November 15 through December 31.
+- Now Playing and the mini player show a live level meter. The Quick Play widget shows what's playing.
+- Apple TV has Search and Favorites. Hold Select on a station to favorite it.
+
+Please also check
+- Stations start faster than the last beta.
+- Listen Now starts with stations popular in your region. The region comes from the device setting, not location.
+- After you were offline, Listen Now, genres, and Search should load again when you return.
+- The Home Screen name is ShoutKit. Favorites and settings carry over from Holmdel builds.
+
+Thank you for testing.
