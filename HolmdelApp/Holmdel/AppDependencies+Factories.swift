@@ -26,10 +26,14 @@ extension AppDependencies {
     ///
     /// An unsigned build has no iCloud entitlement, and CloudKit crashes a
     /// process that asks for a container without one, so those never ask.
-    static func makeLibraryContainer(settings: SettingsStore) -> ModelContainer {
+    static func makeLibraryContainer(
+        settings: SettingsStore,
+        lockCoordinator: StoreLockCoordinator,
+    ) -> ModelContainer {
         let syncs = settings.isICloudSyncEnabled && CloudSyncEntitlement.isPresent()
-        return ShoutKitModelContainer.makeContainer(
+        return ShoutKitModelContainer.makePrivateContainer(
             cloudKitContainerIdentifier: syncs ? cloudKitContainerIdentifier : nil,
+            lockCoordinator: lockCoordinator,
         )
     }
 }

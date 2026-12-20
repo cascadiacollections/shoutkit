@@ -65,14 +65,12 @@ private final class UIKitBackgroundTask {
         }
         let token = UUID()
         expirationToken = token
-        let gate = ExpireGate()
         let id = UIApplication.shared.beginBackgroundTask(withName: "shoutkit.store-lock") { [weak self] in
-            gate.markExpired()
-            Task { @MainActor in
-                self?.finishExpiration(token: token)
-            }
+            // UIKit calls this synchronously on the main actor. A queued Task
+            // may never run before suspension.
+            self?.finishExpiration(token: token)
         }
-        if gate.isExpired || id == .invalid {
+        if expirationToken != token || id == .invalid {
             expirationToken = nil
             if id != .invalid {
                 UIApplication.shared.endBackgroundTask(id)
@@ -99,24 +97,5 @@ private final class UIKitBackgroundTask {
         guard id != .invalid else { return }
         UIApplication.shared.endBackgroundTask(id)
         onExpire?()
-    }
-}
-
-/// Set from the expiration handler, read after `beginBackgroundTask` returns.
-/// The handler can run before that return, on another queue.
-private final class ExpireGate: @unchecked Sendable {
-    private let lock = NSLock()
-    private var expired = false
-
-    var isExpired: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return expired
-    }
-
-    func markExpired() {
-        lock.lock()
-        expired = true
-        lock.unlock()
     }
 }

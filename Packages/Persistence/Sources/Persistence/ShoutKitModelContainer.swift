@@ -1,3 +1,4 @@
+import CoreData
 import Foundation
 import SwiftData
 #if canImport(OSLog)
@@ -53,9 +54,57 @@ public enum ShoutKitModelContainer {
             return makeContainer(opens: [{ try openWithMigrationPlan(configuration) }])
         }
 
-        var opens = localOpens(ModelConfiguration(schema: schema, cloudKitDatabase: .none))
+        return makeDiskContainer(url: nil, cloudKitContainerIdentifier: cloudKitContainerIdentifier)
+    }
+
+    /// For the phone app, whose extensions consume snapshots. SwiftData's
+    /// automatic location can be in the App Group even with CloudKit off.
+    @MainActor
+    public static func makePrivateContainer(
+        cloudKitContainerIdentifier: String?,
+        lockCoordinator: StoreLockCoordinator,
+    ) -> ModelContainer {
+        isCloudSyncActive = false
+        activeCloudKitContainerIdentifier = nil
+        let previous = ModelConfiguration(schema: schema, cloudKitDatabase: .none)
+        let local = ModelConfiguration(schema: schema, groupContainer: .none, cloudKitDatabase: .none)
+        do {
+            let url = try LibraryStoreLocation.resolve(
+                previous: previous.url,
+                privateDefault: local.url,
+                lockCoordinator: lockCoordinator,
+                copy: copyStore,
+            )
+            return makeDiskContainer(url: url, cloudKitContainerIdentifier: cloudKitContainerIdentifier)
+        } catch {
+            // Never open an empty store or fork an inaccessible private library.
+            logStoreOpenFailure(error, retrying: false)
+            return makeContainer(opens: [])
+        }
+    }
+
+    /// Let Core Data snapshot the store, including committed WAL changes.
+    /// Copying just the main SQLite file could lose the most recent edits.
+    static func copyStore(from source: URL, to destination: URL) throws {
+        let coordinator = NSPersistentStoreCoordinator(managedObjectModel: NSManagedObjectModel())
+        try coordinator.replacePersistentStore(
+            at: destination,
+            withPersistentStoreFrom: source,
+            type: .sqlite,
+        )
+    }
+
+    @MainActor
+    private static func makeDiskContainer(url: URL?, cloudKitContainerIdentifier: String?) -> ModelContainer {
+        func configuration(_ database: ModelConfiguration.CloudKitDatabase) -> ModelConfiguration {
+            if let url {
+                return ModelConfiguration(schema: schema, url: url, cloudKitDatabase: database)
+            }
+            return ModelConfiguration(schema: schema, cloudKitDatabase: database)
+        }
+        var opens = localOpens(configuration(.none))
         if let cloudKitContainerIdentifier {
-            let synced = ModelConfiguration(schema: schema, cloudKitDatabase: .private(cloudKitContainerIdentifier))
+            let synced = configuration(.private(cloudKitContainerIdentifier))
             opens.insert({
                 let container = try openWithMigrationPlan(synced)
                 isCloudSyncActive = true
@@ -69,7 +118,7 @@ public enum ShoutKitModelContainer {
     /// The production open sequence, without sync, against a store file at `url`.
     @MainActor
     static func makeContainer(url: URL) -> ModelContainer {
-        makeContainer(opens: localOpens(ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)))
+        makeDiskContainer(url: url, cloudKitContainerIdentifier: nil)
     }
 
     /// Runs `open` once for an in-memory store and up to twice for the on-disk one.

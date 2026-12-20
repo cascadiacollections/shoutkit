@@ -129,6 +129,32 @@ struct StoreLockCoordinatorTests {
         #expect(counters.ends == 0)
     }
 
+    @Test func `expiration blocks saves and mirror renewals until foreground`() {
+        let counters = LockCounters()
+        counters.phase = .background
+        let coordinator = makeCoordinator(counters, coversFollowUp: true)
+        let id = UUID()
+        coordinator.performLocked {}
+        coordinator.noteMirrorEventStarted(id)
+        let staleFinish = counters.finishes[0]
+
+        coordinator.invalidateAssertion()
+        #expect(coordinator.refreshForCurrentPhase() == false)
+        #expect(coordinator.performLocked { Issue.record("save after expiration") } == .deferred)
+        #expect(counters.begins == 1)
+
+        counters.phase = .foreground
+        #expect(coordinator.refreshForCurrentPhase())
+        counters.phase = .background
+        #expect(coordinator.performLocked {} == .performed)
+        coordinator.noteMirrorEventEnded(id)
+        staleFinish()
+        #expect(counters.begins == 2)
+        #expect(counters.ends == 0)
+        counters.finishes.last?()
+        #expect(counters.ends == 1)
+    }
+
     @Test func `a mirror event in the background holds the assertion until it ends`() {
         let counters = LockCounters()
         counters.phase = .background

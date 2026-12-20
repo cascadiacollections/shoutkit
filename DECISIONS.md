@@ -1,5 +1,35 @@
 # Decisions
 
+## 2026-12-20 (keep the phone library out of the widget’s App Group)
+
+TestFlight 0.5.1 (100) saw another `RUNNINGBOARD 0xdead10cc`. Thread 5 was in
+Core Data and SQLite while the main thread was in the run loop. This fits
+[a lock held at suspension](https://developer.apple.com/documentation/xcode/sigkill).
+The report identifies neither the file nor the operation. The Ogg labels on
+kernel addresses do not identify decoder work.
+
+The December 16 entry assumed omitting a URL kept the library private.
+SwiftData defaults to [automatic group selection](https://developer.apple.com/documentation/swiftdata/modelconfiguration/groupcontainer-swift.struct/automatic).
+Holmdel has an App Group entitlement, but Quick Play only reads snapshots.
+A timer after a save cannot cover every SQLite operation Core Data schedules
+on another queue. The phone now uses the same private URL for local and
+iCloud opens. Widget snapshots, watch, TV and the schema stay as they were.
+
+On upgrade, ask SwiftData for the previous URL and the private root. When
+the library is shared, request background time and use Core Data to copy the
+store into a staging directory. Rename the directory into place only after
+the copy succeeds, so an interrupted copy can be retried. Keep the source
+for rollback. The private store takes precedence on subsequent launches.
+Downgrading to an older build can show the old snapshot and edits made there
+are not merged back by this migration. If UIKit refuses time, keep the
+original for that launch. A location or copy error uses the existing visible
+in-memory fallback and leaves the original intact.
+
+End an expired task inside [UIKit’s expiration callback](https://developer.apple.com/documentation/uikit/uiapplication/beginbackgroundtask(withname:expirationhandler:)).
+Previously the callback queued cleanup, then the coordinator requested more
+time for outstanding mirror events. Expiration now blocks new assertions
+and defers further library saves until the app returns to the foreground.
+
 ## 2026-12-19 (Shake to Report stays on-device, GPL, and out of MetricKit)
 
 Shake to Report is a listener-facing bug report, not a revival of the internal
