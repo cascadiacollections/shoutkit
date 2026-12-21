@@ -28,6 +28,15 @@
       }
     },
     {
+      "identity" : "popupview",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/exyte/PopupView.git",
+      "state" : {
+        "revision" : "59e78e1a15f9cb00e325e4dd9df654a480d21b44",
+        "version" : "5.0.11"
+      }
+    },
+    {
       "identity" : "pow",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/EmergeTools/Pow.git",
@@ -43,6 +52,24 @@
       "state" : {
         "revision" : "94b92731d370c129bb771e9c18f69b0a44ccca5c",
         "version" : "5.2.3"
+      }
+    },
+    {
+      "identity" : "swiftuishaders",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/krispuckett/SwiftUIShaders.git",
+      "state" : {
+        "revision" : "aa8eb4d260a47ff4c78dbdc26020a5cdf95b594f",
+        "version" : "1.0.0"
+      }
+    },
+    {
+      "identity" : "vortex",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/twostraws/Vortex.git",
+      "state" : {
+        "revision" : "6c01f073c48bc718fed1a97e859eee7bd9914cb8",
+        "version" : "1.0.6"
       }
     }
   ],

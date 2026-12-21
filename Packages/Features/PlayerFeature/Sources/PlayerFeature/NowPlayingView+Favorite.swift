@@ -34,6 +34,11 @@ extension NowPlayingView {
                 value: favoriteGlowTrigger,
                 isEnabled: reduceMotion == false,
             )
+            .confirmationSparkle(
+                trigger: favoriteGlowTrigger,
+                color: favoriteAccent,
+                reduceMotion: reduceMotion,
+            )
             .accessibilityLabel(library.isFavorite(station) ? "Remove favorite" : "Add favorite")
         } else {
             Color.clear.frame(width: 44, height: 44)

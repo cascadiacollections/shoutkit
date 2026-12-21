@@ -1,5 +1,5 @@
 {
-  "originHash" : "2593ac28f7d9db83141370405afd75ec7294e215047a26c10f2949e2ba7260b2",
+  "originHash" : "00073a385cdb64260972900fa060604ed6f4d1791087080acee3de5e62d67929",
   "pins" : [
     {
       "identity" : "factory",
@@ -11,11 +11,38 @@
       }
     },
     {
+      "identity" : "popupview",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/exyte/PopupView.git",
+      "state" : {
+        "revision" : "59e78e1a15f9cb00e325e4dd9df654a480d21b44",
+        "version" : "5.0.11"
+      }
+    },
+    {
       "identity" : "pow",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/EmergeTools/Pow.git",
       "state" : {
         "revision" : "1b4b1dda28c50b95f0872927ee2226fe8b58950e",
+        "version" : "1.0.6"
+      }
+    },
+    {
+      "identity" : "swiftuishaders",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/krispuckett/SwiftUIShaders.git",
+      "state" : {
+        "revision" : "aa8eb4d260a47ff4c78dbdc26020a5cdf95b594f",
+        "version" : "1.0.0"
+      }
+    },
+    {
+      "identity" : "vortex",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/twostraws/Vortex.git",
+      "state" : {
+        "revision" : "6c01f073c48bc718fed1a97e859eee7bd9914cb8",
         "version" : "1.0.6"
       }
     }
