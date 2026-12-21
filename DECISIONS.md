@@ -1,5 +1,17 @@
 # Decisions
 
+## 2026-12-21 (Keep What's New in the App Store)
+
+ShoutKit will skip the post-update What's New sheet (#349). Even an
+occasional sheet adds a dismissal between opening the app and playing a
+station. Changes like the new Now Playing backdrop are visible as listeners
+use the app and need no explanation before playback.
+
+Keep listener highlights in the [App Store listing](docs/APP_STORE_LISTING.md)
+and the full [changelog](CHANGELOG.md) in the repository. Neither a custom
+SwiftUI sheet nor WhatsNewKit is needed. Revisit this if listeners report
+missing a change that affects how they find or play stations.
+
 ## 2026-12-21 (Vortex sparkles supply their own tagged symbol)
 
 The Release link of #353 failed with an undefined opaque return type of
