@@ -24,6 +24,7 @@ let package = Package(
         .package(path: "../../Persistence"),
         .package(path: "../../PlayerFeatureCore"),
         .package(path: "../../RadioDirectory"),
+        .package(url: "https://github.com/EmergeTools/Pow.git", exact: "1.0.6"),
     ],
     targets: [
         .target(
@@ -35,6 +36,7 @@ let package = Package(
                 "Playback",
                 "Persistence",
                 "PlayerFeatureCore",
+                .product(name: "Pow", package: "Pow"),
                 "RadioDirectory",
             ],
             resources: [.process("Resources/Localizable.xcstrings")],
