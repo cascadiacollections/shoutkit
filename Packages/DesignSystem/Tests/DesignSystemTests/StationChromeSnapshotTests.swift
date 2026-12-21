@@ -1,4 +1,5 @@
 @testable import DesignSystem
+import RadioDirectory
 import SnapshotTesting
 import SwiftUI
 import Testing
@@ -96,7 +97,8 @@ private func assertChromeSnapshot(
 ) throws {
     let reference = referenceURL(named: name, testName: testName, filePath: filePath)
     if isCI, FileManager.default.fileExists(atPath: reference.path) == false {
-        throw Skip(
+        // Swift Testing has no `Skip` type. `Test.cancel` is the runtime skip.
+        try Test.cancel(
             """
             No golden PNG at \(reference.lastPathComponent). Record it on a Mac \
             with the iOS Simulator (DECISIONS.md, 2026-12-21).
@@ -108,10 +110,12 @@ private func assertChromeSnapshot(
         of: view()
             .environment(\.colorScheme, scheme)
             .environment(\.dynamicTypeSize, dynamicType)
-            // Material instead of glass, so the row's play button does not
-            // sample whatever is behind the snapshot.
-            .environment(\.accessibilityReduceTransparency, true)
-            .environment(\.accessibilityReduceMotion, true)
+            // `accessibilityReduceTransparency` and `accessibilityReduceMotion`
+            // are read-only, so `.environment` cannot set them. Increase
+            // Contrast is the public trait that already sends
+            // `glassControlBackground` down the material path, which keeps the
+            // row's play button from sampling whatever is behind the snapshot.
+            .transaction { $0.disablesAnimations = true }
             .tint(.shoutKitAccent),
         as: .image(
             precision: 1,
@@ -140,6 +144,7 @@ private func traits(scheme: ColorScheme, dynamicType: DynamicTypeSize) -> UITrai
         UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light),
         UITraitCollection(preferredContentSizeCategory: category),
         UITraitCollection(displayScale: 2),
+        UITraitCollection(accessibilityContrast: .high),
     ])
 }
 

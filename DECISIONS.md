@@ -1,5 +1,40 @@
 # Decisions
 
+## 2026-12-21 (retry the Metal Toolchain probe after download)
+
+`xcodebuild -downloadComponent MetalToolchain` can print "Done downloading"
+and return before `xcrun metal` is usable. On `main` runs 50834752850 and
+50861059437, `Build app (iOS 27 SDK)` failed that probe ~40-60 ms after the
+download, while other jobs on the same `xcode-27-arm64 20261216.0451.1`
+image succeeded ~3-4 s later. `.github/scripts/ensure-metal-toolchain.sh`
+now retries the probe up to 30 times, one second apart, and prints `xcrun metal -v` plus
+`xcodebuild -showComponent MetalToolchain` if it still fails. Each
+post-download probe is preceded by a best-effort `xcrun --kill-cache` so a
+stale lookup cannot stick while the component mounts. The download itself
+is retried up to 3 times, 20 seconds apart, for transient failures such as
+Apple's exit 70 catalog fetch. The Ubuntu `testflight-paths` job runs
+`--self-test` with stubbed tools, so the retry is checked without another
+billed macOS job.
+
+## 2026-12-21 (Vortex sparkles supply their own tagged symbol)
+
+The Release link of #353 failed with an undefined opaque return type of
+`View.tag`. Vortex's default `VortexView` symbols call `.tag` inside the
+package, and that opaque descriptor did not make it into the app link.
+Each feature package now passes its own tagged sparkle image, so `.tag`
+is compiled in the module that uses it.
+
+## 2026-12-21 (CI downloads the Metal Toolchain before compiling SwiftUIShaders)
+
+The iOS 27 SDK build of #352 failed with `cannot execute tool 'metal' due to
+missing Metal Toolchain`. Xcode 27 on the `xcode-27` image can select the
+compiler and still lack `metal` until `xcodebuild -downloadComponent
+MetalToolchain` runs. SwiftUIShaders compiles `SwiftUIShaders.metal` into the
+app, so every job that builds Holmdel now installs that component when
+`xcrun metal` is missing. `.github/scripts/use_xcode_27.sh` covers the
+device, host, TestFlight, CodeQL, and docs jobs; the two simulator jobs call
+the same helper after they pick a runtime. A warm image skips the download.
+
 ## 2026-12-21 (SwiftUIShaders, Vortex, and PopupView stay in the GPL feature packages)
 
 Now Playing, list favorites, the sleep timer, add-by-URL, and favorites

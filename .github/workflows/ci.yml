@@ -167,6 +167,10 @@ jobs:
         run: python3 .github/scripts/test_testflight_what_to_test.py
       - name: Check Xcode 27 selection
         run: python3 .github/scripts/select_xcode_27.py --self-test
+      # The helper retries `xcrun metal` after a download. Ubuntu can stub
+      # that race; the mac jobs should not pay for the check.
+      - name: Check Metal Toolchain helper
+        run: .github/scripts/ensure-metal-toolchain.sh --self-test
 
   # The marketing-site promo window is a date check in plain HTML. It runs here,
   # on a free Linux runner, rather than on the billed mac job that publishes the
@@ -475,6 +479,7 @@ jobs:
           esac
           echo "id=$(xcodebuild -version | shasum -a 256 | cut -c1-12)" >> "$GITHUB_OUTPUT"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          .github/scripts/ensure-metal-toolchain.sh
 
       # Same rationale as the host-tests cache above. Two paths, because Xcode
       # splits the work: the shared store under ~/Library/Caches holds the
@@ -846,6 +851,7 @@ jobs:
           esac
           echo "id=$(xcodebuild -version | shasum -a 256 | cut -c1-12)" >> "$GITHUB_OUTPUT"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          .github/scripts/ensure-metal-toolchain.sh
 
       - name: Cache SwiftPM clones and binary artifacts
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
