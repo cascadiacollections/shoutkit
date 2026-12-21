@@ -115,6 +115,24 @@ Reduce Motion skips the increment and disables the change effect. The glow
 uses the artwork accent, falling back to the same highlight the filled heart
 already uses. The existing "Add favorite" / "Remove favorite" labels stay.
 
+## 2026-12-20 (defer Lottie and AudioKit)
+
+Core Animation drives `PlayingIndicator` and Pow handles confirmation glows.
+Revisit Lottie only when a designer-authored vector animation is impractical
+in Core Animation or SwiftUI. New motion must respect Reduce Motion, Low
+Power Mode, and scene activity.
+
+`AudioLevels` already uses vDSP for spectrum analysis. Revisit AudioKit only
+when a specific effect, analysis, or processing need exceeds what
+`AudioLevels` and AudioStreaming can do. Check AVFoundation and Accelerate
+first.
+
+Before adopting either library, compare smaller alternatives and measure
+the impact on shipped app size and launch time. Check REUSE compliance and
+GPL-3.0 compatibility across the dependency tree. Keep copyleft-only
+dependencies out of MIT packages such as DesignSystem. Require no tracking,
+analytics, or new network traffic, and record any adoption here.
+
 ## 2026-12-20 (keep the phone library out of the widget’s App Group)
 
 TestFlight 0.5.1 (100) saw another `RUNNINGBOARD 0xdead10cc`. Thread 5 was in
