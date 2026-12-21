@@ -1,5 +1,7 @@
 import DesignSystem
 import Playback
+import PlayerFeatureCore
+import Pow
 import SwiftUI
 
 /// The sleep-timer control, split out of ``NowPlayingView``.
@@ -38,6 +40,9 @@ extension NowPlayingView {
             ForEach([15, 30, 45, 60], id: \.self) { minutes in
                 Button("\(minutes) minutes") {
                     sleepTimer.start(duration: TimeInterval(minutes * 60))
+                    if SleepTimerGlow.shouldPlay(started: true, reduceMotion: reduceMotion) {
+                        sleepTimerGlowTrigger += 1
+                    }
                 }
             }
         } label: {
@@ -56,6 +61,11 @@ extension NowPlayingView {
         // ticks — it is, because it doesn't depend on `date` or on whether
         // the timer is running.
         .glassEffectID(TransportGlassID.sleepTimer, in: transportGlass)
+        .changeEffect(
+            .glow(color: artworkAccent ?? .shoutKitHighlight),
+            value: sleepTimerGlowTrigger,
+            isEnabled: reduceMotion == false,
+        )
         .accessibilityLabel(sleepTimer.isActive ? "Sleep timer running" : "Sleep timer")
         .accessibilityValue(sleepTimerValue(sleepTimer, asOf: date))
     }

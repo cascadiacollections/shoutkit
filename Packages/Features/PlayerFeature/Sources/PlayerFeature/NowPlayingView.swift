@@ -33,6 +33,10 @@ public struct NowPlayingView: View {
     /// favorite, switching stations, and iCloud sync do not replay it.
     @State var favoriteGlowTrigger = 0
 
+    /// Incremented only when the listener starts a sleep-timer duration.
+    /// Countdown ticks, cancel, and the timer firing do not replay it.
+    @State var sleepTimerGlowTrigger = 0
+
     /// Identity for the transport row's glass shapes.
     ///
     /// Not `private`: the sleep timer's own glass lives in

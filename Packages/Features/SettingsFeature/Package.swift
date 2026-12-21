@@ -23,6 +23,7 @@ let package = Package(
         .package(path: "../../Persistence"),
         .package(path: "../../FeatureFlags"),
         .package(path: "../../Playback"),
+        .package(url: "https://github.com/EmergeTools/Pow.git", exact: "1.0.6"),
     ],
     targets: [
         .target(
@@ -33,6 +34,7 @@ let package = Package(
                 "Persistence",
                 "FeatureFlags",
                 "Playback",
+                .product(name: "Pow", package: "Pow"),
             ],
             resources: [
                 .copy("Resources/audiostreaming-mit.txt"),

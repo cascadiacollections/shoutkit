@@ -8,14 +8,20 @@ import SwiftUI
 public struct SearchView: View {
     @State private var viewModel: SearchViewModel
     @State private var isFilterSheetPresented = false
-    @Environment(\.playbackController) private var playback
-    @Environment(\.libraryStore) private var library
-    @Environment(\.displayScale) private var displayScale
+    @Environment(\.playbackController) var playback
+    @Environment(\.libraryStore) var library
+    @Environment(\.displayScale) var displayScale
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     /// Switching into the Search tab should drop the keyboard straight into the
     /// search field, matching Apple Music/Podcasts — nobody switches to Search
     /// to look at it.
     @FocusState private var isSearchFieldFocused: Bool
+    /// Incremented only when the listener adds a favorite from this screen.
+    /// Pow's glow watches this counter rather than `isFavorite`, so removing a
+    /// favorite, switching stations, and iCloud sync do not replay it.
+    @State var favoriteGlowTrigger = 0
+    @State var favoriteGlowStationID: Station.ID?
     /// Bumped by the caller when the Search tab is re-tapped while already
     /// selected, so re-selecting Search also refocuses the field — `onAppear`
     /// alone only covers the first switch into this tab.
@@ -115,21 +121,6 @@ public struct SearchView: View {
             SectionHeaderView(String(localized: "Browse by Genre", bundle: .module))
             GenreChips(genres: viewModel.genres, selected: viewModel.activeGenre) { genre in
                 viewModel.selectGenre(genre)
-            }
-        }
-    }
-
-    private func resultsList(_ stations: [Station]) -> some View {
-        LazyVGrid(columns: ShoutKitLayout.stationColumns, spacing: ShoutKitSpacing.small) {
-            ForEach(Array(stations.enumerated()), id: \.element.id) { index, station in
-                StationRow(
-                    station: station,
-                    phase: playback?.phase(for: station) ?? .idle,
-                    isFavorite: library?.isFavorite(station) ?? false,
-                    onTap: { playback?.toggle(station) },
-                    onToggleFavorite: library.map { store in { store.toggleFavorite(station) } },
-                )
-                .prefetchStationArtwork(after: index, in: stations, displayScale: displayScale)
             }
         }
     }

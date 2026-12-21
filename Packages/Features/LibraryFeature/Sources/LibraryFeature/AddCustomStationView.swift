@@ -15,6 +15,8 @@ struct AddCustomStationView: View {
 
     /// Stream URLs already saved as favorites, to refuse a duplicate.
     let existingStreamURLs: Set<String>
+    /// Called after the station is saved, before the sheet dismisses.
+    let onAdded: () -> Void
 
     @State private var urlText = ""
     @State private var name = ""
@@ -96,6 +98,7 @@ struct AddCustomStationView: View {
                     return
                 }
                 library?.addFavorite(CustomStation.station(name: name, streamURL: streamURL))
+                onAdded()
                 dismiss()
             } catch {
                 errorMessage = Self.message(for: error)

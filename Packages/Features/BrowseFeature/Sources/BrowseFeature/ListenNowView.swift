@@ -20,10 +20,16 @@ public struct ListenNowView: View {
     @Environment(\.libraryStore) private var library
     @Environment(\.displayScale) private var displayScale
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     // See `RecentlyPlayedTeaserState` (Persistence) for the no-backfill dismiss logic.
     @State private var recentlyPlayedTeaser = RecentlyPlayedTeaserState()
     @State private var dismissUndo: DismissUndo?
     @State private var dismissUndoExpiryTask: Task<Void, Never>?
+    /// Incremented only when the listener adds a favorite from this screen.
+    /// Pow's glow watches this counter rather than `isFavorite`, so removing a
+    /// favorite, switching stations, and iCloud sync do not replay it.
+    @State private var favoriteGlowTrigger = 0
+    @State private var favoriteGlowStationID: Station.ID?
 
     private struct DismissUndo {
         let stationID: Station.ID
@@ -133,6 +139,9 @@ public struct ListenNowView: View {
                 phase: viewModel.genrePhase,
                 onShowAll: { viewModel.toggleGenreFilter(genre) },
                 onRetry: { viewModel.reloadGenreFilter() },
+                favoriteGlowTrigger: favoriteGlowTrigger,
+                favoriteGlowStationID: favoriteGlowStationID,
+                onToggleFavorite: toggleFavorite,
             )
         } else {
             unfilteredContent
@@ -199,7 +208,7 @@ public struct ListenNowView: View {
                     phase: { playback?.phase(for: $0) ?? .idle },
                     isFavorite: { library?.isFavorite($0) ?? false },
                     onTap: { playback?.toggle($0) },
-                    onToggleFavorite: library.map { store in { store.toggleFavorite($0) } },
+                    onToggleFavorite: library.map { _ in { toggleFavorite($0) } },
                     removeAction: { station in
                         StationRowAction(
                             title: String(localized: "Remove from Recently Played", bundle: .module),
@@ -207,6 +216,13 @@ public struct ListenNowView: View {
                         ) {
                             dismissRecent(station: station, in: displayed)
                         }
+                    },
+                    decorateCard: { station, card in
+                        card.favoriteAddedGlow(
+                            trigger: favoriteGlowTrigger,
+                            isTarget: favoriteGlowStationID == station.id,
+                            reduceMotion: reduceMotion,
+                        )
                     },
                 )
             }
@@ -248,6 +264,17 @@ public struct ListenNowView: View {
         }
     }
 
+    /// Toggles a favorite from a context menu or VoiceOver action. The glow
+    /// fires only when that tap added a favorite.
+    private func toggleFavorite(_ station: Station) {
+        guard let library else { return }
+        let becameFavorite = library.toggleFavorite(station)
+        if FavoriteGlow.shouldPlay(becameFavorite: becameFavorite, reduceMotion: reduceMotion) {
+            favoriteGlowStationID = station.id
+            favoriteGlowTrigger += 1
+        }
+    }
+
     private func undoDismiss(_ undo: DismissUndo) {
         library?.unhideFromListenNow(stationID: undo.stationID)
         recentlyPlayedTeaser.restore(undo.stationID, at: undo.restoreIndex)
@@ -280,7 +307,12 @@ public struct ListenNowView: View {
                         phase: playback?.phase(for: station) ?? .idle,
                         isFavorite: library?.isFavorite(station) ?? false,
                         onTap: { playback?.toggle(station) },
-                        onToggleFavorite: library.map { store in { store.toggleFavorite(station) } },
+                        onToggleFavorite: library.map { _ in { toggleFavorite(station) } },
+                    )
+                    .favoriteAddedGlow(
+                        trigger: favoriteGlowTrigger,
+                        isTarget: favoriteGlowStationID == station.id,
+                        reduceMotion: reduceMotion,
                     )
                     .prefetchStationArtwork(
                         after: index,

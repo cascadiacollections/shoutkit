@@ -12,14 +12,17 @@ import SwiftUI
 /// This is not the carousel the 2026-09-03 pass removed. That one held the head
 /// of the *same* list the grid below it continued, which is what made it a
 /// second shape for one thing.
-public struct StationCarousel: View {
+public struct StationCarousel<DecoratedCard: View>: View {
     private let stations: [Station]
     private let phase: (Station) -> StationPlaybackPhase
     private let isFavorite: (Station) -> Bool
     private let onTap: (Station) -> Void
     private let onToggleFavorite: ((Station) -> Void)?
     private let removeAction: ((Station) -> StationRowAction)?
+    private let decorateCard: (Station, StationCard) -> DecoratedCard
 
+    /// A shelf whose cards the caller can wrap — the feature layer uses this
+    /// for effects DesignSystem itself must not import.
     public init(
         stations: [Station],
         phase: @escaping (Station) -> StationPlaybackPhase,
@@ -27,6 +30,7 @@ public struct StationCarousel: View {
         onTap: @escaping (Station) -> Void,
         onToggleFavorite: ((Station) -> Void)? = nil,
         removeAction: ((Station) -> StationRowAction)? = nil,
+        @ViewBuilder decorateCard: @escaping (Station, StationCard) -> DecoratedCard,
     ) {
         self.stations = stations
         self.phase = phase
@@ -34,6 +38,7 @@ public struct StationCarousel: View {
         self.onTap = onTap
         self.onToggleFavorite = onToggleFavorite
         self.removeAction = removeAction
+        self.decorateCard = decorateCard
     }
 
     public var body: some View {
@@ -43,14 +48,17 @@ public struct StationCarousel: View {
                     // The fixed-width initializer: a shelf card's width is what
                     // makes the next one peek in from the trailing edge, so it
                     // can't be left to the container the way a grid tile's is.
-                    StationCard(
-                        station: station,
-                        phase: phase(station),
-                        width: 150,
-                        isFavorite: isFavorite(station),
-                        onTap: { onTap(station) },
-                        onToggleFavorite: onToggleFavorite.map { toggle in { toggle(station) } },
-                        removeAction: removeAction?(station),
+                    decorateCard(
+                        station,
+                        StationCard(
+                            station: station,
+                            phase: phase(station),
+                            width: 150,
+                            isFavorite: isFavorite(station),
+                            onTap: { onTap(station) },
+                            onToggleFavorite: onToggleFavorite.map { toggle in { toggle(station) } },
+                            removeAction: removeAction?(station),
+                        ),
                     )
                 }
             }
@@ -61,6 +69,27 @@ public struct StationCarousel: View {
         // margins via the caller's padding, which a clipped ScrollView would
         // otherwise cut the peeking card off at.
         .scrollClipDisabled()
+    }
+}
+
+public extension StationCarousel where DecoratedCard == StationCard {
+    init(
+        stations: [Station],
+        phase: @escaping (Station) -> StationPlaybackPhase,
+        isFavorite: @escaping (Station) -> Bool = { _ in false },
+        onTap: @escaping (Station) -> Void,
+        onToggleFavorite: ((Station) -> Void)? = nil,
+        removeAction: ((Station) -> StationRowAction)? = nil,
+    ) {
+        self.init(
+            stations: stations,
+            phase: phase,
+            isFavorite: isFavorite,
+            onTap: onTap,
+            onToggleFavorite: onToggleFavorite,
+            removeAction: removeAction,
+            decorateCard: { _, card in card },
+        )
     }
 }
 

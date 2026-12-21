@@ -1,5 +1,41 @@
 # Decisions
 
+## 2026-12-21 (Pow expands to the feature packages, still tap-driven)
+
+The Now Playing heart glow from earlier today was the right effect and the
+wrong scope. Adding a favorite from Listen Now, Search, or Favorites is the
+same confirmation, and starting a sleep timer, saving a station by URL, and
+importing favorites are the other listener-initiated moments that currently
+end with no tactile answer.
+
+**Pow is a dependency of the GPL-3.0 feature packages, and of nothing MIT.**
+PlayerFeature, BrowseFeature, SearchFeature, LibraryFeature, and
+SettingsFeature may import Pow 1.0.6 (`exact`). DesignSystem stays MIT and
+reusable, so it still does not import Pow: list rows and poster tiles keep
+their presentational contract, and each feature wraps the card or row after
+its own tap. `StationCarousel` gained a `decorateCard` builder for that wrap,
+because the shelf builds its cards internally. The `*FeatureCore` packages
+stay platform-free and hold the trigger rules `swift test` can run on the
+Mac host; they do not import Pow.
+
+**Every effect still watches a tap counter, not the model.** Binding Pow to
+`isFavorite`, `sleepTimer.isActive`, or an imported favorites list would fire
+on remove, station switch, countdown tick, timer expiry, and iCloud sync.
+The counter increments only after the listener's own action succeeds:
+adding a favorite, starting a sleep-timer duration, saving a station by URL,
+or finishing an import that added at least one favorite. Removing a
+favorite, cancelling a timer, a refused add, and an import that added
+nothing stay still. Reduce Motion skips the increment and disables the
+change effect. Favorite glows on lists use `shoutKitHighlight`, the same
+color as the favorited heart; Now Playing keeps the artwork accent.
+Existing accessibility labels, hints, and traits stay.
+
+**The mini-player still has no heart, and play/pause still has no glow.**
+The 2026-09-03 entry removed that heart on purpose. Play and pause are the
+controls people hit constantly; a glow there would be noise. Genre chips
+already morph their glass, and the Listen Now undo banner already
+materializes, so those stay as they are.
+
 ## 2026-12-21 (Pow stays in PlayerFeature, and the favorite glow is tap-driven)
 
 Now Playing needed a short confirmation when a listener favorites the station

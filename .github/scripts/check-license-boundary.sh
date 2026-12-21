@@ -78,3 +78,27 @@ if [ "$violations" -gt 0 ]; then
 fi
 
 echo "License boundary OK: $checked MIT package(s), no GPL-3.0 dependencies."
+
+# Pow is an MIT animation library, so the GPL/MIT path check above cannot see
+# it. DesignSystem and the other reusable packages must still not declare it
+# (DECISIONS.md, 2026-12-21). Reads manifests and lockfiles rather than
+# building, since DesignSystem does not build on Linux.
+pow_violations=0
+while IFS= read -r manifest; do
+    pkg_dir=$(dirname "$manifest")
+    pkg_name=$(basename "$pkg_dir")
+    is_mit "$pkg_dir" || continue
+    if grep -v '^ *//' "$manifest" | grep -qi 'EmergeTools/Pow' \
+        || { [ -f "$pkg_dir/Package.resolved" ] && grep -qi '"pow"' "$pkg_dir/Package.resolved"; }; then
+        echo "error: MIT package '$pkg_name' depends on Pow. Pow belongs in the GPL-3.0 feature packages." >&2
+        pow_violations=$((pow_violations + 1))
+    fi
+done < <(find "$packages_dir" -name Package.swift -not -path '*/.build/*')
+
+if [ "$pow_violations" -gt 0 ]; then
+    echo "" >&2
+    echo "$pow_violations Pow license-boundary violation(s). See DECISIONS.md (2026-12-21)." >&2
+    exit 1
+fi
+
+echo "License boundary OK: MIT packages declare and resolve no Pow."

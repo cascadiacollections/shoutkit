@@ -16,9 +16,15 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 
 ### Added
 - **A glow when you add a favorite.** On Now Playing, tapping the heart to add
-  a favorite briefly lights it in the artwork's accent color. Removing a
-  favorite, switching stations, and iCloud sync leave the heart still, and
-  Reduce Motion skips the glow.
+  a favorite briefly lights it in the artwork's accent color. The same glow,
+  in the favorite highlight color, plays on the station you added from Listen
+  Now, Search, or Favorites. Removing a favorite, switching stations, and
+  iCloud sync leave the station still, and Reduce Motion skips the glow.
+- **A glow on a few other confirmations.** Starting a sleep timer lights the
+  timer control, saving a station by URL lights the add button, and importing
+  favorites that adds at least one station lights Import Favorites. Cancel,
+  a refused add, and an import that adds nothing stay still, and Reduce
+  Motion skips these glows too.
 - **Shake to Report.** On iPhone, iPad and Mac, shake the device to open a problem
   report. Settings → Feedback & Support has the same report, a Shake to Report
   switch, and the existing GitHub issues link. The report can include a screenshot,
