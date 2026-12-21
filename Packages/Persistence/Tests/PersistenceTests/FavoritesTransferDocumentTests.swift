@@ -1,3 +1,4 @@
+import CustomDump
 import Foundation
 @testable import Persistence
 import Testing
@@ -119,6 +120,6 @@ struct FavoritesTransferDocumentTests {
 
         let exported = try FavoritesTransferDocument.encoded(FavoritesTransferDocument(favorites: favorites))
 
-        #expect(try FavoritesTransferDocument.importableFavorites(from: exported) == favorites)
+        expectNoDifference(try FavoritesTransferDocument.importableFavorites(from: exported), favorites)
     }
 }

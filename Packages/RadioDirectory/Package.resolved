@@ -1,5 +1,5 @@
 {
-  "originHash" : "511376e38315975af55d06311a64acf8636d9ac9921314d154c29bcbc535999e",
+  "originHash" : "d5c28c187976b6f5a13d14871d165cd3d8f88c99c8e8f76deff53a91b0fdeb64",
   "pins" : [
     {
       "identity" : "factory",
@@ -26,6 +26,15 @@
       "state" : {
         "revision" : "8a4260f7373493435bd21194585c95b72bfdd401",
         "version" : "1.4.3"
+      }
+    },
+    {
+      "identity" : "swift-custom-dump",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/pointfreeco/swift-custom-dump",
+      "state" : {
+        "revision" : "4fb9e7cbb4b8f5a7354005db39447f570d6b3e19",
+        "version" : "1.7.3"
       }
     },
     {

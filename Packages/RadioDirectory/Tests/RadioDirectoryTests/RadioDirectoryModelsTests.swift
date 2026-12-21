@@ -1,3 +1,4 @@
+import CustomDump
 import Foundation
 @testable import RadioDirectory
 import Testing
@@ -74,7 +75,7 @@ struct StationCodingTests {
 
         let decoded = try JSONDecoder().decode(Station.self, from: JSONEncoder().encode(station))
 
-        #expect(decoded == station)
+        expectNoDifference(decoded, station)
     }
 
     /// `Station.id` was a `String` until it became `Station.ID`. The snapshot on

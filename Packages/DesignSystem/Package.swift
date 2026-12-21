@@ -25,6 +25,10 @@ let package = Package(
         .package(path: "../ImageIODownsample"),
         .package(path: "../RadioDirectory"),
         .package(path: "../Playback"),
+        // Test-only: image snapshots of the station chrome. Not linked into
+        // the library, and not on the in-app Licenses screen (DECISIONS.md,
+        // 2026-12-21).
+        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.7"),
     ],
     targets: [
         .target(
@@ -39,7 +43,10 @@ let package = Package(
         ),
         .testTarget(
             name: "DesignSystemTests",
-            dependencies: ["DesignSystem"],
+            dependencies: [
+                "DesignSystem",
+                .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
+            ],
         ),
     ],
 )

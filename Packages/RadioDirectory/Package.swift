@@ -24,6 +24,9 @@ let package = Package(
         .package(url: "https://github.com/hmlongco/Factory.git", exact: "3.5.3"),
         .package(url: "https://github.com/pointfreeco/swift-clocks", exact: "1.1.1"),
         .package(url: "https://github.com/pointfreeco/swift-concurrency-extras", exact: "1.4.3"),
+        // Test-only: `expectNoDifference` prints a structured diff when a
+        // station model does not match. Not linked into the library.
+        .package(url: "https://github.com/pointfreeco/swift-custom-dump", exact: "1.7.3"),
     ],
     targets: [
         .target(
@@ -40,6 +43,7 @@ let package = Package(
                 "RadioDirectory",
                 .product(name: "Clocks", package: "swift-clocks"),
                 .product(name: "ConcurrencyExtras", package: "swift-concurrency-extras"),
+                .product(name: "CustomDump", package: "swift-custom-dump"),
             ],
             // Real playlists, byte for byte as the browser extension and
             // shoutkit-android test them (CRLF and BOMs included).
