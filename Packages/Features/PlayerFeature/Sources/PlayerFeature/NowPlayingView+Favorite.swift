@@ -7,10 +7,10 @@ import SwiftUI
 
 /// The Now Playing favorite heart, split out of ``NowPlayingView``.
 ///
-/// A real seam: the heart is the only control that talks to the library, and
-/// the Pow glow is a Now Playing flourish that must not leak into list rows.
+/// A real seam: the heart is the only control that talks to the library.
 /// The trigger is a tap counter, not `isFavorite`, so a station change or an
-/// iCloud reload cannot replay the glow.
+/// iCloud reload cannot replay the glow. List rows use the same rule in their
+/// own feature packages; DesignSystem still does not import Pow.
 extension NowPlayingView {
     /// Placed by `transportControls` in `NowPlayingView.swift`.
     @ViewBuilder

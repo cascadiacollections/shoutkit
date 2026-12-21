@@ -23,6 +23,7 @@ let package = Package(
         .package(path: "../../Playback"),
         .package(path: "../../Persistence"),
         .package(path: "../../RadioDirectory"),
+        .package(url: "https://github.com/EmergeTools/Pow.git", exact: "1.0.6"),
     ],
     targets: [
         .target(
@@ -33,6 +34,7 @@ let package = Package(
                 "Playback",
                 "Persistence",
                 "RadioDirectory",
+                .product(name: "Pow", package: "Pow"),
             ],
             resources: [.process("Resources/Localizable.xcstrings")],
             swiftSettings: [optimizeForSize, .defaultIsolation(MainActor.self)],

@@ -1,4 +1,7 @@
+import DesignSystem
 import Persistence
+import Pow
+import SettingsFeatureCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -9,7 +12,10 @@ import UniformTypeIdentifiers
 /// state is used by nothing else in Settings.
 struct FavoritesBackupSection: View {
     @Environment(\.libraryStore) private var library
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var exportFile: FavoritesExportFile?
+    /// Incremented only after an import the listener started adds favorites.
+    @State private var importGlowTrigger = 0
     @State private var isExporting = false
     @State private var isImporting = false
     @State private var alertMessage: String?
@@ -23,6 +29,11 @@ struct FavoritesBackupSection: View {
             Button("Import Favorites", systemImage: "square.and.arrow.down") {
                 isImporting = true
             }
+            .changeEffect(
+                .glow(color: .shoutKitHighlight),
+                value: importGlowTrigger,
+                isEnabled: reduceMotion == false,
+            )
         } header: {
             Text("Favorites Backup")
         } footer: {
@@ -83,6 +94,12 @@ struct FavoritesBackupSection: View {
                 if importResult.addedCount == 0 {
                     presentAlert("No new favorites were imported.")
                 } else {
+                    if ImportGlow.shouldPlay(
+                        addedCount: importResult.addedCount,
+                        reduceMotion: reduceMotion,
+                    ) {
+                        importGlowTrigger += 1
+                    }
                     presentAlert(
                         "Imported \(importResult.addedCount) favorite\(importResult.addedCount == 1 ? "" : "s").",
                     )

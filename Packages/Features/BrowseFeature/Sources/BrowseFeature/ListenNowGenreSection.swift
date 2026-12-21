@@ -18,10 +18,14 @@ struct ListenNowGenreSection: View {
     let phase: GenreStationsPhase?
     let onShowAll: () -> Void
     let onRetry: () -> Void
+    let favoriteGlowTrigger: Int
+    let favoriteGlowStationID: Station.ID?
+    let onToggleFavorite: (Station) -> Void
 
     @Environment(\.playbackController) private var playback
     @Environment(\.libraryStore) private var library
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: ShoutKitSpacing.small) {
@@ -99,7 +103,12 @@ struct ListenNowGenreSection: View {
                     phase: playback?.phase(for: station) ?? .idle,
                     isFavorite: library?.isFavorite(station) ?? false,
                     onTap: { playback?.toggle(station) },
-                    onToggleFavorite: library.map { store in { store.toggleFavorite(station) } },
+                    onToggleFavorite: library.map { _ in { onToggleFavorite(station) } },
+                )
+                .favoriteAddedGlow(
+                    trigger: favoriteGlowTrigger,
+                    isTarget: favoriteGlowStationID == station.id,
+                    reduceMotion: reduceMotion,
                 )
                 .prefetchStationArtwork(
                     after: index,

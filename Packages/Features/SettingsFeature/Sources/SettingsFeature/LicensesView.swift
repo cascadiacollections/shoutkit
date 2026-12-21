@@ -51,8 +51,8 @@ struct LicensesView: View {
             } footer: {
                 Text("""
                 Nuke (kean/Nuke), MIT — station logos and Now Playing artwork. \
-                Pow (EmergeTools/Pow), MIT — the glow on the Now Playing heart when a \
-                favorite is added. \
+                Pow (EmergeTools/Pow), MIT — brief glows when you add a favorite, \
+                start a sleep timer, add a station by URL, or import favorites. \
                 Factory (hmlongco/Factory) and AudioStreaming (dimitris-c/AudioStreaming, \
                 pinned from KevinTCoughlin/AudioStreaming until the open fixes are tagged), MIT. \
                 AudioStreaming's bundled libogg/libvorbis (dimitris-c/AudioXCFrameworks), BSD. \

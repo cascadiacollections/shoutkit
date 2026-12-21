@@ -2,6 +2,7 @@ import DesignSystem
 import LibraryFeatureCore
 import Persistence
 import Playback
+import Pow
 import RadioDirectory
 import SwiftData
 import SwiftUI
@@ -20,6 +21,7 @@ public struct LibraryView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Query(sort: \FavoriteStation.sortIndex, order: .forward)
     private var favorites: [FavoriteStation]
@@ -32,6 +34,13 @@ public struct LibraryView: View {
 
     @State private var topTracksTimeframe: TopTracksTimeframe = .week
     @State private var isAddingStation = false
+    /// Incremented only when the listener adds a favorite from this screen.
+    /// Pow's glow watches this counter rather than `isFavorite`, so removing a
+    /// favorite, switching stations, and iCloud sync do not replay it.
+    @State private var favoriteGlowTrigger = 0
+    @State private var favoriteGlowStationID: Station.ID?
+    /// Incremented only after Add Station by URL saves a new favorite.
+    @State private var addStationGlowTrigger = 0
 
     public init() {}
 
@@ -110,6 +119,11 @@ public struct LibraryView: View {
                 } label: {
                     Label(String(localized: "Add Station by URL", bundle: .module), systemImage: "plus")
                 }
+                .changeEffect(
+                    .glow(color: .shoutKitHighlight),
+                    value: addStationGlowTrigger,
+                    isEnabled: reduceMotion == false,
+                )
             }
             if favorites.isEmpty == false || recents.isEmpty == false {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -118,7 +132,10 @@ public struct LibraryView: View {
             }
         }
         .sheet(isPresented: $isAddingStation) {
-            AddCustomStationView(existingStreamURLs: Set(favorites.compactMap(\.streamURLString)))
+            AddCustomStationView(
+                existingStreamURLs: Set(favorites.compactMap(\.streamURLString)),
+                onAdded: playAddStationGlow,
+            )
         }
         .background(Color.shoutKitBackground)
     }
@@ -129,7 +146,12 @@ public struct LibraryView: View {
             phase: playback?.phase(for: station) ?? .idle,
             isFavorite: library?.isFavorite(station) ?? false,
             onTap: { playback?.toggle(station) },
-            onToggleFavorite: library.map { store in { store.toggleFavorite(station) } },
+            onToggleFavorite: library.map { _ in { toggleFavorite(station) } },
+        )
+        .favoriteAddedGlow(
+            trigger: favoriteGlowTrigger,
+            isTarget: favoriteGlowStationID == station.id,
+            reduceMotion: reduceMotion,
         )
         .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
         .listRowBackground(Color.clear)
@@ -185,6 +207,23 @@ public struct LibraryView: View {
     /// title a few glyphs between the artwork and the play count.
     private var trackLineLimit: Int {
         dynamicTypeSize.isAccessibilitySize ? 2 : 1
+    }
+
+    /// Toggles a favorite from a context menu or VoiceOver action. The glow
+    /// fires only when that tap added a favorite.
+    private func toggleFavorite(_ station: Station) {
+        guard let library else { return }
+        let becameFavorite = library.toggleFavorite(station)
+        if FavoriteGlow.shouldPlay(becameFavorite: becameFavorite, reduceMotion: reduceMotion) {
+            favoriteGlowStationID = station.id
+            favoriteGlowTrigger += 1
+        }
+    }
+
+    private func playAddStationGlow() {
+        if AddStationGlow.shouldPlay(added: true, reduceMotion: reduceMotion) {
+            addStationGlowTrigger += 1
+        }
     }
 
     private func deleteRecents(at offsets: IndexSet) {
