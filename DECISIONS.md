@@ -1,5 +1,17 @@
 # Decisions
 
+## 2026-12-21 (retry the Metal Toolchain probe after download)
+
+`xcodebuild -downloadComponent MetalToolchain` can print "Done downloading"
+and return before `xcrun metal` is usable. On `main` runs 50834752850 and
+50861059437, `Build app (iOS 27 SDK)` failed that probe ~40-60 ms after the
+download, while other jobs on the same `xcode-27-arm64 20261216.0451.1`
+image succeeded ~3-4 s later. `.github/scripts/ensure-metal-toolchain.sh`
+now retries the probe up to 30 times, one second apart, and prints `xcrun metal -v` plus
+`xcodebuild -showComponent MetalToolchain` if it still fails. The Ubuntu
+`testflight-paths` job runs `--self-test` with stubbed tools, so the retry
+is checked without another billed macOS job.
+
 ## 2026-12-21 (Vortex sparkles supply their own tagged symbol)
 
 The Release link of #353 failed with an undefined opaque return type of
