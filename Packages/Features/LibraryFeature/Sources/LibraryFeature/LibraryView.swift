@@ -41,6 +41,8 @@ public struct LibraryView: View {
     @State private var favoriteGlowStationID: Station.ID?
     /// Incremented only after Add Station by URL saves a new favorite.
     @State private var addStationGlowTrigger = 0
+    /// Set only after Add Station by URL saves a new favorite.
+    @State private var addStationToastMessage: String?
 
     public init() {}
 
@@ -124,6 +126,11 @@ public struct LibraryView: View {
                     value: addStationGlowTrigger,
                     isEnabled: reduceMotion == false,
                 )
+                .confirmationSparkle(
+                    trigger: addStationGlowTrigger,
+                    color: .shoutKitHighlight,
+                    reduceMotion: reduceMotion,
+                )
             }
             if favorites.isEmpty == false || recents.isEmpty == false {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -134,10 +141,11 @@ public struct LibraryView: View {
         .sheet(isPresented: $isAddingStation) {
             AddCustomStationView(
                 existingStreamURLs: Set(favorites.compactMap(\.streamURLString)),
-                onAdded: playAddStationGlow,
+                onAdded: playAddStationConfirmation,
             )
         }
         .background(Color.shoutKitBackground)
+        .confirmationToast(message: $addStationToastMessage, reduceMotion: reduceMotion)
     }
 
     private func row(for station: Station) -> some View {
@@ -150,6 +158,12 @@ public struct LibraryView: View {
         )
         .favoriteAddedGlow(
             trigger: favoriteGlowTrigger,
+            isTarget: favoriteGlowStationID == station.id,
+            reduceMotion: reduceMotion,
+        )
+        .confirmationSparkle(
+            trigger: favoriteGlowTrigger,
+            color: .shoutKitHighlight,
             isTarget: favoriteGlowStationID == station.id,
             reduceMotion: reduceMotion,
         )
@@ -220,9 +234,12 @@ public struct LibraryView: View {
         }
     }
 
-    private func playAddStationGlow() {
+    private func playAddStationConfirmation(_ stationName: String) {
         if AddStationGlow.shouldPlay(added: true, reduceMotion: reduceMotion) {
             addStationGlowTrigger += 1
+        }
+        if AddStationToast.shouldShow(added: true) {
+            addStationToastMessage = AddStationToast.message(stationName: stationName)
         }
     }
 

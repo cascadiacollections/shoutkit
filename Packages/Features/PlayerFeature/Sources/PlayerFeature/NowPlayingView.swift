@@ -1,3 +1,4 @@
+import AudioLevels
 import DesignSystem
 import Persistence
 import Playback
@@ -37,6 +38,10 @@ public struct NowPlayingView: View {
     /// Countdown ticks, cancel, and the timer firing do not replay it.
     @State var sleepTimerGlowTrigger = 0
 
+    /// Set only when the listener starts a sleep-timer duration. The toast
+    /// names the duration because the countdown is easy to miss.
+    @State var sleepTimerToastMessage: String?
+
     /// Identity for the transport row's glass shapes.
     ///
     /// Not `private`: the sleep timer's own glass lives in
@@ -56,9 +61,12 @@ public struct NowPlayingView: View {
 
     public var body: some View {
         ZStack {
-            AmbientArtworkBackdrop(
+            NowPlayingHeroBackdrop(
                 artworkURL: effectiveArtwork.primaryURL,
                 fallbackArtworkURL: effectiveArtwork.fallbackURL,
+                isPlaying: playback.map(isPlaying) ?? false,
+                visualizerEnabled: settings?.isVisualizerEnabled ?? true,
+                audioLevels: { playback?.audioLevels() ?? AsyncStream { $0.finish() } },
             )
 
             if let playback, let station = playback.currentStation {
@@ -69,6 +77,7 @@ public struct NowPlayingView: View {
         }
         .presentationDragIndicator(.visible)
         .tint(accent)
+        .confirmationToast(message: $sleepTimerToastMessage, reduceMotion: reduceMotion)
         .onChange(of: artworkLoadRequest) { _, _ in
             artworkAccent = nil
         }

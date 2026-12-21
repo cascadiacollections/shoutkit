@@ -24,6 +24,8 @@ let package = Package(
         .package(path: "../../Persistence"),
         .package(path: "../../RadioDirectory"),
         .package(url: "https://github.com/EmergeTools/Pow.git", exact: "1.0.6"),
+        .package(url: "https://github.com/exyte/PopupView.git", exact: "5.0.11"),
+        .package(url: "https://github.com/twostraws/Vortex.git", exact: "1.0.6"),
     ],
     targets: [
         .target(
@@ -33,8 +35,10 @@ let package = Package(
                 "LibraryFeatureCore",
                 "Playback",
                 "Persistence",
+                .product(name: "PopupView", package: "PopupView"),
                 "RadioDirectory",
                 .product(name: "Pow", package: "Pow"),
+                .product(name: "Vortex", package: "Vortex"),
             ],
             resources: [.process("Resources/Localizable.xcstrings")],
             swiftSettings: [optimizeForSize, .defaultIsolation(MainActor.self)],
