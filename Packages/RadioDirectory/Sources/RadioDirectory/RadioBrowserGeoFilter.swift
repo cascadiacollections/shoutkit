@@ -10,10 +10,14 @@ public struct RadioBrowserGeoFilter: Equatable, Sendable {
     public let countryCode: String?
 
     public init(countryCode: String?) {
-        let normalized = countryCode?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .uppercased()
-        self.countryCode = normalized?.isEmpty == false ? normalized : nil
+        // Locales can specify numeric macroregions such as 001 (World).
+        // Radio-Browser expects a two-letter country code, not a macroregion.
+        let trimmed = countryCode?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let trimmed, trimmed.wholeMatch(of: /[A-Za-z]{2}/) != nil {
+            self.countryCode = trimmed.uppercased()
+        } else {
+            self.countryCode = nil
+        }
     }
 
     /// The region from `locale`, which is the device's region setting, not its
