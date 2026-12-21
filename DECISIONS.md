@@ -1,5 +1,32 @@
 # Decisions
 
+## 2026-12-21 (Keep the Now Playing sheet and prefer native zoom for #348)
+
+Keep the large sheet. Native zoom is enough for the proposed visual
+effect of expanding the mini player as a whole. We have no requirement
+for a custom presentation style or a separate drag gesture that would
+justify adding Transmission. This is a design decision from code review.
+Interactive dismissal from the tab accessory still needs an iOS trial
+before we enable zoom.
+
+`RootView` owns both ends of the transition. For a mini-player tap, use
+one namespace there, mark `MiniPlayerView` with
+`.matchedTransitionSource(id:in:)` and apply
+`.navigationTransition(.zoom(sourceID:in:))` to the sheet's
+`NowPlayingView`. Identify the accessory by a constant so a station
+change during playback leaves the return target intact. A station link
+can also set `isShowingNowPlaying` without a tap. Keep the standard
+presentation for links, Reduce Motion, Low Power Mode and inactive
+scenes. CarPlay uses its own `CPNowPlayingTemplate`.
+
+Before shipping, cancel and complete a swipe down with the tab bar
+expanded and minimized, then try the close button. Repeat after resizing
+the window and at accessibility text sizes. Check that the sheet returns
+to the visible accessory and that VoiceOver focus enters the sheet,
+stays there on cancellation and returns to the mini player on dismissal.
+If the system gesture or return target proves unreliable, keep the
+standard sheet until a specific limitation warrants revisiting #348.
+
 ## 2026-12-21 (Vortex sparkles supply their own tagged symbol)
 
 The Release link of #353 failed with an undefined opaque return type of
