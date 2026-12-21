@@ -57,9 +57,22 @@ private struct ConfirmationSparkleBurst: View {
 
     private var sparkleCanvas: some View {
         VortexViewReader { proxy in
-            VortexView(sparkleSystem, targetFrameRate: 30)
-                .onAppear { proxy.burst() }
+            VortexView(sparkleSystem, targetFrameRate: 30) {
+                sparkleSymbol
+            }
+            .onAppear { proxy.burst() }
         }
+    }
+
+    /// Explicit symbols keep `.tag` in this module. Vortex's default symbols
+    /// compile `.tag` inside the package, and the Release link then misses the
+    /// opaque return type of `View.tag`.
+    private var sparkleSymbol: some View {
+        Image(systemName: "sparkle")
+            .resizable()
+            .frame(width: 16, height: 16)
+            .blendMode(.plusLighter)
+            .tag("sparkle")
     }
 
     private var sparkleSystem: VortexSystem {

@@ -6,6 +6,13 @@ import RadioDirectory
 import SwiftData
 import Testing
 
+/// `expectNoDifference` requires `Equatable`. A tuple does not conform, so the
+/// merge assertion compares this value instead of `(name:playCount:)`.
+private struct RecentPlay: Equatable {
+    let name: String
+    let playCount: Int
+}
+
 @MainActor
 struct LibraryStoreDeduplicationTests {
     let container = ShoutKitModelContainer.makeContainer(inMemory: true)
@@ -94,8 +101,11 @@ struct LibraryStoreDeduplicationTests {
             FetchDescriptor<RecentStation>(sortBy: [SortDescriptor(\.playedAt, order: .reverse)]),
         )
         expectNoDifference(
-            recents.map { (name: $0.name, playCount: $0.playCount) },
-            [(name: "Watch", playCount: 5), (name: "WFMU", playCount: 5)],
+            recents.map { RecentPlay(name: $0.name, playCount: $0.playCount) },
+            [
+                RecentPlay(name: "Watch", playCount: 5),
+                RecentPlay(name: "WFMU", playCount: 5),
+            ],
         )
         #expect(store.mergeDuplicateStations() == 0)
     }
