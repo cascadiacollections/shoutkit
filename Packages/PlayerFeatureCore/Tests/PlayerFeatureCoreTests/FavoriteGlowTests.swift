@@ -10,11 +10,11 @@ struct FavoriteGlowTests {
         #expect(FavoriteGlow.shouldPlay(becameFavorite: false, reduceMotion: false) == false)
     }
 
-    @Test func `Reduce Motion skips the glow even when adding`() {
+    @Test func `reduced motion skips the glow even when adding`() {
         #expect(FavoriteGlow.shouldPlay(becameFavorite: true, reduceMotion: true) == false)
     }
 
-    @Test func `Reduce Motion still skips the glow when removing`() {
+    @Test func `reduced motion still skips the glow when removing`() {
         #expect(FavoriteGlow.shouldPlay(becameFavorite: false, reduceMotion: true) == false)
     }
 }
