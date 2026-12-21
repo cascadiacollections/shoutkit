@@ -1,5 +1,26 @@
 # Decisions
 
+## 2026-12-21 (Keep SwiftUIShaders for Now Playing and defer Inferno)
+
+Inferno's caller-supplied time would let PlayerFeature advance a shader
+at a slower cadence tied to `AudioLevels`. We already control when motion
+stops. `NowPlayingHeroBackdrop` removes `.bcsAurora` and cancels its meter
+task when Reduce Motion or Low Power Mode is on, the scene is inactive,
+playback stops, or the visualizer is off. While active, band energy changes
+intensity and speed, which does not set a frame-rate limit.
+
+Keep the aurora unless profiling shows a power, thermal, or frame-time
+problem or we need a cadence the modifier cannot provide. The existing
+gates give us no reason to vendor another shader, and we have no device
+measurements showing that a slower clock would save power.
+
+If that changes, compare Water, Wave, and Circle Wave against the aurora
+and the static `AmbientArtworkBackdrop` on the same device with the same
+playback and artwork. Measure energy use, thermal state, and frame times,
+then compare clean Metal compile time and binary size. Before adopting
+copied shaders, verify the MIT terms, preserve attribution, and check
+SPDX headers with REUSE.
+
 ## 2026-12-21 (Vortex sparkles supply their own tagged symbol)
 
 The Release link of #353 failed with an undefined opaque return type of
