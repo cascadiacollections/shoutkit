@@ -25,6 +25,7 @@ let package = Package(
         .package(path: "../../RadioDirectory"),
         .package(url: "https://github.com/EmergeTools/Pow.git", exact: "1.0.6"),
         .package(url: "https://github.com/hmlongco/Factory.git", exact: "3.5.3"),
+        .package(url: "https://github.com/twostraws/Vortex.git", exact: "1.0.6"),
     ],
     targets: [
         .target(
@@ -37,6 +38,7 @@ let package = Package(
                 "RadioDirectory",
                 .product(name: "FactoryKit", package: "Factory"),
                 .product(name: "Pow", package: "Pow"),
+                .product(name: "Vortex", package: "Vortex"),
             ],
             resources: [.process("Resources/Localizable.xcstrings")],
             swiftSettings: [optimizeForSize, .defaultIsolation(MainActor.self)],

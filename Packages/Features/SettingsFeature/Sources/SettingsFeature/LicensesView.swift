@@ -27,6 +27,15 @@ struct LicensesView: View {
                 NavigationLink("Pow — MIT") {
                     LicenseTextView(title: "MIT", resource: "pow-mit")
                 }
+                NavigationLink("SwiftUIShaders — MIT") {
+                    LicenseTextView(title: "MIT", resource: "swiftuishaders-mit")
+                }
+                NavigationLink("Vortex — MIT") {
+                    LicenseTextView(title: "MIT", resource: "vortex-mit")
+                }
+                NavigationLink("PopupView — MIT") {
+                    LicenseTextView(title: "MIT", resource: "popupview-mit")
+                }
                 NavigationLink("Factory — MIT") {
                     LicenseTextView(title: "MIT", resource: "factory-mit")
                 }
@@ -53,6 +62,12 @@ struct LicensesView: View {
                 Nuke (kean/Nuke), MIT — station logos and Now Playing artwork. \
                 Pow (EmergeTools/Pow), MIT — brief glows when you add a favorite, \
                 start a sleep timer, add a station by URL, or import favorites. \
+                SwiftUIShaders (krispuckett/SwiftUIShaders), MIT — a gated aurora \
+                on the Now Playing backdrop while a station is playing. \
+                Vortex (twostraws/Vortex), MIT — a short sparkle when you add a \
+                favorite, start a sleep timer, or save a station by URL. \
+                PopupView (exyte/PopupView), MIT — brief toasts when you start a \
+                sleep timer, save a station by URL, or import favorites. \
                 Factory (hmlongco/Factory) and AudioStreaming (dimitris-c/AudioStreaming, \
                 pinned from KevinTCoughlin/AudioStreaming until the open fixes are tagged), MIT. \
                 AudioStreaming's bundled libogg/libvorbis (dimitris-c/AudioXCFrameworks), BSD. \

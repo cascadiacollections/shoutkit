@@ -1,5 +1,5 @@
 {
-  "originHash" : "b6ba9e8158505aecf629adfc02156af0dfe69d7c7fbf471edb50c14a71d585a6",
+  "originHash" : "c88ad0a1b580f1ef30981247de2e631d420c966cc23e7f72450a177c379e029d",
   "pins" : [
     {
       "identity" : "factory",
@@ -16,6 +16,15 @@
       "location" : "https://github.com/EmergeTools/Pow.git",
       "state" : {
         "revision" : "1b4b1dda28c50b95f0872927ee2226fe8b58950e",
+        "version" : "1.0.6"
+      }
+    },
+    {
+      "identity" : "vortex",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/twostraws/Vortex.git",
+      "state" : {
+        "revision" : "6c01f073c48bc718fed1a97e859eee7bd9914cb8",
         "version" : "1.0.6"
       }
     }

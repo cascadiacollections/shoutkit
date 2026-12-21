@@ -102,3 +102,30 @@ if [ "$pow_violations" -gt 0 ]; then
 fi
 
 echo "License boundary OK: MIT packages declare and resolve no Pow."
+
+# SwiftUIShaders, Vortex, and PopupView are MIT UI libraries, so the GPL/MIT
+# path check above cannot see them. DesignSystem, AudioLevels, and the other
+# reusable packages must still not declare them (DECISIONS.md, 2026-12-21).
+# Reads manifests and lockfiles rather than building, since DesignSystem does
+# not build on Linux.
+ui_dependency_violations=0
+while IFS= read -r manifest; do
+    pkg_dir=$(dirname "$manifest")
+    pkg_name=$(basename "$pkg_dir")
+    is_mit "$pkg_dir" || continue
+    resolved="$pkg_dir/Package.resolved"
+    if grep -v '^ *//' "$manifest" | grep -qiE 'krispuckett/SwiftUIShaders|twostraws/Vortex|exyte/PopupView' \
+        || { [ -f "$resolved" ] && grep -qiE '"swiftuishaders"|"vortex"|"popupview"' "$resolved"; }; then
+        echo "error: MIT package '$pkg_name' depends on SwiftUIShaders, Vortex, or PopupView." >&2
+        echo "       Those libraries belong in the GPL-3.0 feature packages." >&2
+        ui_dependency_violations=$((ui_dependency_violations + 1))
+    fi
+done < <(find "$packages_dir" -name Package.swift -not -path '*/.build/*')
+
+if [ "$ui_dependency_violations" -gt 0 ]; then
+    echo "" >&2
+    echo "$ui_dependency_violations SwiftUIShaders/Vortex/PopupView license-boundary violation(s). See DECISIONS.md (2026-12-21)." >&2
+    exit 1
+fi
+
+echo "License boundary OK: MIT packages declare and resolve no SwiftUIShaders, Vortex, or PopupView."

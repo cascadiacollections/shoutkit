@@ -16,6 +16,8 @@ struct FavoritesBackupSection: View {
     @State private var exportFile: FavoritesExportFile?
     /// Incremented only after an import the listener started adds favorites.
     @State private var importGlowTrigger = 0
+    /// Set only after an import the listener started adds favorites.
+    @State private var importToastMessage: String?
     @State private var isExporting = false
     @State private var isImporting = false
     @State private var alertMessage: String?
@@ -65,6 +67,7 @@ struct FavoritesBackupSection: View {
         } message: {
             Text(alertMessage ?? "An unknown error occurred.")
         }
+        .confirmationToast(message: $importToastMessage, reduceMotion: reduceMotion)
     }
 
     private func startExport() {
@@ -100,9 +103,9 @@ struct FavoritesBackupSection: View {
                     ) {
                         importGlowTrigger += 1
                     }
-                    presentAlert(
-                        "Imported \(importResult.addedCount) favorite\(importResult.addedCount == 1 ? "" : "s").",
-                    )
+                    if ImportToast.shouldShow(addedCount: importResult.addedCount) {
+                        importToastMessage = ImportToast.message(addedCount: importResult.addedCount)
+                    }
                 }
             } catch {
                 presentAlert(error.localizedDescription)

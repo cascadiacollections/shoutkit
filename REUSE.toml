@@ -92,6 +92,24 @@ SPDX-FileCopyrightText = "2023 Emerge Tools, Inc."
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
+path = "Packages/Features/SettingsFeature/Sources/SettingsFeature/Resources/swiftuishaders-mit.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Kris Puckett"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "Packages/Features/SettingsFeature/Sources/SettingsFeature/Resources/vortex-mit.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2024 Paul Hudson"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "Packages/Features/SettingsFeature/Sources/SettingsFeature/Resources/popupview-mit.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2019 exyte"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
 path = "Packages/Features/SettingsFeature/Sources/SettingsFeature/Resources/ogg-bsd.txt"
 precedence = "override"
 SPDX-FileCopyrightText = "2002 Xiph.org Foundation"

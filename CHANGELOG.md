@@ -15,6 +15,20 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 ## [Unreleased]
 
 ### Added
+- **A quiet aurora on Now Playing while a station plays.** The hero backdrop
+  picks up a slow SwiftUIShaders aurora, nudged by the same live level meter
+  already on that screen. Reduce Motion, Low Power Mode, leaving the app,
+  pausing, or turning the visualizer off returns the original still backdrop.
+- **A short sparkle on a few confirmations.** Adding a favorite, starting a
+  sleep timer, and saving a station by URL burst a brief sparkle in the
+  artwork accent or the favorite highlight color. Removals, cancelled timers,
+  refused adds, and iCloud sync stay still, and Reduce Motion skips the
+  sparkle.
+- **A toast when the result isn't under the tap.** Starting a sleep timer,
+  saving a station by URL, and importing favorites that add at least one
+  station show a brief confirmation. Cancel, a refused add, and an import
+  that adds nothing stay quiet. Reduce Motion keeps the toast and skips the
+  slide.
 - **A glow when you add a favorite.** On Now Playing, tapping the heart to add
   a favorite briefly lights it in the artwork's accent color. The same glow,
   in the favorite highlight color, plays on the station you added from Listen

@@ -43,6 +43,9 @@ extension NowPlayingView {
                     if SleepTimerGlow.shouldPlay(started: true, reduceMotion: reduceMotion) {
                         sleepTimerGlowTrigger += 1
                     }
+                    if SleepTimerToast.shouldShow(started: true) {
+                        sleepTimerToastMessage = SleepTimerToast.message(minutes: minutes)
+                    }
                 }
             }
         } label: {
@@ -65,6 +68,11 @@ extension NowPlayingView {
             .glow(color: artworkAccent ?? .shoutKitHighlight),
             value: sleepTimerGlowTrigger,
             isEnabled: reduceMotion == false,
+        )
+        .confirmationSparkle(
+            trigger: sleepTimerGlowTrigger,
+            color: artworkAccent ?? .shoutKitHighlight,
+            reduceMotion: reduceMotion,
         )
         .accessibilityLabel(sleepTimer.isActive ? "Sleep timer running" : "Sleep timer")
         .accessibilityValue(sleepTimerValue(sleepTimer, asOf: date))

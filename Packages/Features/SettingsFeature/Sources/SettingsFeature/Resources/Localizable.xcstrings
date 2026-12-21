@@ -117,6 +117,9 @@
     "Nuke — MIT" : {
       "comment" : "A license for the Nuke package."
     },
+    "PopupView — MIT" : {
+      "comment" : "A license for the PopupView package."
+    },
     "Pow — MIT" : {
       "comment" : "A license for the Pow package."
     },
@@ -129,6 +132,12 @@
     },
     "Privacy" : {
 
+    },
+    "SwiftUIShaders — MIT" : {
+      "comment" : "A license for the SwiftUIShaders package."
+    },
+    "Vortex — MIT" : {
+      "comment" : "A license for the Vortex package."
     },
     "Radio-Browser" : {
 
