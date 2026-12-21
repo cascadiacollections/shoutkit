@@ -1,4 +1,5 @@
 import CoreData
+import CustomDump
 import Foundation
 @testable import Persistence
 import RadioDirectory
@@ -92,8 +93,10 @@ struct LibraryStoreDeduplicationTests {
         let recents = try context.fetch(
             FetchDescriptor<RecentStation>(sortBy: [SortDescriptor(\.playedAt, order: .reverse)]),
         )
-        #expect(recents.map(\.name) == ["Watch", "WFMU"])
-        #expect(recents.map(\.playCount) == [5, 5])
+        expectNoDifference(
+            recents.map { (name: $0.name, playCount: $0.playCount) },
+            [(name: "Watch", playCount: 5), (name: "WFMU", playCount: 5)],
+        )
         #expect(store.mergeDuplicateStations() == 0)
     }
 

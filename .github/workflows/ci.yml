@@ -64,6 +64,10 @@ jobs:
           persist-credentials: false
       - name: Check MIT packages take no GPL-3.0 dependencies
         run: .github/scripts/check-license-boundary.sh
+      # swift-custom-dump and swift-snapshot-testing are declared in the
+      # manifests and must not reach a library target or the app project.
+      - name: Check test-only packages stay on test targets
+        run: python3 .github/scripts/check-test-only-dependencies.py
 
   # Every file has a license per REUSE.toml, which mirrors the README's
   # Licensing table. Linux, a few seconds, pinned version so a new reuse

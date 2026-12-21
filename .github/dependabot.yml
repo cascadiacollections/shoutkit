@@ -25,7 +25,9 @@ updates:
   # Upstream: https://github.com/dependabot/dependabot-core/issues/16950
   #
   # Restore the block below once #16950 is fixed. Until then Factory
-  # (`exact`, nine manifests), AudioStreaming and Pulse are hand-bumps.
+  # (`exact`, nine manifests), AudioStreaming, Pulse, swift-clocks,
+  # swift-concurrency-extras, swift-custom-dump and swift-snapshot-testing
+  # are hand-bumps.
   #
   # - package-ecosystem: swift
   #   directories:

@@ -75,6 +75,9 @@ public struct StationArtworkView: View {
     /// the old generic glyph, which is right for surfaces with no name to show
     /// (track artwork, previews).
     private let placeholderSeed: String?
+    /// True when a snapshot test supplied the bitmap. The load must not replace
+    /// it. Production initializers leave this false.
+    private let holdsProvidedThumbnail: Bool
 
     @State private var thumbnail: UIImage?
     /// The URL `thumbnail` was loaded for, so a reused row can drop the
@@ -96,6 +99,7 @@ public struct StationArtworkView: View {
         self.cornerRadius = cornerRadius
         self.isPlaying = isPlaying
         self.placeholderSeed = placeholderSeed
+        holdsProvidedThumbnail = false
     }
 
     /// Square artwork that fills the width it is given — the poster-grid tile.
@@ -124,6 +128,7 @@ public struct StationArtworkView: View {
         cornerRadius: CGFloat,
         isPlaying: Bool,
         placeholderSeed: String?,
+        providedThumbnail: UIImage? = nil,
     ) {
         self.artworkURL = artworkURL
         self.fallbackArtworkURL = fallbackArtworkURL
@@ -131,6 +136,29 @@ public struct StationArtworkView: View {
         self.cornerRadius = cornerRadius
         self.isPlaying = isPlaying
         self.placeholderSeed = placeholderSeed
+        holdsProvidedThumbnail = providedThumbnail != nil
+        if let providedThumbnail {
+            _thumbnail = State(initialValue: providedThumbnail)
+            _thumbnailURL = State(initialValue: artworkURL)
+        }
+    }
+
+    /// A tile that already shows `image`, for snapshot tests.
+    ///
+    /// The view loads in ``body``'s `.task`. `assertSnapshot` draws before that
+    /// task runs, so a wide wordmark would still be the placeholder and the
+    /// inset-versus-crop decision would not be in the picture. Production
+    /// callers use the public initializers, which load.
+    static func showingForSnapshot(_ image: UIImage, size: CGFloat) -> StationArtworkView {
+        StationArtworkView(
+            artworkURL: URL(fileURLWithPath: "/snapshot-wordmark"),
+            fallbackArtworkURL: nil,
+            sizing: .fixed(size),
+            cornerRadius: ShoutKitRadius.small,
+            isPlaying: false,
+            placeholderSeed: nil,
+            providedThumbnail: image,
+        )
     }
 
     public var body: some View {
@@ -146,10 +174,14 @@ public struct StationArtworkView: View {
             .clipShape(shape)
             .overlay { shape.stroke(.white.opacity(0.12), lineWidth: 0.5) }
             .onChange(of: artworkRequest) { _, _ in
+                guard holdsProvidedThumbnail == false else { return }
                 thumbnail = nil
                 thumbnailURL = nil
             }
-            .task(id: artworkRequest) { await loadArtwork() }
+            .task(id: artworkRequest) {
+                guard holdsProvidedThumbnail == false else { return }
+                await loadArtwork()
+            }
     }
 
     private var shape: RoundedRectangle {

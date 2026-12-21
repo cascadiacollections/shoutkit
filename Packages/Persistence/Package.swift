@@ -31,6 +31,9 @@ let package = Package(
         // is a resolution failure for an adopter on a different Factory version,
         // not a routine bump. The dependabot `factory` group spans all of them.
         .package(url: "https://github.com/hmlongco/Factory.git", exact: "3.5.3"),
+        // Test-only: `expectNoDifference` for favorites and recents comparisons.
+        // Not linked into the library.
+        .package(url: "https://github.com/pointfreeco/swift-custom-dump", exact: "1.7.3"),
     ],
     targets: [
         .target(
@@ -44,7 +47,10 @@ let package = Package(
         ),
         .testTarget(
             name: "PersistenceTests",
-            dependencies: ["Persistence"],
+            dependencies: [
+                "Persistence",
+                .product(name: "CustomDump", package: "swift-custom-dump"),
+            ],
         ),
     ],
 )

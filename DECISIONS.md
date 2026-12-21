@@ -1,5 +1,62 @@
 # Decisions
 
+## 2026-12-21 (snapshot tests for the station chrome, and structured diffs)
+
+A failed `#expect(decoded == station)` prints two station values and leaves
+the reader to spot the field. `expectNoDifference` from swift-custom-dump
+1.7.3 (`exact`, MIT) prints the field that changed. It is on the
+RadioDirectory and Persistence test targets only, and it replaces the
+equality check in three places where the value is a model rather than a
+string: the station JSON round trip, the favorites backup round trip, and
+the recents merge that used to compare names and play counts separately.
+Other equality checks stay as they are. The library is not in the app, for
+the same reason swift-clocks is not (2026-11-28): the listener never runs
+it, and the in-app Licenses screen lists what ships.
+
+swift-snapshot-testing 1.19.7 (`exact`, MIT) is a test-only dependency of
+DesignSystem, and only the `SnapshotTesting` product. `InlineSnapshotTesting`
+is the product that pulls in swift-syntax, and these tests do not use it.
+SwiftPM still resolves swift-syntax 604.0.0 and swift-custom-dump 1.7.3 into
+DesignSystem's lockfile, because the snapshot-testing manifest declares them.
+The test target does not link either one. swift-syntax is Apache-2.0, which
+the third-party list already accepts.
+The suite is Swift Testing, `@Suite(.snapshots(record: .never))` plus
+`assertSnapshot`, and it covers the layouts that have already regressed:
+`StationCard` at AX3, where the caption used to truncate to one line;
+`StationRow` in light and dark; and `StationArtworkView` with a 5:1
+wordmark, which must inset rather than crop. Traits pin `displayScale` to 2
+because the simulator job picks whichever iPhone the image has installed.
+`perceptualPrecision` is 0.98 so a font rasterization difference between
+simulator builds is not a failure. No extra macOS job and no device matrix.
+
+**A missing reference fails the test, and this checkout cannot render the
+PNGs.** `assertSnapshot` in 1.19.7 writes a missing reference when record
+mode is `.missing` and then still records a failure, so the following run
+can compare. `.never` fails without writing. `DesignSystemTests` runs in
+the iOS Simulator job on a non-draft pull request. Committing the suite
+with no PNGs would turn that job red, and this machine has no simulator to
+record them. On CI, a test whose PNG is absent is skipped. Locally, record
+mode is `.missing`: the first run writes the PNG and fails, the second run
+compares. CI stays on `.never` even after the PNGs land, because the job
+retries a failed test and a rewrite on the first failure would make the
+retry pass. Once the four PNGs are committed, the skip no longer fires and
+CI compares them.
+
+The wordmark snapshot cannot wait on the view's `.task`. `assertSnapshot`
+draws the first frame, and the load finishes later, so the picture would be
+the placeholder. `StationArtworkView.showingForSnapshot` holds a provided
+bitmap and skips the load. The public initializers are unchanged.
+
+**Not snapshotted: the Now Playing title block.** It is a method on
+`NowPlayingView` in PlayerFeature, which has no test target. Drawing it
+needs a `PlaybackController`, dismiss, `openURL`, and the glass overflow
+menu. That is a brittle simulator suite, not a DesignSystem snapshot, so it
+was left out.
+
+CI's license-boundary job now also fails if either package, or the
+`SnapshotTesting` or `CustomDump` product, appears on a library target or
+in the app project file.
+
 ## 2026-12-21 (Pow expands to the feature packages, still tap-driven)
 
 The Now Playing heart glow from earlier today was the right effect and the
