@@ -54,3 +54,7 @@ if [ -n "$reported_sdk" ] && [ "$reported_sdk" != "$sdk" ]; then
   echo "::error::selector reported iphoneos ${reported_sdk} but xcrun reports ${sdk}"
   exit 1
 fi
+
+# SwiftUIShaders compiles Metal into the app. The Xcode 27 image can select
+# this toolchain and still lack `metal` until the component is downloaded.
+"$root/.github/scripts/ensure-metal-toolchain.sh"

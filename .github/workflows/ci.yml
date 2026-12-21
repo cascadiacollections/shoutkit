@@ -475,6 +475,7 @@ jobs:
           esac
           echo "id=$(xcodebuild -version | shasum -a 256 | cut -c1-12)" >> "$GITHUB_OUTPUT"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          .github/scripts/ensure-metal-toolchain.sh
 
       # Same rationale as the host-tests cache above. Two paths, because Xcode
       # splits the work: the shared store under ~/Library/Caches holds the
@@ -846,6 +847,7 @@ jobs:
           esac
           echo "id=$(xcodebuild -version | shasum -a 256 | cut -c1-12)" >> "$GITHUB_OUTPUT"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          .github/scripts/ensure-metal-toolchain.sh
 
       - name: Cache SwiftPM clones and binary artifacts
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

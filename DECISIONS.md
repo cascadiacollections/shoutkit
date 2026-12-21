@@ -1,5 +1,16 @@
 # Decisions
 
+## 2026-12-21 (CI downloads the Metal Toolchain before compiling SwiftUIShaders)
+
+The iOS 27 SDK build of #352 failed with `cannot execute tool 'metal' due to
+missing Metal Toolchain`. Xcode 27 on the `xcode-27` image can select the
+compiler and still lack `metal` until `xcodebuild -downloadComponent
+MetalToolchain` runs. SwiftUIShaders compiles `SwiftUIShaders.metal` into the
+app, so every job that builds Holmdel now installs that component when
+`xcrun metal` is missing. `.github/scripts/use_xcode_27.sh` covers the
+device, host, TestFlight, CodeQL, and docs jobs; the two simulator jobs call
+the same helper after they pick a runtime. A warm image skips the download.
+
 ## 2026-12-21 (SwiftUIShaders, Vortex, and PopupView stay in the GPL feature packages)
 
 Now Playing, list favorites, the sleep timer, add-by-URL, and favorites
