@@ -86,6 +86,12 @@ SPDX-FileCopyrightText = "2015-2026 Alexander Grebenyuk"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
+path = "Packages/Features/SettingsFeature/Sources/SettingsFeature/Resources/pow-mit.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2023 Emerge Tools, Inc."
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
 path = "Packages/Features/SettingsFeature/Sources/SettingsFeature/Resources/ogg-bsd.txt"
 precedence = "override"
 SPDX-FileCopyrightText = "2002 Xiph.org Foundation"

@@ -41,6 +41,7 @@ let package = Package(
                 .copy("Resources/mit.txt"),
                 .copy("Resources/nuke-mit.txt"),
                 .copy("Resources/ogg-bsd.txt"),
+                .copy("Resources/pow-mit.txt"),
                 .copy("Resources/pulse-mit.txt"),
                 .copy("Resources/vorbis-bsd.txt"),
                 .process("Resources/Localizable.xcstrings"),

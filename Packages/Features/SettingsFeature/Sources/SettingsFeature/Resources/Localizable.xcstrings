@@ -111,8 +111,14 @@
     "Nuke (kean/Nuke), MIT — station logos and Now Playing artwork. Factory (hmlongco/Factory) and AudioStreaming (dimitris-c/AudioStreaming, pinned from KevinTCoughlin/AudioStreaming until the open fixes are tagged), MIT. AudioStreaming's bundled libogg/libvorbis (dimitris-c/AudioXCFrameworks), BSD. Pulse (kean/Pulse), MIT — a debug-only network inspector, not included in Release builds. The full inventory lives in THIRD_PARTY_LICENSES.md in the repository." : {
       "comment" : "A list of the licenses that ship with the app."
     },
+    "Nuke (kean/Nuke), MIT — station logos and Now Playing artwork. Pow (EmergeTools/Pow), MIT — the glow on the Now Playing heart when a favorite is added. Factory (hmlongco/Factory) and AudioStreaming (dimitris-c/AudioStreaming, pinned from KevinTCoughlin/AudioStreaming until the open fixes are tagged), MIT. AudioStreaming's bundled libogg/libvorbis (dimitris-c/AudioXCFrameworks), BSD. Pulse (kean/Pulse), MIT — a debug-only network inspector, not included in Release builds. The full inventory lives in THIRD_PARTY_LICENSES.md in the repository." : {
+      "comment" : "A list of the licenses that ship with the app."
+    },
     "Nuke — MIT" : {
       "comment" : "A license for the Nuke package."
+    },
+    "Pow — MIT" : {
+      "comment" : "A license for the Pow package."
     },
     "Override" : {
       "comment" : "A label for a picker that lets the user override a feature's setting.",

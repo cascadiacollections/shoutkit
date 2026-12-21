@@ -1,5 +1,27 @@
 # Decisions
 
+## 2026-12-21 (Pow stays in PlayerFeature, and the favorite glow is tap-driven)
+
+Now Playing needed a short confirmation when a listener favorites the station
+they are hearing. Pow 1.0.6 (`exact`, MIT) already has that glow as a change
+effect, so the heart does not grow a hand-rolled shadow animation.
+
+**Pow is a PlayerFeature dependency and nothing else's.** PlayerFeature is
+GPL-3.0, like the other feature packages, so an MIT animation library can sit
+there. DesignSystem is MIT and reusable, and the house rule is that those
+packages do not take app-specific dependencies. PlayerFeatureCore stays
+platform-free so `swift test` can run the trigger rule on the Mac host; it
+does not import Pow.
+
+**The glow watches a tap counter, not `isFavorite`.** Binding Pow to the
+favorite flag would fire on every path that flips the heart: removing a
+favorite, opening Now Playing on a different station, and iCloud sync
+rewriting `favoriteIDs`. The counter increments only when this screen's heart
+is tapped and `toggleFavorite` reports that the station is now a favorite.
+Reduce Motion skips the increment and disables the change effect. The glow
+uses the artwork accent, falling back to the same highlight the filled heart
+already uses. The existing "Add favorite" / "Remove favorite" labels stay.
+
 ## 2026-12-20 (keep the phone library out of the widget’s App Group)
 
 TestFlight 0.5.1 (100) saw another `RUNNINGBOARD 0xdead10cc`. Thread 5 was in

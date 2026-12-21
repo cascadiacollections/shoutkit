@@ -24,6 +24,9 @@ struct LicensesView: View {
                 NavigationLink("Nuke — MIT") {
                     LicenseTextView(title: "MIT", resource: "nuke-mit")
                 }
+                NavigationLink("Pow — MIT") {
+                    LicenseTextView(title: "MIT", resource: "pow-mit")
+                }
                 NavigationLink("Factory — MIT") {
                     LicenseTextView(title: "MIT", resource: "factory-mit")
                 }
@@ -48,6 +51,8 @@ struct LicensesView: View {
             } footer: {
                 Text("""
                 Nuke (kean/Nuke), MIT — station logos and Now Playing artwork. \
+                Pow (EmergeTools/Pow), MIT — the glow on the Now Playing heart when a \
+                favorite is added. \
                 Factory (hmlongco/Factory) and AudioStreaming (dimitris-c/AudioStreaming, \
                 pinned from KevinTCoughlin/AudioStreaming until the open fixes are tagged), MIT. \
                 AudioStreaming's bundled libogg/libvorbis (dimitris-c/AudioXCFrameworks), BSD. \

@@ -9,18 +9,29 @@ import SwiftUI
 /// controls, favorite toggle, and AirPlay routing.
 public struct NowPlayingView: View {
     @Environment(\.playbackController) private var playback
-    @Environment(\.libraryStore) private var library
+    // Not `private`: the favorite heart lives in `NowPlayingView+Favorite.swift`.
+    @Environment(\.libraryStore) var library
     // Not `private`: read by the sleep-timer controls, which live in
     // `NowPlayingView+SleepTimer.swift`.
     @Environment(\.sleepTimer) var sleepTimer
     // Not `private`: the level meter in `NowPlayingView+Layout.swift` reads it.
     @Environment(\.settingsStore) var settings
+    // Not `private`: the favorite glow skips itself when this is on.
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
     /// Control tint elected from the artwork palette so the transport
     /// controls sit in the same color world as the ambient backdrop.
-    @State private var artworkAccent: Color?
+    ///
+    /// Not `private`: the favorite heart tints and glows with it from
+    /// `NowPlayingView+Favorite.swift`.
+    @State var artworkAccent: Color?
+
+    /// Incremented only when the listener adds a favorite from this screen.
+    /// Pow's glow watches this counter rather than `isFavorite`, so removing a
+    /// favorite, switching stations, and iCloud sync do not replay it.
+    @State var favoriteGlowTrigger = 0
 
     /// Identity for the transport row's glass shapes.
     ///
@@ -254,25 +265,6 @@ public struct NowPlayingView: View {
         .buttonBorderShape(.capsule)
         .glassEffectID(TransportGlassID.playPause, in: transportGlass)
         .accessibilityLabel(transportLabel(playback))
-    }
-
-    @ViewBuilder
-    private func favoriteButton(station: Station) -> some View {
-        if let library {
-            Button {
-                library.toggleFavorite(station)
-            } label: {
-                Image(systemName: library.isFavorite(station) ? "heart.fill" : "heart")
-                    .font(.title2)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .glassEffectID(TransportGlassID.favorite, in: transportGlass)
-            .tint(library.isFavorite(station) ? (artworkAccent ?? .shoutKitHighlight) : .primary)
-            .accessibilityLabel(library.isFavorite(station) ? "Remove favorite" : "Add favorite")
-        } else {
-            Color.clear.frame(width: 44, height: 44)
-        }
     }
 
     @ViewBuilder
