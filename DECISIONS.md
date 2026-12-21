@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-21 (Vortex sparkles supply their own tagged symbol)
+
+The Release link of #353 failed with an undefined opaque return type of
+`View.tag`. Vortex's default `VortexView` symbols call `.tag` inside the
+package, and that opaque descriptor did not make it into the app link.
+Each feature package now passes its own tagged sparkle image, so `.tag`
+is compiled in the module that uses it.
+
 ## 2026-12-21 (CI downloads the Metal Toolchain before compiling SwiftUIShaders)
 
 The iOS 27 SDK build of #352 failed with `cannot execute tool 'metal' due to
