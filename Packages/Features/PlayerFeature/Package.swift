@@ -25,6 +25,9 @@ let package = Package(
         .package(path: "../../PlayerFeatureCore"),
         .package(path: "../../RadioDirectory"),
         .package(url: "https://github.com/EmergeTools/Pow.git", exact: "1.0.6"),
+        .package(url: "https://github.com/exyte/PopupView.git", exact: "5.0.11"),
+        .package(url: "https://github.com/krispuckett/SwiftUIShaders.git", exact: "1.0.0"),
+        .package(url: "https://github.com/twostraws/Vortex.git", exact: "1.0.6"),
     ],
     targets: [
         .target(
@@ -36,8 +39,11 @@ let package = Package(
                 "Playback",
                 "Persistence",
                 "PlayerFeatureCore",
+                .product(name: "PopupView", package: "PopupView"),
                 .product(name: "Pow", package: "Pow"),
                 "RadioDirectory",
+                .product(name: "SwiftUIShaders", package: "SwiftUIShaders"),
+                .product(name: "Vortex", package: "Vortex"),
             ],
             resources: [.process("Resources/Localizable.xcstrings")],
             swiftSettings: [optimizeForSize, .defaultIsolation(MainActor.self)],

@@ -24,6 +24,7 @@ let package = Package(
         .package(path: "../../FeatureFlags"),
         .package(path: "../../Playback"),
         .package(url: "https://github.com/EmergeTools/Pow.git", exact: "1.0.6"),
+        .package(url: "https://github.com/exyte/PopupView.git", exact: "5.0.11"),
     ],
     targets: [
         .target(
@@ -34,6 +35,7 @@ let package = Package(
                 "Persistence",
                 "FeatureFlags",
                 "Playback",
+                .product(name: "PopupView", package: "PopupView"),
                 .product(name: "Pow", package: "Pow"),
             ],
             resources: [
@@ -43,8 +45,11 @@ let package = Package(
                 .copy("Resources/mit.txt"),
                 .copy("Resources/nuke-mit.txt"),
                 .copy("Resources/ogg-bsd.txt"),
+                .copy("Resources/popupview-mit.txt"),
                 .copy("Resources/pow-mit.txt"),
                 .copy("Resources/pulse-mit.txt"),
+                .copy("Resources/swiftuishaders-mit.txt"),
+                .copy("Resources/vortex-mit.txt"),
                 .copy("Resources/vorbis-bsd.txt"),
                 .process("Resources/Localizable.xcstrings"),
             ],

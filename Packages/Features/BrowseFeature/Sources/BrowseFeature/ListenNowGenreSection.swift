@@ -110,6 +110,12 @@ struct ListenNowGenreSection: View {
                     isTarget: favoriteGlowStationID == station.id,
                     reduceMotion: reduceMotion,
                 )
+                .confirmationSparkle(
+                    trigger: favoriteGlowTrigger,
+                    color: .shoutKitHighlight,
+                    isTarget: favoriteGlowStationID == station.id,
+                    reduceMotion: reduceMotion,
+                )
                 .prefetchStationArtwork(
                     after: index,
                     in: stations,

@@ -1,5 +1,72 @@
 # Decisions
 
+## 2026-12-21 (Vortex sparkles supply their own tagged symbol)
+
+The Release link of #353 failed with an undefined opaque return type of
+`View.tag`. Vortex's default `VortexView` symbols call `.tag` inside the
+package, and that opaque descriptor did not make it into the app link.
+Each feature package now passes its own tagged sparkle image, so `.tag`
+is compiled in the module that uses it.
+
+## 2026-12-21 (CI downloads the Metal Toolchain before compiling SwiftUIShaders)
+
+The iOS 27 SDK build of #352 failed with `cannot execute tool 'metal' due to
+missing Metal Toolchain`. Xcode 27 on the `xcode-27` image can select the
+compiler and still lack `metal` until `xcodebuild -downloadComponent
+MetalToolchain` runs. SwiftUIShaders compiles `SwiftUIShaders.metal` into the
+app, so every job that builds Holmdel now installs that component when
+`xcrun metal` is missing. `.github/scripts/use_xcode_27.sh` covers the
+device, host, TestFlight, CodeQL, and docs jobs; the two simulator jobs call
+the same helper after they pick a runtime. A warm image skips the download.
+
+## 2026-12-21 (SwiftUIShaders, Vortex, and PopupView stay in the GPL feature packages)
+
+Now Playing, list favorites, the sleep timer, add-by-URL, and favorites
+import already answer a listener's tap with a Pow glow. Three more MIT
+libraries fill gaps that glow does not: a live wash behind Now Playing, a
+short particle burst on the same confirmations, and a named toast when the
+result is not sitting under the finger.
+
+**The three libraries stay out of every MIT package.** PlayerFeature may
+import SwiftUIShaders 1.0.0 (`exact`). PlayerFeature, BrowseFeature,
+SearchFeature, and LibraryFeature may import Vortex 1.0.6 (`exact`).
+PlayerFeature, LibraryFeature, and SettingsFeature may import PopupView
+5.0.11 (`exact`). DesignSystem, AudioLevels, and the other reusable
+packages still declare none of them. The license-boundary script fails if
+an MIT manifest or lockfile names any of the three, the same check Pow
+already has. `*FeatureCore` stays platform-free and holds the gating,
+sparkle, and toast rules `swift test` can run on the Mac host.
+
+**The aurora is `.bcsAurora` on the existing Now Playing backdrop, and it
+is off unless every gate is clear.** `.bcsAurora` is the ambient animated
+glow in that package; Wave Pool and Underwater Caustics warp the wash more
+than a radio player should. PlayerFeature applies the modifier around
+`AmbientArtworkBackdrop` so DesignSystem never imports the shaders. The
+live effect runs only while Reduce Motion is off, Low Power Mode is off,
+the scene is active, playback is playing, and the visualizer setting is
+on. Any one of those falling through restores the static backdrop. Band
+energy from the existing `AudioLevels` stream only nudges intensity and
+speed.
+
+**The sparkle watches the same tap counters as Pow.** Favorite added,
+sleep timer started, and station saved by URL increment those counters
+only after the listener's action succeeds. The sparkle overlay reads the
+counter, bursts for under a second, and unmounts. Removals, station
+switches, cancelled timers, refused adds, view appearance, and iCloud
+sync never increment the counter. Import is a toast, not a sparkle: that
+confirmation is the count of stations added, not a control under the
+finger. Reduce Motion skips the burst. Existing accessibility labels,
+hints, and traits stay; the overlay ignores hits and is hidden from
+VoiceOver.
+
+**Toasts name the outcome the tap does not show.** Sleep timer started
+reads "Sleep timer set for 30 min". Saving a station by URL reads
+"Saved KEXP". An import that adds stations reads "Imported 12 favorites"
+or "Imported 1 favorite". The toast still appears under Reduce Motion,
+without the slide. PopupView does not become the key window, taps pass
+through, and VoiceOver hears the same sentence. Failures and an import
+that adds nothing keep the existing alert.
+
 ## 2026-12-21 (snapshot tests for the station chrome, and structured diffs)
 
 A failed `#expect(decoded == station)` prints two station values and leaves

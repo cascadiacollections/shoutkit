@@ -1,5 +1,5 @@
 {
-  "originHash" : "a8dfed0c564d07a7a22038ded4f5c669454e070a2ac15c523992cb67d2fe839a",
+  "originHash" : "c95db50e9c2ee4e4115f4f88aa28613529cb5fdfc66854946b4a25ddca0972d5",
   "pins" : [
     {
       "identity" : "factory",
@@ -11,11 +11,29 @@
       }
     },
     {
+      "identity" : "popupview",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/exyte/PopupView.git",
+      "state" : {
+        "revision" : "59e78e1a15f9cb00e325e4dd9df654a480d21b44",
+        "version" : "5.0.11"
+      }
+    },
+    {
       "identity" : "pow",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/EmergeTools/Pow.git",
       "state" : {
         "revision" : "1b4b1dda28c50b95f0872927ee2226fe8b58950e",
+        "version" : "1.0.6"
+      }
+    },
+    {
+      "identity" : "vortex",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/twostraws/Vortex.git",
+      "state" : {
+        "revision" : "6c01f073c48bc718fed1a97e859eee7bd9914cb8",
         "version" : "1.0.6"
       }
     }
