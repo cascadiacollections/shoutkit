@@ -178,5 +178,86 @@ extension MainSerialExecutorTests {
                 #expect(output.stopCount == 1)
             }
         }
+
+        @Test func `resuming during an interruption disarms auto resume across later route loss`() async {
+            let output = FakeAudioOutput()
+            let controller = makeController(stations: [station()], output: output)
+
+            controller.play(station())
+            await waitForStart(output)
+            output.onStatusChange?(.playing)
+
+            output.onStatusChange?(.interruptionBegan)
+            #expect(controller.state == .paused(station()))
+
+            controller.resume()
+            #expect(controller.state == .playing(station()))
+
+            output.onStatusChange?(.routeLost)
+            #expect(controller.state == .paused(station()))
+
+            output.onStatusChange?(.interruptionEnded(shouldResume: true, otherAudioIsPlaying: false))
+            #expect(controller.state == .paused(station()), "stale interruption arm must not resume onto speaker")
+            #expect(output.resumeCount == 1)
+        }
+
+        @Test func `resuming after route loss clears route claim when resume fails before playing`() async {
+            let output = FakeAudioOutput()
+            let controller = makeController(
+                stations: [station()],
+                output: output,
+                maxReconnectAttempts: 0,
+            )
+
+            controller.play(station())
+            await waitForStart(output)
+            output.onStatusChange?(.playing)
+
+            output.onStatusChange?(.routeLost)
+            #expect(controller.state == .paused(station()))
+
+            output.resumeSilentlyFails = true
+            controller.resume()
+            output.onStatusChange?(.failed(.stationNotAvailable(errorCode: 404)))
+            #expect(controller.state == .failed(.stationNotAvailable(errorCode: 404)))
+
+            output.onStatusChange?(.routeAvailable)
+            #expect(
+                controller.state == .failed(.stationNotAvailable(errorCode: 404)),
+                "route return must not revive a failed resume",
+            )
+            #expect(output.startedURLs.count == 1)
+        }
+
+        @Test func `paused release retires stream generation so late paused callbacks do not rearm release`() async {
+            await withMainSerialExecutor {
+                let output = FakeAudioOutput()
+                let clock = TestClock()
+                let controller = makeController(
+                    stations: [station()],
+                    output: output,
+                    pausedReleaseTimeout: Self.shortTimeout,
+                    clock: clock,
+                )
+
+                controller.play(station())
+                await waitForStart(output)
+                let startedGeneration = output.startedStreamGenerations[0]
+                output.onStatusChange?(.playing)
+                controller.pause()
+
+                await clock.advance(by: Self.shortTimeout)
+                await waitUntil { output.stopCount == 1 }
+                #expect(
+                    controller.activeStreamGeneration != startedGeneration,
+                    "paused release must retire the stopped stream generation",
+                )
+
+                output.emit(.paused, generation: startedGeneration)
+                await clock.advance(by: Self.shortTimeout)
+                await drainMainQueue()
+                #expect(output.stopCount == 1, "a stale paused callback must not rearm paused release")
+            }
+        }
     }
 }

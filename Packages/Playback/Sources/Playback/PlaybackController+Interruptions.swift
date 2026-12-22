@@ -82,6 +82,7 @@ extension PlaybackController {
         reconnectTimer.cancel()
         resumeWatchdogTimer.cancel()
         stallCeilingTimer.cancel()
+        disarmInterruptionResume()
         if pauseTornDownOutputIfNeeded() {
             resolveTask?.cancel()
             return
@@ -100,6 +101,8 @@ extension PlaybackController {
         isReconnecting = false
         reconnectTimer.cancel()
         resumeWatchdogTimer.cancel()
+        stallCeilingTimer.cancel()
+        disarmInterruptionResume()
         resolveTask?.cancel()
         tapToAudioTrace?.cancel()
         tapToAudioTrace = nil

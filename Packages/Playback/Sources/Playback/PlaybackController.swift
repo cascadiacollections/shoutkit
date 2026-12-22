@@ -303,12 +303,7 @@ public final class PlaybackController {
         case .paused:
             playbackRequested = true
             if outputStarted {
-                pausedReleaseTimer.cancel()
-                // Armed before the call, so an output that acknowledges the
-                // resume synchronously cancels the watchdog rather than racing
-                // it (see `scheduleResumeWatchdog(for:)`).
-                scheduleResumeWatchdog(for: station)
-                output.resume()
+                resumeStartedOutput(for: station)
             } else {
                 // Paused during loading, or the paused-release timeout tore
                 // the player down: nothing to resume, so restart the stream.
