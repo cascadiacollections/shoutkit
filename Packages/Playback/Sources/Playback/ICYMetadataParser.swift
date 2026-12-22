@@ -77,7 +77,7 @@ public enum ICYMetadataParser {
             return parse(title, depth: depth + 1)
         }
 
-        if info.artist == nil, adCueMarkers.contains(title.lowercased()) {
+        if isAdCueMarker(title: title, artist: info.artist) {
             return suppressed
         }
 
@@ -101,9 +101,11 @@ public enum ICYMetadataParser {
         let suppressed = AudioTrackInfo(title: nil, artist: nil)
 
         // A combined field's value may itself be another wire-format layer
-        // (iHeart nests cue blocks inside StreamTitle) — recurse.
+        // (iHeart nests cue blocks inside StreamTitle) — recurse. Skip blank
+        // values so e.g. `text="" title="Song" artist="Artist"` falls through.
         for key in combinedTitleKeys {
-            if let combined = fields[key] {
+            if let combined = fields[key],
+               combined.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
                 return parse(combined, depth: depth + 1)
             }
         }
@@ -115,15 +117,25 @@ public enum ICYMetadataParser {
 
         let title = fields["title"]?.trimmingCharacters(in: .whitespacesAndNewlines)
         let artist = fields["artist"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedTitle = title?.isEmpty == false ? title : nil
+        let normalizedArtist = artist?.isEmpty == false ? artist : nil
+        if isAdCueMarker(title: normalizedTitle, artist: normalizedArtist) {
+            return suppressed
+        }
         // A value can still hold wire format the tokenizer took for text
         // (`title='x="y"',artist=…`). Same rule as a plain title.
-        if [title, artist].compactMap(\.self).contains(where: looksLikeKeyValueSoup) {
+        if [normalizedTitle, normalizedArtist].compactMap(\.self).contains(where: looksLikeKeyValueSoup) {
             return suppressed
         }
         return AudioTrackInfo(
-            title: title?.isEmpty == false ? title : nil,
-            artist: artist?.isEmpty == false ? artist : nil,
+            title: normalizedTitle,
+            artist: normalizedArtist,
         )
+    }
+
+    private static func isAdCueMarker(title: String?, artist: String?) -> Bool {
+        guard artist == nil, let title else { return false }
+        return adCueMarkers.contains(title.lowercased())
     }
 
     private static func looksLikeKeyValueSoup(_ text: String) -> Bool {
