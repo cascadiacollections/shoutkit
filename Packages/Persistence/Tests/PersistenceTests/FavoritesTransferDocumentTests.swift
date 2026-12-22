@@ -103,6 +103,18 @@ struct FavoritesTransferDocumentTests {
         #expect(favorites.map(\.name) == ["Y", "X again", "Z"])
     }
 
+    @Test func `station IDs are trimmed before deduplicating`() throws {
+        let data = backup([
+            favorite(id: "  kexp\\n", name: "KEXP", sortIndex: 0),
+            favorite(id: "kexp", name: "KEXP duplicate", sortIndex: 1),
+        ])
+
+        let favorites = try FavoritesTransferDocument.importableFavorites(from: data)
+
+        #expect(favorites.map(\.id) == ["kexp"])
+        #expect(favorites.map(\.name) == ["KEXP"])
+    }
+
     @Test func `a newer schema is refused`() {
         let data = Data(#"{"schemaVersion": 2, "favorites": []}"#.utf8)
 

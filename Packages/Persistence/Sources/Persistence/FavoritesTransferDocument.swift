@@ -112,8 +112,9 @@ public extension FavoritesTransferDocument {
 extension FavoritesTransferDocument.Favorite {
     /// This favorite as an import stores it, or `nil` when it can't be.
     var importable: Self? {
+        let id = id.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false, name.isEmpty == false else {
+        guard id.isEmpty == false, name.isEmpty == false else {
             return nil
         }
         let stream = streamURL.flatMap(Self.present)
@@ -122,6 +123,7 @@ extension FavoritesTransferDocument.Favorite {
         }
         let artwork = artworkURL.flatMap(Self.present).flatMap { Self.isWebURL($0, allowing: ["https"]) ? $0 : nil }
         var copy = self
+        copy.id = id
         copy.name = name
         copy.streamURL = stream
         copy.artworkURL = artwork
