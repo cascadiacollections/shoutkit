@@ -49,6 +49,10 @@ final class FakeAudioOutput: AudioOutput {
     /// case the controller's resume watchdog exists for.
     var resumeSilentlyFails = false
 
+    /// When true, `pause()` does not emit `.paused` synchronously — standing in
+    /// for an engine whose pause acknowledgement arrives asynchronously.
+    var pauseIsAsynchronous = false
+
     var startedURL: URL? {
         startedURLs.last
     }
@@ -64,6 +68,7 @@ final class FakeAudioOutput: AudioOutput {
 
     func pause() {
         pauseCount += 1
+        guard pauseIsAsynchronous == false else { return }
         onStatusChange?(.paused)
     }
 

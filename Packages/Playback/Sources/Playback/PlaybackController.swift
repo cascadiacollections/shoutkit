@@ -260,6 +260,9 @@ public final class PlaybackController {
         // Likewise over a resume that is still waiting to be acknowledged: the
         // watchdog would otherwise rejoin a stream the user just paused.
         resumeWatchdogTimer.cancel()
+        // Likewise over a pending stall ceiling, which would otherwise retire
+        // the stream generation and strand `.buffering` before an async pause lands.
+        stallCeilingTimer.cancel()
         // Likewise it must win over a pending interruption auto-resume: pausing
         // during a phone call means "stay paused" when the call ends.
         disarmInterruptionResume()
@@ -283,6 +286,7 @@ public final class PlaybackController {
             return
         }
         if pauseTornDownOutputIfNeeded() {
+            resolveTask?.cancel()
             return
         }
         output.pause()

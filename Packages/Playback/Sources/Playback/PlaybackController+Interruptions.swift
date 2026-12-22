@@ -50,6 +50,11 @@ extension PlaybackController {
         switch state {
         case .playing, .buffering:
             pauseForRouteLoss()
+        case .paused where playbackRequested:
+            // A resume is already pending (session activation or watchdog):
+            // suppress it so unplugging headphones cannot start speaker audio,
+            // and remember to resume when a route returns.
+            pauseForRouteLoss()
         case .loading:
             // `.loading` lasts until the first stream status, but the engine
             // reports a headphone unplug as soon as its player is buffering.
@@ -75,7 +80,10 @@ extension PlaybackController {
         playbackRequested = false
         isReconnecting = false
         reconnectTimer.cancel()
+        resumeWatchdogTimer.cancel()
+        stallCeilingTimer.cancel()
         if pauseTornDownOutputIfNeeded() {
+            resolveTask?.cancel()
             return
         }
         output.pause()
