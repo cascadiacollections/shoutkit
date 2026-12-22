@@ -107,7 +107,9 @@ public final class AudioLevelMeter: AudioTapPlugin, @unchecked Sendable {
     /// One step of the spec's ballistics.
     public static func smooth(previous: [Float], next: [Float]) -> [Float] {
         zip(previous, next).map { old, new in
-            old + (new - old) * (new > old ? attack : release)
+            let clampedOld = old.isFinite ? min(1, max(0, old)) : 0
+            let clampedNew = new.isFinite ? min(1, max(0, new)) : 0
+            return clampedOld + (clampedNew - clampedOld) * (clampedNew > clampedOld ? attack : release)
         }
     }
 }

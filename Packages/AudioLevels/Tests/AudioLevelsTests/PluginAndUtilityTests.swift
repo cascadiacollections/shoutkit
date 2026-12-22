@@ -153,4 +153,21 @@ struct AutoGainTests {
         var gain = AutoGain()
         #expect(gain.apply(to: .silent()).bands.allSatisfy { $0 == 0 })
     }
+
+    @Test func `non-finite, negative, and out-of-order inputs do not poison reference`() {
+        var gain = AutoGain()
+        let start = ContinuousClock.now
+        let infinite = gain.apply(to: AudioLevels(bands: [.infinity, 0.6]), at: start)
+        #expect(gain.reference == 0.6)
+        #expect(infinite.bands == [0, 1])
+
+        let bad = gain.apply(to: AudioLevels(bands: [.nan, .infinity, -0.5, 0.6]), at: start)
+        #expect(gain.reference.isFinite && gain.reference >= AutoGain.minimumReference)
+        #expect(bad.bands.allSatisfy { $0.isFinite && (0 ... 1).contains($0) })
+
+        let previousReference = gain.reference
+        let earlier = gain.apply(to: AudioLevels(bands: [0.3]), at: start - .seconds(10))
+        #expect(gain.reference == previousReference)
+        #expect(earlier.bands.allSatisfy { $0.isFinite && (0 ... 1).contains($0) })
+    }
 }
