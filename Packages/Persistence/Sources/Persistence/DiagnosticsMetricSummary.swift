@@ -206,18 +206,23 @@ enum DiagnosticsMetricSummaryExtractor {
 
             for index in starts.indices {
                 let count = counts[index]
-                let midpoint = (starts[index] + ends[index]) / 2
+                let start = starts[index]
+                let end = ends[index]
+                guard count >= 0, count.isFinite, start.isFinite, end.isFinite else { return nil }
+                let midpoint = (start + end) / 2
                 weightedTotal += midpoint * count
                 totalSamples += count
             }
 
             // `Int(_:)` traps on a count past Int.max or a sum that overflowed
             // to infinity, and a stored payload is parsed again on every read.
+            let mean = (weightedTotal / totalSamples) * multiplier
             guard totalSamples > 0,
+                  mean.isFinite,
                   let sampleCount = Int(exactly: totalSamples.rounded())
             else { return nil }
             return HistogramSummary(
-                meanMilliseconds: (weightedTotal / totalSamples) * multiplier,
+                meanMilliseconds: mean,
                 sampleCount: sampleCount,
             )
         }
@@ -229,8 +234,10 @@ enum DiagnosticsMetricSummaryExtractor {
         }
 
         let total = values.reduce(0, +)
+        let mean = total / Double(values.count)
+        guard mean.isFinite else { return nil }
         return HistogramSummary(
-            meanMilliseconds: total / Double(values.count),
+            meanMilliseconds: mean,
             sampleCount: values.count,
         )
     }
@@ -257,8 +264,9 @@ enum DiagnosticsMetricSummaryExtractor {
     }
 
     private static func durationMilliseconds(from value: Any, defaultUnit: DurationUnit) -> Double? {
-        if let number = value as? NSNumber {
-            return number.doubleValue * defaultUnit.multiplierToMilliseconds
+        if let number = numericNumber(from: value) {
+            let scaled = number.doubleValue * defaultUnit.multiplierToMilliseconds
+            return scaled.isFinite ? scaled : nil
         }
         if let string = value as? String {
             return parseDurationStringMilliseconds(string, defaultUnit: defaultUnit)
@@ -330,7 +338,11 @@ enum DiagnosticsMetricSummaryExtractor {
 
     private static func numberArray(forKeys keys: [String], in object: [String: Any]) -> [Double]? {
         guard let values = array(forKeys: keys, in: object) else { return nil }
-        let numbers = values.compactMap { ($0 as? NSNumber)?.doubleValue }
+        let numbers = values.compactMap { value -> Double? in
+            guard let number = numericNumber(from: value) else { return nil }
+            let doubleValue = number.doubleValue
+            return doubleValue.isFinite ? doubleValue : nil
+        }
         return numbers.count == values.count ? numbers : nil
     }
 
@@ -345,11 +357,22 @@ enum DiagnosticsMetricSummaryExtractor {
 
     private static func int(forKeys keys: [String], in object: [String: Any]) -> Int? {
         for key in keys {
-            if let number = object[key] as? NSNumber {
-                return number.intValue
+            if let number = numericNumber(from: object[key] as Any),
+               let exact = Int(exactly: number.doubleValue) {
+                return exact
             }
         }
         return nil
+    }
+
+    private static func numericNumber(from value: Any) -> NSNumber? {
+        guard let number = value as? NSNumber else { return nil }
+        #if canImport(Darwin)
+            guard CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        #else
+            if value is Bool { return nil }
+        #endif
+        return number
     }
 
     private static func parseDurationStringMilliseconds(
@@ -362,14 +385,14 @@ enum DiagnosticsMetricSummaryExtractor {
         guard trimmed.isEmpty == false else { return nil }
 
         if let value = Double(trimmed) {
-            return value * defaultUnit.multiplierToMilliseconds
+            return scaledMilliseconds(value, unit: defaultUnit)
         }
 
         let components = trimmed.split(whereSeparator: \.isWhitespace)
-        if components.count >= 2,
+        if components.count == 2,
            let value = Double(components[0]),
            let unit = DurationUnit(rawValue: String(components[1]).lowercased()) {
-            return value * unit.multiplierToMilliseconds
+            return scaledMilliseconds(value, unit: unit)
         }
 
         var index = trimmed.startIndex
@@ -399,7 +422,13 @@ enum DiagnosticsMetricSummaryExtractor {
         } else {
             return nil
         }
-        return value * unit.multiplierToMilliseconds
+        return scaledMilliseconds(value, unit: unit)
+    }
+
+    private static func scaledMilliseconds(_ value: Double, unit: DurationUnit) -> Double? {
+        guard value.isFinite else { return nil }
+        let scaled = value * unit.multiplierToMilliseconds
+        return scaled.isFinite ? scaled : nil
     }
 
     private struct HistogramSummary {

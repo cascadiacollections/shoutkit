@@ -115,6 +115,50 @@ struct DiagnosticsPayloadStoreTests {
         #expect(try store.metricPayloadSummaries(limit: 1).isEmpty)
     }
 
+    @Test func `ignores non-finite, trailing-token, boolean, and negative-count launch histograms`() throws {
+        let store = try DiagnosticsPayloadStore.inMemory()
+        let invalidHistograms: [[String: Any]] = [
+            ["histogramValue": ["0": "nan", "1": "inf"]],
+            ["histogramValue": ["0": "1e308 s"]],
+            ["histogramValue": ["0": "1810 ms trailing"]],
+            ["bucketStartTimes": [0, 100], "bucketEndTimes": [10, 110], "bucketCounts": [-5, 10]],
+            ["bucketStartTimes": [1e308], "bucketEndTimes": [1e308], "bucketCounts": [1]],
+            ["bucketStartTimes": [0], "bucketEndTimes": [10], "bucketCounts": [true]],
+        ]
+
+        for histogram in invalidHistograms {
+            let data = try JSONSerialization.data(withJSONObject: [
+                "applicationLaunchMetrics": ["histogrammedTimeToFirstDraw": histogram],
+            ])
+            try store.persist(metricPayloads: [data], diagnosticPayloads: [], receivedAt: Date())
+        }
+
+        #expect(try store.metricPayloadSummaries(limit: 10).isEmpty)
+    }
+
+    @Test func `ignores boolean and malformed network transaction metrics`() throws {
+        let payload = try JSONSerialization.data(withJSONObject: [
+            "networkTransactionMetrics": [
+                [
+                    "domain": "stream.example",
+                    "count": true,
+                    "dns": ["duration": true],
+                    "connect": ["duration": "inf ms"],
+                    "tls": ["duration": "12 ms extra"],
+                ],
+            ],
+        ])
+        let store = try DiagnosticsPayloadStore.inMemory()
+        try store.persist(metricPayloads: [payload], diagnosticPayloads: [], receivedAt: Date())
+
+        let summary = try #require(store.metricPayloadSummaries(limit: 1).first)
+        let transaction = try #require(summary.networkTransactions.first)
+        #expect(transaction.requestCount == nil)
+        #expect(transaction.averageDNSMilliseconds == nil)
+        #expect(transaction.averageConnectMilliseconds == nil)
+        #expect(transaction.averageTLSMilliseconds == nil)
+    }
+
     @Test func `ignores a histogram whose bucket counts do not fit an Int`() throws {
         let store = try DiagnosticsPayloadStore.inMemory()
         for counts in [[1e19], [1e308, 1e308]] {
