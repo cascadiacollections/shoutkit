@@ -199,6 +199,30 @@ func `stops at an unclosed location`() {
     ])
 }
 
+@Test
+func `self-closing trackList ignores playlist-level location and CDATA entries are trimmed`() {
+    let emptyTrackList = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <playlist version="1" xmlns="http://xspf.org/ns/0/">
+      <location>https://example.org/playlist.xspf</location>
+      <trackList/>
+    </playlist>
+    """
+    #expect(PlaylistParsers.parseXSPF(emptyTrackList).isEmpty)
+
+    let paddedCDATA = """
+    <playlist version="1">
+      <trackList>
+        <track><location><![CDATA[  https://stream.example.org/live.mp3  ]]></location></track>
+        <track><location><![CDATA[   ]]></location></track>
+      </trackList>
+    </playlist>
+    """
+    #expect(PlaylistParsers.parseXSPF(paddedCDATA) == [
+        "https://stream.example.org/live.mp3",
+    ])
+}
+
 // MARK: - ASX
 
 @Test
