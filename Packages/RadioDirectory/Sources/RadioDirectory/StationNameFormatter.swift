@@ -12,7 +12,7 @@ public enum StationNameFormatter {
     public static func normalize(_ rawName: String) -> String {
         let name = rawName
             .replacingOccurrences(of: "_", with: " ")
-            .replacingOccurrences(of: clutterTagPattern, with: "", options: .regularExpression)
+            .replacingOccurrences(of: clutterTagPattern, with: " ", options: .regularExpression)
         return name
             .components(separatedBy: .whitespacesAndNewlines)
             .filter { $0.isEmpty == false }
