@@ -142,6 +142,32 @@ struct ICYMetadataParserTests {
         #expect(info.title == nil)
     }
 
+    @Test func `blank combined fields fall back to later combined or split fields`() {
+        let fromText = ICYMetadataParser.parseTrack(from: "StreamTitle='';text='Radiohead - Weird Fishes';")
+        #expect(fromText.artist == "Radiohead")
+        #expect(fromText.title == "Weird Fishes")
+
+        let fromSplit = ICYMetadataParser.parseTrack(
+            from: "text=\"   \" title=\"Boom Boom Pow\" artist=\"Black Eyed Peas\"",
+        )
+        #expect(fromSplit.artist == "Black Eyed Peas")
+        #expect(fromSplit.title == "Boom Boom Pow")
+    }
+
+    @Test func `explicit title ad cue markers without artist are suppressed`() {
+        let endMarker = ICYMetadataParser.parseTrack(from: "title=\"Spot Block End\",artist=")
+        #expect(endMarker.artist == nil)
+        #expect(endMarker.title == nil)
+
+        let startMarker = ICYMetadataParser.parseTrack(from: "title=\"SPOT BLOCK START\"")
+        #expect(startMarker.artist == nil)
+        #expect(startMarker.title == nil)
+
+        let withArtist = ICYMetadataParser.parseTrack(from: "title=\"Spot Block End\",artist=\"Real Band\"")
+        #expect(withArtist.artist == "Real Band")
+        #expect(withArtist.title == "Spot Block End")
+    }
+
     @Test func `space separated cue metadata splits artist title in text field`() {
         let info = ICYMetadataParser.parseTrack(
             from: "text=\"Journey - Don't Stop Believin\" amgTrackId=\"123\" length=\"00:00:00\"",
