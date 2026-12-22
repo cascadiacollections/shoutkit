@@ -75,7 +75,7 @@ extension PlaybackController {
     /// the listener knows why audio stopped and has an explicit Retry action.
     func scheduleStallCeiling(for station: Station) {
         stallCeilingTimer.schedule(after: stallTimeout) { [weak self] in
-            guard let self, self.isConnecting, self.outputStarted,
+            guard let self, self.playbackRequested, self.isConnecting, self.outputStarted,
                   self.activeStation?.id == station.id else { return }
             self.retireActiveStreamGeneration()
             self.output.stop()
