@@ -89,4 +89,23 @@ struct LibraryStoreLocationTests {
         #expect(try Data(contentsOf: reopened) == Data([2]))
         #expect(try Data(contentsOf: previous) == Data([1]))
     }
+
+    @Test func `existing empty private directory does not block upgrade copy`() throws {
+        defer { try? files.removeItem(at: root) }
+        try prepareStore()
+        let directory = local.deletingLastPathComponent()
+            .appendingPathComponent("ShoutKitLibrary", isDirectory: true)
+        try files.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let url = try LibraryStoreLocation.resolve(
+            previous: previous, privateDefault: local, lockCoordinator: coordinator(),
+        ) { source, staged in
+            try files.copyItem(at: source, to: staged)
+            try Data([4]).write(to: staged.appendingPathExtension("sidecar"))
+        }
+
+        #expect(url == directory.appendingPathComponent(local.lastPathComponent))
+        #expect(try Data(contentsOf: url) == Data([1]))
+        #expect(try Data(contentsOf: url.appendingPathExtension("sidecar")) == Data([4]))
+    }
 }
