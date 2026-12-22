@@ -50,7 +50,20 @@ public final class AudioSpectrumAnalyzer {
         floorDecibels: Float = Defaults.floorDecibels,
         tiltPerOctave: Float = Defaults.tiltPerOctave,
     ) {
-        guard bandCount > 0, minimumFrequency > 0, maximumFrequency > minimumFrequency, floorDecibels < 0,
+        guard bandCount > 0,
+              minimumFrequency.isFinite, minimumFrequency > 0,
+              maximumFrequency.isFinite, maximumFrequency > minimumFrequency,
+              floorDecibels.isFinite, floorDecibels < 0,
+              tiltPerOctave.isFinite
+        else { return nil }
+        let ratio = maximumFrequency / minimumFrequency
+        guard ratio.isFinite else { return nil }
+        let computedTilts = (0 ..< bandCount).map { band in
+            let center = minimumFrequency
+                * pow(ratio, (Float(band) + 0.5) / Float(bandCount))
+            return tiltPerOctave * log2(center / Defaults.tiltPivotFrequency)
+        }
+        guard computedTilts.allSatisfy(\.isFinite),
               let dft = try? vDSP.DiscreteFourierTransform(
                   count: frameSize,
                   direction: .forward,
@@ -63,11 +76,7 @@ public final class AudioSpectrumAnalyzer {
         self.maximumFrequency = maximumFrequency
         self.floorDecibels = floorDecibels
         self.dft = dft
-        bandTilts = (0 ..< bandCount).map { band in
-            let center = minimumFrequency
-                * pow(maximumFrequency / minimumFrequency, (Float(band) + 0.5) / Float(bandCount))
-            return tiltPerOctave * log2(center / Defaults.tiltPivotFrequency)
-        }
+        bandTilts = computedTilts
         window = vDSP.window(
             ofType: Float.self,
             usingSequence: .hanningDenormalized,
@@ -93,11 +102,14 @@ public final class AudioSpectrumAnalyzer {
     /// zero-pads at the end when there are fewer. `nil` when `samples` is empty
     /// or `sampleRate` isn't positive.
     public func levels(forMono samples: [Float], sampleRate: Double) -> AudioLevels? {
-        guard samples.isEmpty == false, sampleRate > 0 else { return nil }
+        guard samples.isEmpty == false, Self.validSampleRate(sampleRate, frameSize: frameSize) != nil else {
+            return nil
+        }
         let used = min(samples.count, frameSize)
         let start = samples.count - used
         for index in 0 ..< frameSize {
-            self.samples[index] = index < used ? samples[start + index] : 0
+            let value: Float = index < used ? samples[start + index] : 0
+            self.samples[index] = value.isFinite ? value : 0
         }
         return AudioLevels(bands: bandLevels(sampleRate: sampleRate))
     }
@@ -105,7 +117,8 @@ public final class AudioSpectrumAnalyzer {
     private func mixDown(_ buffer: AVAudioPCMBuffer) -> Bool {
         let frameCount = Int(buffer.frameLength)
         let channelCount = Int(buffer.format.channelCount)
-        guard frameCount > 0, channelCount > 0, buffer.format.sampleRate > 0,
+        guard frameCount > 0, channelCount > 0,
+              Self.validSampleRate(buffer.format.sampleRate, frameSize: frameSize) != nil,
               let channels = buffer.floatChannelData else { return false }
         // Interleaved buffers expose one pointer that strides over every
         // channel; deinterleaved ones expose one pointer per channel, stride 1.
@@ -124,11 +137,22 @@ public final class AudioSpectrumAnalyzer {
             let frame = (start + index) * stride
             var sum: Float = 0
             for pointer in pointers {
-                sum += pointer[frame]
+                let sample = pointer[frame]
+                if sample.isFinite {
+                    sum += sample
+                }
             }
-            samples[index] = sum * scale
+            let mixed = sum * scale
+            samples[index] = mixed.isFinite ? mixed : 0
         }
         return true
+    }
+
+    private static func validSampleRate(_ sampleRate: Double, frameSize: Int) -> Float? {
+        guard sampleRate.isFinite, sampleRate > 0 else { return nil }
+        let rate = Float(sampleRate)
+        guard rate.isFinite, rate > 0, (rate / Float(frameSize)) > 0 else { return nil }
+        return rate
     }
 
     private func bandLevels(sampleRate: Double) -> [Float] {
@@ -164,7 +188,8 @@ public final class AudioSpectrumAnalyzer {
     }
 
     private func normalized(decibels: Float) -> Float {
-        min(1, max(0, (decibels - floorDecibels) / -floorDecibels))
+        guard decibels.isFinite else { return decibels == .infinity ? 1 : 0 }
+        return min(1, max(0, (decibels - floorDecibels) / -floorDecibels))
     }
 
     /// DFT bin ranges for `bandCount` log-spaced bands between the two
@@ -182,7 +207,11 @@ public final class AudioSpectrumAnalyzer {
         let ratio = maximumFrequency / minimumFrequency
         func bin(atEdge edge: Int) -> Int {
             let frequency = minimumFrequency * pow(ratio, Float(edge) / Float(bandCount))
-            return min(nyquistBin, max(1, Int((frequency / binWidth).rounded())))
+            let scaled = (frequency / binWidth).rounded()
+            guard scaled.isFinite else {
+                return scaled == .infinity ? nyquistBin : 1
+            }
+            return Int(min(Float(nyquistBin), max(1, scaled)))
         }
         var ranges: [Range<Int>] = []
         var lower = bin(atEdge: 0)
