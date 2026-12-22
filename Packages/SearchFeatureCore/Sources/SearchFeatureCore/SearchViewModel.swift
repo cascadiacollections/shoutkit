@@ -166,6 +166,10 @@ public final class SearchViewModel {
     }
 
     private func runSearch(_ query: String) {
+        // Cancel any pending debounced search too: immediate triggers
+        // (`selectGenre`, `retry`, filter changes) supersede it, so leaving it
+        // alive would flash `.searching` and issue a duplicate request 300 ms later.
+        debounceTask?.cancel()
         searchTask?.cancel()
         // Only show the spinner once the debounce actually fires; setting it
         // per keystroke makes results flicker while the user is typing.
