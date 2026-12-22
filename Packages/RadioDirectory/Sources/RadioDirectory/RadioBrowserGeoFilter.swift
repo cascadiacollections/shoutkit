@@ -14,7 +14,9 @@ public struct RadioBrowserGeoFilter: Equatable, Sendable {
         // Radio-Browser expects a two-letter country code, not a macroregion.
         let trimmed = countryCode?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let trimmed, trimmed.wholeMatch(of: /[A-Za-z]{2}/) != nil {
-            self.countryCode = trimmed.uppercased()
+            let code = trimmed.uppercased()
+            // The European Union, Eurozone and United Nations are region groupings.
+            self.countryCode = ["EU", "EZ", "UN"].contains(code) ? nil : code
         } else {
             self.countryCode = nil
         }
