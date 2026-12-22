@@ -175,7 +175,7 @@ public actor CachingRadioDirectory<C: Clock>: RadioDirectoryProviding, Directory
 
         if case let .success(genres) = result, await snapshotIdentity() == identity {
             genresCache = GenresCache(value: genres, fetchedAt: clock.now, identity: identity)
-            await persist(genres: genres)
+            await persist(genres: genres, identity: identity)
         }
         return try result.get()
     }
@@ -237,7 +237,7 @@ public actor CachingRadioDirectory<C: Clock>: RadioDirectoryProviding, Directory
             fetchedAt: clock.now,
             identity: identity,
         )
-        await persist(topStations: stations, limit: limit)
+        await persist(topStations: stations, limit: limit, identity: identity)
     }
 
     // MARK: - Persisted snapshot
@@ -310,17 +310,18 @@ public actor CachingRadioDirectory<C: Clock>: RadioDirectoryProviding, Directory
         topStations: [Station]? = nil,
         limit: Int? = nil,
         genres: [Genre]? = nil,
+        identity: String?,
     ) async {
         guard let snapshotStore else { return }
 
-        // Both awaits are taken *before* the merge. The actor can admit another
-        // `persist` while they're suspended (genres and top stations are fetched
-        // concurrently), and merging against a snapshot read before that point
-        // would drop the half the other write just added. `existing` is nil once
-        // the identity has moved on, so the other half is never carried across a
-        // region change and stamped with the new identity.
-        let sourceIdentity = await snapshotIdentity()
-        let existing = await snapshotIfIdentityMatches(sourceIdentity)
+        // Load any persisted snapshot first, then verify the region identity
+        // still matches what was fetched before reading `persistedSnapshot`
+        // and writing the merged snapshot synchronously (no suspension in
+        // between). Otherwise a region change mid-persist would stamp the
+        // previous region's data with the new identity.
+        _ = await storedSnapshot()
+        guard await snapshotIdentity() == identity else { return }
+        let existing = persistedSnapshot?.sourceIdentity == identity ? persistedSnapshot : nil
 
         let capturedAt = now()
         let snapshot = DirectoryDiscoverySnapshot(
@@ -334,7 +335,7 @@ public actor CachingRadioDirectory<C: Clock>: RadioDirectoryProviding, Directory
             genres: genres.map {
                 DirectoryDiscoverySnapshot.Genres(genres: $0, capturedAt: capturedAt)
             } ?? existing?.genres,
-            sourceIdentity: sourceIdentity,
+            sourceIdentity: identity,
         )
 
         // In-memory truth is updated synchronously with the merge; the file write
@@ -377,10 +378,12 @@ public actor CachingRadioDirectory<C: Clock>: RadioDirectoryProviding, Directory
     public func streamEndpoint(for station: Station) async throws(RadioDirectoryError) -> StreamEndpoint {
         try await base.streamEndpoint(for: station)
     }
+}
 
-    // MARK: - Helpers
+// MARK: - Helpers
 
-    private func isFresh(_ fetchedAt: C.Instant) -> Bool {
+private extension CachingRadioDirectory {
+    func isFresh(_ fetchedAt: C.Instant) -> Bool {
         fetchedAt.duration(to: clock.now) < .seconds(timeToLive)
     }
 }

@@ -9,13 +9,19 @@ private actor InMemorySnapshotStore: DirectorySnapshotStoring {
     private(set) var saved: DirectoryDiscoverySnapshot?
     private(set) var saveCount = 0
     private(set) var loadCount = 0
+    private let onLoad: (@Sendable () -> Void)?
 
-    init(seeded: DirectoryDiscoverySnapshot? = nil) {
+    init(
+        seeded: DirectoryDiscoverySnapshot? = nil,
+        onLoad: (@Sendable () -> Void)? = nil,
+    ) {
         saved = seeded
+        self.onLoad = onLoad
     }
 
     func load() async -> DirectoryDiscoverySnapshot? {
         loadCount += 1
+        onLoad?()
         return saved
     }
 
@@ -188,6 +194,48 @@ struct CachingRadioDirectorySnapshotTests {
         #expect(saved?.sourceIdentity == "country=JP")
         #expect(saved?.topStations == nil)
         #expect(saved?.genres?.genres.isEmpty == false)
+    }
+
+    @Test func `identity changing before persist does not stamp stale stations with new identity`() async throws {
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        let store = InMemorySnapshotStore()
+        let cache = CachingRadioDirectory(
+            base: CountingDirectory(),
+            snapshotStore: store,
+            snapshotIdentity: {
+                let count = calls.withLock { state -> Int in
+                    state += 1
+                    return state
+                }
+                // First two reads (fetch start + storeTopStations guard) see US;
+                // the persist read sees the region flip to JP.
+                return count <= 2 ? "country=US" : "country=JP"
+            },
+            now: { referenceDate },
+        )
+
+        _ = try await cache.topStations(limit: 24)
+
+        #expect(await store.saveCount == 0)
+        #expect(await cache.discoverySnapshotState() == nil)
+    }
+
+    @Test func `identity changing during snapshot load skips persisting stale genres`() async throws {
+        let identity = OSAllocatedUnfairLock(initialState: "country=US")
+        let store = InMemorySnapshotStore(onLoad: {
+            identity.withLock { $0 = "country=JP" }
+        })
+        let cache = CachingRadioDirectory(
+            base: CountingDirectory(),
+            snapshotStore: store,
+            snapshotIdentity: { identity.withLock { $0 } },
+            now: { referenceDate },
+        )
+
+        _ = try await cache.genres()
+
+        #expect(await store.saveCount == 0)
+        #expect(await cache.discoverySnapshotState() == nil)
     }
 
     @Test func `snapshot is read from disk only once`() async {
