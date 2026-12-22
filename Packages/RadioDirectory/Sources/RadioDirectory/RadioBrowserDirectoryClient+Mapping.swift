@@ -72,19 +72,30 @@ extension RadioBrowserDirectoryClient {
     /// (the app's ATS exception covers AV media only). Upgrading to https is a
     /// best-effort heuristic — if the host doesn't support it, the artwork
     /// placeholder shows instead.
+    ///
+    /// Non-web schemes, relative paths, hostless URLs, and hosts a favorites
+    /// backup refuses are dropped using ``StreamPlaylists/stationURL(from:allowing:)``
+    /// so untrusted directory records cannot point artwork loaders at local or
+    /// malformed URLs.
     static func artworkURL(from favicon: String?) -> URL? {
         let trimmed = favicon?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard trimmed.isEmpty == false, var components = URLComponents(string: trimmed) else {
+        guard trimmed.isEmpty == false,
+              let url = StreamPlaylists.stationURL(from: trimmed)
+        else {
             return nil
         }
 
-        if components.scheme?.caseInsensitiveCompare("http") == .orderedSame {
+        if url.scheme?.caseInsensitiveCompare("http") == .orderedSame {
+            guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+                return nil
+            }
             components.scheme = "https"
             // `http://host:8080` → `https://host` rather than preserving an
             // arbitrary cleartext port that is unlikely to serve TLS.
             components.port = nil
+            return components.url.flatMap { StreamPlaylists.stationURL(from: $0.absoluteString, allowing: ["https"]) }
         }
 
-        return components.url
+        return url
     }
 }
