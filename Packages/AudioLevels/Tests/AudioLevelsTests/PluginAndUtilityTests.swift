@@ -97,6 +97,35 @@ struct PeakHoldTests {
         hold.update(with: AudioLevels(bands: [0.2, 0.2, 0.2]))
         #expect(hold.peaks == [0.2, 0.2, 0.2])
     }
+
+    @Test func `non-finite, out-of-range, and backward timestamps do not corrupt caps`() {
+        var hold = PeakHold(bandCount: 3)
+        let start = ContinuousClock.now
+        hold.update(with: AudioLevels(bands: [.infinity, .nan, -0.5]), at: start)
+        #expect(hold.peaks == [0, 0, 0])
+
+        hold.update(with: AudioLevels(bands: [1.5, 0.8, 0.5]), at: start + .milliseconds(100))
+        #expect(hold.peaks == [1, 0.8, 0.5])
+
+        // Expire hold and start decaying.
+        let tDecay = start + .milliseconds(800)
+        hold.update(with: AudioLevels(bands: [0.1, 0.1, 0.1]), at: tDecay)
+        let afterDecay = hold.peaks
+
+        // A backward timestamp must neither raise caps nor rewind lastUpdate.
+        hold.update(with: AudioLevels(bands: [0.1, 0.1, 0.1]), at: tDecay - .seconds(2))
+        #expect(hold.peaks == afterDecay)
+
+        // The next forward frame decays only by the real forward delta (100 ms), not 2.1 s.
+        hold.update(with: AudioLevels(bands: [0.0, 0.0, 0.0]), at: tDecay + .milliseconds(100))
+        let expectedFirst = max(0, afterDecay[0] - PeakHold.fallRate * 0.1)
+        #expect(abs(hold.peaks[0] - expectedFirst) < 0.0001)
+    }
+
+    @Test func `negative band count initializes safely to empty peaks`() {
+        let hold = PeakHold(bandCount: -4)
+        #expect(hold.peaks.isEmpty)
+    }
 }
 
 struct ResampleTests {
@@ -169,5 +198,11 @@ struct AutoGainTests {
         let earlier = gain.apply(to: AudioLevels(bands: [0.3]), at: start - .seconds(10))
         #expect(gain.reference == previousReference)
         #expect(earlier.bands.allSatisfy { $0.isFinite && (0 ... 1).contains($0) })
+
+        // Backward timestamp must not rewind lastUpdate: the next forward frame decays
+        // only by the real 100 ms delta after `start`, not 10.1 s.
+        _ = gain.apply(to: AudioLevels(bands: [0.2]), at: start + .milliseconds(100))
+        let expected = max(AutoGain.minimumReference, previousReference - AutoGain.decayRate * 0.1)
+        #expect(abs(gain.reference - expected) < 0.0001)
     }
 }
