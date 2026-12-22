@@ -156,6 +156,21 @@ struct ShoutcastDirectoryClientTests {
         #expect(await transport.requests.isEmpty)
     }
 
+    @Test(arguments: [0, -1])
+    func `non-positive limits return nothing without a request or trapping`(limit: Int) async throws {
+        let transport = ScriptedTransport([.status(200, stationListXML)])
+        let client = makeClient(transport: transport)
+
+        let top = try await client.topStations(limit: limit)
+        let search = try await client.searchStations(matching: "Jazz", limit: limit)
+        let genre = try await client.stations(inGenre: "Jazz", limit: limit)
+
+        #expect(top.isEmpty)
+        #expect(search.isEmpty)
+        #expect(genre.isEmpty)
+        #expect(await transport.requests.isEmpty)
+    }
+
     // MARK: - API key
 
     @Test
