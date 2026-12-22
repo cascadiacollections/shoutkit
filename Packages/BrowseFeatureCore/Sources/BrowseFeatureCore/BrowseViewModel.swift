@@ -97,6 +97,7 @@ public final class BrowseViewModel {
         // spinner, and a snapshot inside its stability window is the station list.
         if source == .automatic {
             let saved = await presentSavedContent(generation: generation)
+            guard refreshGeneration == generation else { return }
             if saved.stationsAreFresh {
                 // Genres are non-fatal, so a snapshot can be fresh for stations
                 // while that half was never written. Fetching them here does not
@@ -121,6 +122,7 @@ public final class BrowseViewModel {
             // Otherwise the short in-memory window would answer a pull-to-refresh
             // without going anywhere near the directory.
             await discoveryCache.invalidateMemoryCache()
+            guard refreshGeneration == generation else { return }
         }
 
         await loadLiveContent(generation: generation)
