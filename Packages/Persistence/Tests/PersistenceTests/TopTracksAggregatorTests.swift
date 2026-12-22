@@ -110,4 +110,49 @@ struct TopTracksAggregatorTests {
 
         #expect(top.count == 2)
     }
+
+    @Test func `most recent artwork and apple music link win regardless of input order`() {
+        let now = Date()
+        let oldest = track(
+            title: "Song",
+            artist: "Band",
+            heardAt: now.addingTimeInterval(-120),
+            artworkURLString: "https://example.com/old.jpg",
+            appleMusicURLString: "https://music.apple.com/old",
+        )
+        let middle = track(
+            title: "Song",
+            artist: "Band",
+            heardAt: now.addingTimeInterval(-60),
+            artworkURLString: "https://example.com/mid.jpg",
+            appleMusicURLString: "https://music.apple.com/mid",
+        )
+        let newestWithoutMetadata = track(
+            title: "Song",
+            artist: "Band",
+            heardAt: now,
+            artworkURLString: nil,
+            appleMusicURLString: nil,
+        )
+
+        let top = TopTracksAggregator.aggregate(
+            [newestWithoutMetadata, oldest, middle],
+            timeframe: .allTime,
+            now: now,
+        )
+
+        #expect(top.count == 1)
+        #expect(top.first?.artworkURLString == "https://example.com/mid.jpg")
+        #expect(top.first?.appleMusicURLString == "https://music.apple.com/mid")
+        #expect(top.first?.lastHeardAt == now)
+        #expect(top.first?.playCount == 3)
+    }
+
+    @Test func `non-positive limit returns empty without trapping`() {
+        let now = Date()
+        let tracks = [track(title: "Song", artist: "Band", heardAt: now)]
+
+        #expect(TopTracksAggregator.aggregate(tracks, timeframe: .allTime, limit: 0, now: now).isEmpty)
+        #expect(TopTracksAggregator.aggregate(tracks, timeframe: .allTime, limit: -1, now: now).isEmpty)
+    }
 }

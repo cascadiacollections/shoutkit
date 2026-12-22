@@ -65,8 +65,9 @@ public enum TopTracksAggregator {
         limit: Int = 20,
         now: Date = .now,
     ) -> [TopTrack] {
+        guard limit > 0 else { return [] }
         let since = timeframe.since(from: now)
-        var buckets: [String: TopTrack] = [:]
+        var buckets: [String: Bucket] = [:]
 
         for track in tracks {
             guard let title = track.title, let artist = track.artist,
@@ -79,37 +80,70 @@ public enum TopTracksAggregator {
             // contain a pipe (e.g. "Artist | Live"), which would otherwise let two
             // distinct tracks collide into the same bucket and `TopTrack.id`.
             let key = "\(title.lowercased())\u{1F}\(artist.lowercased())"
-            if let existing = buckets[key] {
-                let isNewer = track.heardAt > existing.lastHeardAt
-                buckets[key] = TopTrack(
-                    id: key,
-                    title: isNewer ? title : existing.title,
-                    artist: isNewer ? artist : existing.artist,
-                    playCount: existing.playCount + 1,
-                    lastHeardAt: max(existing.lastHeardAt, track.heardAt),
-                    artworkURLString: isNewer ? track.artworkURLString ?? existing.artworkURLString
-                        : existing.artworkURLString ?? track.artworkURLString,
-                    appleMusicURLString: isNewer ? track.appleMusicURLString ?? existing.appleMusicURLString
-                        : existing.appleMusicURLString ?? track.appleMusicURLString,
-                )
+            if var existing = buckets[key] {
+                existing.merge(track, title: title, artist: artist)
+                buckets[key] = existing
             } else {
-                buckets[key] = TopTrack(
-                    id: key,
-                    title: title,
-                    artist: artist,
-                    playCount: 1,
-                    lastHeardAt: track.heardAt,
-                    artworkURLString: track.artworkURLString,
-                    appleMusicURLString: track.appleMusicURLString,
-                )
+                buckets[key] = Bucket(id: key, title: title, artist: artist, track: track)
             }
         }
 
-        return buckets.values
-            .sorted { lhs, rhs in
-                lhs.playCount == rhs.playCount ? lhs.lastHeardAt > rhs.lastHeardAt : lhs.playCount > rhs.playCount
-            }
-            .prefix(limit)
-            .map(\.self)
+        let ranked = buckets.values.sorted { lhs, rhs in
+            lhs.playCount == rhs.playCount ? lhs.lastHeardAt > rhs.lastHeardAt : lhs.playCount > rhs.playCount
+        }
+        return ranked.prefix(limit).map(\.topTrack)
+    }
+}
+
+private struct Bucket {
+    let id: String
+    var title: String
+    var artist: String
+    var playCount: Int
+    var lastHeardAt: Date
+    var artworkURLString: String?
+    var artworkHeardAt: Date?
+    var appleMusicURLString: String?
+    var appleMusicHeardAt: Date?
+
+    init(id: String, title: String, artist: String, track: RecentlyHeardTrack) {
+        self.id = id
+        self.title = title
+        self.artist = artist
+        playCount = 1
+        lastHeardAt = track.heardAt
+        artworkURLString = track.artworkURLString
+        artworkHeardAt = track.artworkURLString == nil ? nil : track.heardAt
+        appleMusicURLString = track.appleMusicURLString
+        appleMusicHeardAt = track.appleMusicURLString == nil ? nil : track.heardAt
+    }
+
+    mutating func merge(_ track: RecentlyHeardTrack, title: String, artist: String) {
+        playCount += 1
+        if track.heardAt > lastHeardAt {
+            self.title = title
+            self.artist = artist
+            lastHeardAt = track.heardAt
+        }
+        if let artwork = track.artworkURLString, artworkHeardAt.map({ track.heardAt > $0 }) ?? true {
+            artworkURLString = artwork
+            artworkHeardAt = track.heardAt
+        }
+        if let appleMusic = track.appleMusicURLString, appleMusicHeardAt.map({ track.heardAt > $0 }) ?? true {
+            appleMusicURLString = appleMusic
+            appleMusicHeardAt = track.heardAt
+        }
+    }
+
+    var topTrack: TopTrack {
+        TopTrack(
+            id: id,
+            title: title,
+            artist: artist,
+            playCount: playCount,
+            lastHeardAt: lastHeardAt,
+            artworkURLString: artworkURLString,
+            appleMusicURLString: appleMusicURLString,
+        )
     }
 }
