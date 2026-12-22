@@ -166,8 +166,9 @@ public struct PrewarmTarget: Sendable, Hashable {
     public let useTLS: Bool
 
     public init?(url: URL) {
-        guard let host = url.host?.lowercased(), host.isEmpty == false else { return nil }
-        let useTLS = url.scheme?.lowercased() == "https"
+        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = url.host?.lowercased(), host.isEmpty == false else { return nil }
+        let useTLS = scheme == "https"
         let resolvedPort = url.port ?? (useTLS ? 443 : 80)
         guard (1 ... 65535).contains(resolvedPort) else { return nil }
         self.host = host
