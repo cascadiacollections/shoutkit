@@ -140,6 +140,24 @@ func `upgrades insecure favicons and drops empty ones`() {
     #expect(RadioBrowserDirectoryClient.artworkURL(from: nil) == nil)
 }
 
+@Test(arguments: [
+    "file:///etc/passwd",
+    "javascript:alert(1)",
+    "data:image/png;base64,iVBORw0KGgo=",
+    "ftp://example.com/icon.png",
+    "favicon.ico",
+    "/static/icon.png",
+    "//example.com/icon.png",
+    "https://",
+    "http://",
+    "https:///icon.png",
+    "https://xn--a.example/icon.png",
+    "http://%41.example/icon.png",
+])
+func `drops non-web, relative, hostless, and invalid-host favicons`(favicon: String) {
+    #expect(RadioBrowserDirectoryClient.artworkURL(from: favicon) == nil)
+}
+
 @Test
 func `decodes tag list into genres`() throws {
     let json = """
