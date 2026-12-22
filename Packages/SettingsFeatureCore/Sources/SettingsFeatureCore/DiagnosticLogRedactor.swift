@@ -12,15 +12,18 @@ public enum DiagnosticLogRedactor {
     public static let defaultMaxCharacters = 48000
 
     private static let urlPattern = compiled(#"https?://[^\s<>"']+"#, options: [.caseInsensitive])
-    private static let bearerPattern = compiled(#"(?i)(authorization\s*[:=]\s*bearer\s+)\S+"#)
+    private static let authorizationPattern = compiled(
+        #"(?i)\b((?:proxy-)?authorization[ \t]*[:=][ \t]*)\S[^\r\n]*"#,
+    )
     private static let credentialQueryPattern = compiled(
-        #"(?i)([?&](?:token|sid|password|passwd|pwd|auth|key|api[_-]?key|access[_-]?token)=)[^&\s]+"#,
+        #"(?i)([?&](?:token|sid|password|passwd|pwd|auth|key|api[_-]?key|access[_-]?token)=)"#
+            + #"(?:"[^"\r\n]*"|'[^'\r\n]*'|[^&\s]+)"#,
     )
 
     /// Replaces URLs with host:port labels and strips leftover credentials.
     public static func redact(_ text: String) -> String {
         var result = replaceURLs(in: text)
-        result = replace(bearerPattern, in: result, template: "$1(redacted)")
+        result = replace(authorizationPattern, in: result, template: "$1(redacted)")
         result = replace(credentialQueryPattern, in: result, template: "$1(redacted)")
         return result
     }
