@@ -266,4 +266,15 @@ struct PrewarmPolicyTests {
         #expect(secure.port == 443 && secure.useTLS)
         #expect(plain.port == 8000 && plain.useTLS == false)
     }
+
+    @Test(arguments: [
+        "ftp://radio.example/stream",
+        "file://localhost/tmp/not-a-stream",
+        "holmdel://station?id=1",
+        "rtsp://radio.example/live",
+    ])
+    func `targets reject non-HTTP schemes even when a host is present`(rawURL: String) throws {
+        let url = try #require(URL(string: rawURL))
+        #expect(PrewarmTarget(url: url) == nil)
+    }
 }
