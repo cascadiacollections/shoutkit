@@ -39,7 +39,7 @@ private enum Legacy {
 
     static func parseXSPF(_ text: String) -> [String] {
         let body = stripComments(text)
-        let tracks = matches("<trackList[\\s>]", in: body).first
+        let tracks = matches("<trackList(?:\\s|>|/>)", in: body).first
             .flatMap { Range($0.range, in: body) }
             .map { String(body[$0.lowerBound...]) } ?? body
         let nsTracks = tracks as NSString
@@ -61,7 +61,7 @@ private enum Legacy {
             let content = nsTracks.substring(with: NSRange(location: contentStart, length: contentLength))
             let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
             let url = trimmed.hasPrefix("<![CDATA[") && trimmed.hasSuffix("]]>") && trimmed.utf16.count >= 12
-                ? String(trimmed.dropFirst(9).dropLast(3))
+                ? String(trimmed.dropFirst(9).dropLast(3)).trimmingCharacters(in: .whitespacesAndNewlines)
                 : PlaylistParsers.decodeXMLText(trimmed)
             if url.isEmpty == false {
                 urls.append(url)

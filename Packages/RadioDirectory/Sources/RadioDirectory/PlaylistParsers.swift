@@ -316,7 +316,7 @@ enum PlaylistParsers {
         }
     }
 
-    /// A `<location>`'s text: the inside of a CDATA section as it is, or
+    /// A `<location>`'s text: the trimmed inside of a CDATA section, or
     /// anything else with its references decoded.
     private static func unwrappingCDATA(_ body: PlaylistText, _ range: Range<Int>) -> String {
         let trimmed = body.trimmed(range)
@@ -324,7 +324,7 @@ enum PlaylistParsers {
         if trimmed.count >= 12,
            body.string(trimmed.lowerBound ..< trimmed.lowerBound + 9) == "<![CDATA[",
            body.string(trimmed.upperBound - 3 ..< trimmed.upperBound) == "]]>" {
-            return body.string(trimmed.lowerBound + 9 ..< trimmed.upperBound - 3)
+            return body.string(body.trimmed(trimmed.lowerBound + 9 ..< trimmed.upperBound - 3))
         }
         return decodeXMLText(body.string(trimmed))
     }

@@ -79,14 +79,18 @@ struct PlaylistText {
     }
 
     /// The first index at or after `start` where `literal` begins as a tag
-    /// name: followed by white space or `>`, inside `end`.
+    /// name: followed by white space, `>`, or `/>`, inside `end`.
     func firstTag(_ literal: String, from start: Int, before end: Int? = nil) -> Int? {
         let limit = min(end ?? scalars.count, scalars.count)
         var search = start
         while let index = firstIndex(of: literal, from: search, before: limit) {
             let after = index + literal.utf8.count
-            if after < limit, scalars[after] == ">" || Self.isSpace(scalars[after]) {
-                return index
+            if after < limit {
+                let next = scalars[after]
+                let isSelfClosing = next == "/" && after + 1 < limit && scalars[after + 1] == ">"
+                if next == ">" || Self.isSpace(next) || isSelfClosing {
+                    return index
+                }
             }
             search = index + 1
         }
