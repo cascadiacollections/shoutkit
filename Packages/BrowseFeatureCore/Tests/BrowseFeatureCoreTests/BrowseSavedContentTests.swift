@@ -9,13 +9,40 @@ import Testing
 private actor FakeDiscoveryCache: DirectoryDiscoveryCaching {
     private let state: DirectoryDiscoverySnapshotState?
     private(set) var invalidateCount = 0
+    private var holdSnapshot = false
+    private var snapshotCallCount = 0
+    private var snapshotEntered: CheckedContinuation<Void, Never>?
+    private var snapshotWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(state: DirectoryDiscoverySnapshotState?) {
         self.state = state
     }
 
+    func setHoldSnapshot(_ hold: Bool) {
+        holdSnapshot = hold
+    }
+
+    func waitUntilSnapshotRequested() async {
+        if snapshotCallCount > 0 { return }
+        await withCheckedContinuation { snapshotEntered = $0 }
+    }
+
+    func releaseSnapshot() {
+        holdSnapshot = false
+        for waiter in snapshotWaiters {
+            waiter.resume()
+        }
+        snapshotWaiters.removeAll()
+    }
+
     func discoverySnapshotState() async -> DirectoryDiscoverySnapshotState? {
-        state
+        snapshotCallCount += 1
+        snapshotEntered?.resume()
+        snapshotEntered = nil
+        if holdSnapshot {
+            await withCheckedContinuation { snapshotWaiters.append($0) }
+        }
+        return state
     }
 
     func invalidateMemoryCache() async {
@@ -234,5 +261,49 @@ struct BrowseSavedContentTests {
         }
         #expect(content.stations.map(\.id) == ["live"])
         #expect(content.origin == .live)
+    }
+
+    @Test func `stale automatic refresh does not reset failed phase to loading`() async {
+        let directory = FakeRadioDirectory()
+        await directory.setTopStationsResult(.failure(.transport("offline")))
+        let cache = FakeDiscoveryCache(state: nil)
+        await cache.setHoldSnapshot(true)
+        let viewModel = BrowseViewModel(directory: directory, discoveryCache: cache)
+
+        let autoRefresh = Task { await viewModel.refresh(source: .automatic) }
+        await cache.waitUntilSnapshotRequested()
+
+        await viewModel.refresh(source: .userInitiated)
+        #expect(viewModel.phase == .failed(.transport("offline")))
+        #expect(await directory.topStationsCallCount == 1)
+
+        await cache.releaseSnapshot()
+        await autoRefresh.value
+
+        #expect(viewModel.phase == .failed(.transport("offline")))
+        #expect(await directory.topStationsCallCount == 1)
+    }
+
+    @Test func `stale automatic refresh does not clear newer refresh error`() async {
+        let directory = FakeRadioDirectory()
+        await directory.setTopStationsResult(.success([.fixture(id: "live", name: "Live Station")]))
+        let cache = FakeDiscoveryCache(state: nil)
+        let viewModel = BrowseViewModel(directory: directory, discoveryCache: cache)
+        await viewModel.refresh(source: .userInitiated)
+
+        await directory.setTopStationsResult(.failure(.transport("offline")))
+        await cache.setHoldSnapshot(true)
+        let autoRefresh = Task { await viewModel.refresh(source: .automatic) }
+        await cache.waitUntilSnapshotRequested()
+
+        await viewModel.refresh(source: .userInitiated)
+        #expect(viewModel.refreshError == .transport("offline"))
+        #expect(await directory.topStationsCallCount == 2)
+
+        await cache.releaseSnapshot()
+        await autoRefresh.value
+
+        #expect(viewModel.refreshError == .transport("offline"))
+        #expect(await directory.topStationsCallCount == 2)
     }
 }
