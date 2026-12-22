@@ -30,6 +30,27 @@ struct DiagnosticLogRedactorTests {
         #expect(redacted.contains("(redacted)"))
     }
 
+    @Test func `non-bearer authorization headers and quoted query secrets are stripped on one line`() {
+        let text = [
+            "Authorization: Basic dXNlcjpwYXNz",
+            "Proxy-Authorization: Digest username=\"alice\", response=\"deadbeef\"",
+            "Authorization: Bearer",
+            "stream started normally",
+            "failed ?token=\"secret with spaces\"&mode=live",
+        ].joined(separator: "\n")
+
+        let redacted = DiagnosticLogRedactor.redact(text)
+        let lines = redacted.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+
+        #expect(lines.count == 5)
+        #expect(redacted.contains("dXNlcjpwYXNz") == false)
+        #expect(redacted.contains("deadbeef") == false)
+        #expect(redacted.contains("secret") == false)
+        #expect(redacted.contains("with spaces") == false)
+        #expect(lines[3] == "stream started normally")
+        #expect(lines[4].contains("&mode=live"))
+    }
+
     @Test func `capped logs keep the newest suffix`() {
         let text = String(repeating: "a", count: 20) + "TAIL"
         let capped = DiagnosticLogRedactor.capped(text, maxCharacters: 4)
