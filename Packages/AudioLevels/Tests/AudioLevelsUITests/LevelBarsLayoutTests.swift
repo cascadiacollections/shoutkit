@@ -39,7 +39,9 @@ struct LevelBarsLayoutTests {
     @Test func `caps fit inside a meter shorter than the requested cap height`() {
         let bounds = CGRect(x: 4, y: 6, width: 20, height: 1)
         let bars = LevelBarsLayout.rects(values: [1], style: .bars, mark: .caps(height: 2), spacing: 0, in: bounds)
-        let mirrored = LevelBarsLayout.rects(values: [1], style: .mirrored, mark: .caps(height: 2), spacing: 0, in: bounds)
+        let mirrored = LevelBarsLayout.rects(
+            values: [1], style: .mirrored, mark: .caps(height: 2), spacing: 0, in: bounds,
+        )
         #expect(bars == [bounds])
         #expect(mirrored == [bounds, bounds])
     }
