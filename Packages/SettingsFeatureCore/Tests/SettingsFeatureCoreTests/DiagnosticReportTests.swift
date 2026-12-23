@@ -95,6 +95,28 @@ struct GitHubIssueURLBuilderTests {
         #expect(description.contains(context.userDescription))
     }
 
+    @Test func `long Unicode reports fit the encoded URL length cap`() throws {
+        let grapheme = "👩🏽‍🚀"
+        var context = sampleContext()
+        context.userDescription = String(repeating: grapheme, count: 1300)
+
+        let url = GitHubIssueURLBuilder.url(for: context)
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let values = Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") })
+
+        #expect(url.absoluteString.utf8.count <= GitHubIssueURLBuilder.maxURLLength)
+        #expect(values["template"] == "bug_report.yml")
+        #expect(values["device"] == context.deviceAndOS)
+        #expect(values["app-version"] == context.versionString)
+        for field in ["title", "description"] {
+            let text = try #require(values[field])
+            let prefix = text.dropLast()
+            #expect(text.last == "…")
+            #expect(!prefix.isEmpty)
+            #expect(prefix.allSatisfy { String($0) == grapheme })
+        }
+    }
+
     @Test func `long reports truncate to the URL length cap`() {
         var context = sampleContext()
         let line = "log line https://ice.example.com/live?token=secret\n"
