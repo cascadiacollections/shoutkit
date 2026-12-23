@@ -36,6 +36,14 @@ struct LevelBarsLayoutTests {
         #expect(rects([0.5], style: .mirrored, mark: .caps(height: 2)).map(\.minY) == [9, 29])
     }
 
+    @Test func `caps fit inside a meter shorter than the requested cap height`() {
+        let bounds = CGRect(x: 4, y: 6, width: 20, height: 1)
+        let bars = LevelBarsLayout.rects(values: [1], style: .bars, mark: .caps(height: 2), spacing: 0, in: bounds)
+        let mirrored = LevelBarsLayout.rects(values: [1], style: .mirrored, mark: .caps(height: 2), spacing: 0, in: bounds)
+        #expect(bars == [bounds])
+        #expect(mirrored == [bounds, bounds])
+    }
+
     @Test func `a cap for a silent band is empty, but still there`() {
         let caps = rects([0, 0.5], mark: .caps(height: 2))
         #expect(caps.map(\.height) == [0, 2])

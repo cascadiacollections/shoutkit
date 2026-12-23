@@ -99,7 +99,7 @@ nonisolated enum LevelBarsLayout {
                 }
                 rects.append(CGRect(x: minX, y: minY, width: width, height: height))
             case let .caps(fullHeight):
-                let capHeight = value > 0 ? fullHeight : 0
+                let capHeight = value > 0 ? min(fullHeight, rect.height) : 0
                 let travel = min(rect.height - capHeight, rect.height * value)
                 switch style {
                 case .bars:
