@@ -49,6 +49,18 @@ extension MainSerialExecutorTests {
             }
         }
 
+        @Test func `clock failure deactivates without firing`() async {
+            let timer = SleepTimer(clock: FailingSleepClock())
+            var fired = false
+            timer.onFire = { fired = true }
+
+            timer.start(duration: 60)
+            await waitUntil { !timer.isActive }
+
+            #expect(timer.fireDate == nil)
+            #expect(fired == false)
+        }
+
         @Test func `restart replaces the previous schedule`() async {
             await withMainSerialExecutor {
                 let clock = TestClock()
@@ -84,5 +96,18 @@ extension MainSerialExecutorTests {
             timer.cancel()
             #expect(timer.remaining(asOf: epoch) == nil)
         }
+    }
+}
+
+private struct FailingSleepClock: Clock {
+    var now: ContinuousClock.Instant { ContinuousClock().now }
+    var minimumResolution: Duration { .zero }
+
+    func sleep(until _: ContinuousClock.Instant, tolerance _: Duration?) async throws {
+        throw SleepError.failed
+    }
+
+    private enum SleepError: Error {
+        case failed
     }
 }

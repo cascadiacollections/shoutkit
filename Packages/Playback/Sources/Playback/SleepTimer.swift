@@ -48,13 +48,15 @@ public final class SleepTimer {
         self.fireDate = fireDate
 
         timerTask = Task { [weak self] in
-            try? await sleep()
+            let didElapse = (try? await sleep()) != nil
             guard let self, Task.isCancelled == false else { return }
             // A restart replaced this schedule while it slept.
             guard self.fireDate == fireDate else { return }
 
             self.fireDate = nil
-            self.onFire?()
+            if didElapse {
+                self.onFire?()
+            }
         }
     }
 
