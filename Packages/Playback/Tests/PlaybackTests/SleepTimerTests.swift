@@ -100,8 +100,13 @@ extension MainSerialExecutorTests {
 }
 
 private struct FailingSleepClock: Clock {
-    var now: ContinuousClock.Instant { ContinuousClock().now }
-    var minimumResolution: Duration { .zero }
+    var now: ContinuousClock.Instant {
+        ContinuousClock().now
+    }
+
+    var minimumResolution: Duration {
+        .zero
+    }
 
     func sleep(until _: ContinuousClock.Instant, tolerance _: Duration?) async throws {
         throw SleepError.failed
