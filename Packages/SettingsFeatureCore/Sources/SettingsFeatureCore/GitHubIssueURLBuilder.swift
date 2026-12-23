@@ -51,9 +51,7 @@ public enum GitHubIssueURLBuilder {
         if trimmed.isEmpty {
             return "Problem report"
         }
-        let firstLine = trimmed.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: true)
-            .first
-            .map(String.init) ?? trimmed
+        let firstLine = String(trimmed.prefix { !$0.isNewline })
         return truncated(firstLine, limit: 80)
     }
 

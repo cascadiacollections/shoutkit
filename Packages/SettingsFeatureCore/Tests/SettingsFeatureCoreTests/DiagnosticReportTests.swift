@@ -83,6 +83,18 @@ struct GitHubIssueURLBuilderTests {
         #expect(url.absoluteString.count <= GitHubIssueURLBuilder.maxURLLength)
     }
 
+    @Test(arguments: ["\n", "\r\n", "\r", "\u{2028}"])
+    func `issue title uses only the first line`(lineBreak: String) throws {
+        var context = sampleContext()
+        context.userDescription = "station stalled\(lineBreak)after changing stations"
+        let url = GitHubIssueURLBuilder.url(for: context)
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let description = try #require(items.first { $0.name == "description" }?.value)
+
+        #expect(items.first { $0.name == "title" }?.value == "station stalled")
+        #expect(description.contains(context.userDescription))
+    }
+
     @Test func `long reports truncate to the URL length cap`() {
         var context = sampleContext()
         let line = "log line https://ice.example.com/live?token=secret\n"
