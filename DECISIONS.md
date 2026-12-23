@@ -1,5 +1,17 @@
 # Decisions
 
+## 2026-12-22 (AudioStreaming pin adds #174, the RemoteIO start-before-unit race)
+
+**The pin is still a commit.** Upstream `1.5.0` is still `075952b171e9bc1d4943beb386f5a669f8f7ff4a`, the latest tag. `PlaybackEngineAudioStreaming` now declares `revision: "9ee51418e8974da80361fb8db2a26f3eda8e0147"` against `https://github.com/KevinTCoughlin/AudioStreaming`, branch `shoutkit/1.5.0-plus-156-169-170-174`. That commit's parent is the previous pin `89bc248857ddc28fefeef022bf55494743ba062f` (`shoutkit/1.5.0-plus-156-169-170`, 2026-12-14). Switch the declaration back to an upstream `exact:` tag once the open pull requests are in a release.
+
+**What the new commit is.** [#174](https://github.com/dimitris-c/AudioStreaming/pull/174), cherry-picked onto the fork. Original author Chrizz Gelbach. `RemoteIOAudioOutput` creates its `AVAudioUnit` asynchronously and used to hold a placeholder unit until then. A player that played right after creation called `start()` on the placeholder; the real unit was never started by that call. The unit is now optional. A `start()` before it exists is remembered and carried out when creation finishes. `pause()`, `stop()`, and `shutdown()` in between cancel the pending start. A lock guards the unit and the pending start. `start()` never waits: creation may need the calling thread. The unit factory can be injected so tests control when creation completes. This is the iOS and tvOS RemoteIO path.
+
+**Lockfiles were hand-edited.** The three resolved files that pin AudioStreaming (`Packages/PlaybackEngineAudioStreaming`, the workspace, and the nested project workspace) record revision `9ee51418e8974da80361fb8db2a26f3eda8e0147` and still omit `"version"` because this commit is not a tag. The fork URL did not change, so `originHash` stays. Same shape as 2026-12-14, without the URL rewrite.
+
+**The license stays MIT.** `THIRD_PARTY_LICENSES.md` names the new revision, branch, and #174. The in-app Licenses footer still says the pin is from `KevinTCoughlin/AudioStreaming` until the open fixes are tagged.
+
+**This machine could not run the package tests.** There is no Swift toolchain here. `swift build` and `swift test` were not run. CI's simulator resolve is the check that the revision is fetchable.
+
 ## 2026-12-21 (retry the Metal Toolchain probe after download)
 
 `xcodebuild -downloadComponent MetalToolchain` can print "Done downloading"

@@ -58,13 +58,13 @@ let package = Package(
         // dependabot `factory` group spans all of them for that reason, and this
         // directory is in its list.
         .package(url: "https://github.com/hmlongco/Factory.git", exact: "3.5.3"),
-        // Upstream 1.5.0 (075952b) plus open PRs #156, #170, and #169, on
-        // KevinTCoughlin/AudioStreaming `shoutkit/1.5.0-plus-156-169-170`.
+        // Upstream 1.5.0 (075952b) plus open PRs #156, #170, #169, and #174, on
+        // KevinTCoughlin/AudioStreaming `shoutkit/1.5.0-plus-156-169-170-174`.
         // Switch back to an upstream tag once those pull requests ship.
-        // (DECISIONS.md, 2026-12-14.)
+        // (DECISIONS.md, 2026-12-22.)
         .package(
             url: "https://github.com/KevinTCoughlin/AudioStreaming",
-            revision: "89bc248857ddc28fefeef022bf55494743ba062f",
+            revision: "9ee51418e8974da80361fb8db2a26f3eda8e0147",
         ),
     ],
     targets: [
