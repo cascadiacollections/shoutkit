@@ -23,7 +23,7 @@ public enum GitHubIssueURLBuilder {
             appVersion: context.versionString,
         )
 
-        if built.absoluteString.count > maxURLLength {
+        if built.absoluteString.utf8.count > maxURLLength {
             description = issueDescription(for: context, includeLogs: false)
             built = makeURL(
                 title: title,
@@ -33,13 +33,14 @@ public enum GitHubIssueURLBuilder {
             )
         }
 
-        if built.absoluteString.count > maxURLLength {
-            description = truncated(description, limit: 1200)
+        if built.absoluteString.utf8.count > maxURLLength {
+            // One UTF-8 byte can become three URL bytes ("%XX"). These
+            // budgets leave room for the base URL and fixed query fields.
             built = makeURL(
-                title: title,
-                description: description,
-                device: context.deviceAndOS,
-                appVersion: context.versionString,
+                title: truncatedUTF8(title, limit: 320),
+                description: truncatedUTF8(description, limit: 1200),
+                device: truncatedUTF8(context.deviceAndOS, limit: 256),
+                appVersion: truncatedUTF8(context.versionString, limit: 256),
             )
         }
 
@@ -101,6 +102,18 @@ public enum GitHubIssueURLBuilder {
             URLQueryItem(name: "app-version", value: appVersion),
         ]
         return components.url ?? URL(fileURLWithPath: "/")
+    }
+
+    /// Fits the byte budget without splitting a visible character.
+    private static func truncatedUTF8(_ text: String, limit: Int) -> String {
+        guard text.utf8.count > limit else { return text }
+        let ellipsis = "…"
+        var remaining = limit - ellipsis.utf8.count
+        let prefix = text.prefix { character in
+            remaining -= String(character).utf8.count
+            return remaining >= 0
+        }
+        return String(prefix) + ellipsis
     }
 
     private static func truncated(_ text: String, limit: Int) -> String {
