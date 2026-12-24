@@ -1,5 +1,98 @@
 # Decisions
 
+## 2026-12-23 (a station's caption is its first tag that is a genre)
+
+The line under a station's name was the directory's first tag, capitalized.
+Radio-Browser has no genre field: it has tags, typed by whoever added the
+station and returned in alphabetical order, so the first one is whatever sorts
+first. "Classic Vinyl HD" was captioned "1930", France Info "Aac", BBC News
+"England". The redesign entry below left this as wanting its own change, and
+this is that change. It is based on the redesign branch (#391).
+
+**The rule.** The caption is the first tag `GenreNoise` does not rule out,
+printed by the function that prints Search's chips. Two things are passed over
+that Search keeps:
+
+- *A decade, while there is a style to print instead.* "1980s, 1990s, hard
+  rock" is a hard rock station. A station tagged with nothing but decades
+  (".977 80s") keeps the first of them. In Search a decade is something to
+  browse, so the chips still offer it.
+- *A tag that repeats the record's own `state` or `country`.* "california" on
+  Radio Paradise, whose record says California. The record knows where the
+  station is, so no list of states and provinces is typed out.
+
+A station with no genre among its tags is captioned with its country, and one
+with neither is "Radio", as before.
+
+`GenreNoise` also learned what a per-station caption shows and the top of the
+tag list never did: bitrates ("192kbps", "128 kbit/s", "320k"), more stream
+formats ("hls", "m3u8", "dab", "flac"), and "national" and "digital". Search
+gets these too, since it is one rule.
+
+**Where the rule lives.** `GenreNoise` moved from `SearchFeatureCore` to
+`RadioDirectory`, and the label function moved with it as
+`StationGenre.label(for:)`. `RadioDirectory` maps the records and cannot
+import `SearchFeatureCore`, which depends on it. The alternative was a copy
+in each package, and two copies of a word list drift. Both are Foundation
+only, so `RadioDirectory` gains no dependency. `GenreCuration` stays in
+`SearchFeatureCore`: cutting the list to sixteen chips is Search's question.
+
+**When it is applied: both times.**
+
+- *When a record is mapped* (`RadioBrowserDirectoryClient.genre(from:)`).
+  `Station.genre` is read in about twenty places and stored in five (favorites,
+  recents, favorites backups, the widget's App Group file, station links).
+  Fixing the value at the source fixes all of them, and new favorites store a
+  real genre.
+- *When a caption is drawn* (`Station.displayGenre`, used by `StationCard` and
+  `StationRow`). Rows saved by an earlier build still hold the old value, and
+  nothing rewrites a favorite. A stored value that is a genre is printed with
+  its label repaired ("1980S" reads "1980s", "Edm" reads "EDM"). One that is
+  not gives way to the first genre among the stored tags. Recents and cached
+  directory lists kept their tags. Favorites did not, so a favorite saved as
+  "1930" reads "1930" until it is removed and added again.
+
+Display time alone was not enough: a favorite stores no tags, so there would be
+nothing to choose from, and the widget, CarPlay and the lock screen read
+`genre` directly. Mapping time alone left every stored recent as it was.
+What a record maps to today is printed unchanged, which a test holds.
+
+**SHOUTcast agrees.** It gives each station one genre in the broadcaster's own
+capitals. The client used to pass it through, with "Unknown" when it was
+missing. It now takes the same test and label, without capitalizing: "Misc"
+and a missing genre are "Radio", "edm" is "EDM", "JPOP" is left alone.
+
+**The cost.** The rule's place-name table is built on first use: 6 ms on an
+M5 Mac, measured. Listen Now's first tile would have paid it on the main
+thread, so `scheduleLaunchWarmups()` builds it off the main thread. After
+that a caption costs about 3 µs.
+
+**Checked against the directory.** 744 stations from Radio-Browser's
+most-clicked lists (world, US, UK) on 2026-12-23, 633 of them tagged: 142
+captions change. 43 had a first tag that was not a genre, 24 only needed the
+label repaired, and the rest are a decade or the station's own state giving
+way. 11 tagged stations have no genre at all and show their country.
+
+**Looked at and left.**
+
+- *Cities.* "London" on BBC News, "Monterey", "Brooklyn". The record's `state`
+  is England or California, so the own-place rule misses them, and a list of
+  cities has no end.
+- *Network and owner names* ("Orf", "Bauer Radio", "Capital"). They are true of
+  the station and nothing separates them from a genre by spelling.
+- *Call signs.* None was a first genre in the 744, and a pattern that catches
+  "KEXP" also catches "Kpop" and "Kids".
+- *The mini-player, Now Playing, CarPlay, Apple TV, Apple Watch and the
+  widget* read `genre`, not `displayGenre`. They are right for anything mapped
+  from now on, and show the stored value for older rows.
+- *Hashtags* ("#Charts") and a decade with a full stop after it ("70S.").
+
+`Fuzz/` mirrors `RadioBrowserDirectoryClient+Mapping.swift` and
+`ShoutcastDirectoryClient.swift`, so `GenreNoise.swift` and
+`StationGenre.swift` are linked into the mirror. Both use only Foundation.
+The Linux build could not be run on this machine (podman is installed with no
+machine set up), so CI's `fuzz-replay` job is the first compile of them there.
+
 ## 2026-12-23 (iPhone redesign: more stations a screen, one mark per fact, and a player that stays legible)
 
 Four rounds over the iPhone screens for the next major release. Each round

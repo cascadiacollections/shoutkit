@@ -252,6 +252,19 @@ enum ShoutcastXMLParser {
         text.flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }.flatMap { $0 >= 0 ? $0 : nil }
     }
 
+    /// A station's genre as it is captioned.
+    ///
+    /// SHOUTcast gives each station one genre, in the broadcaster's own
+    /// capitals, so it is not capitalized again. Otherwise it gets what a
+    /// Radio-Browser tag gets (``StationGenre``): "Misc" and "Various" are
+    /// not genres, and a station with none is "Radio" in either directory.
+    static func genre(_ text: String?) -> String {
+        guard let genre = trimmed(text), StationGenre.isGenre(genre) else {
+            return StationGenre.fallback
+        }
+        return StationGenre.label(for: genre)
+    }
+
     /// An attribute's text without surrounding white space, or `nil` when
     /// that leaves nothing.
     static func trimmed(_ text: String?) -> String? {
@@ -319,7 +332,7 @@ private final class StationParserDelegate: NSObject, XMLParserDelegate {
             return
         }
 
-        let genre = attributeDict["genre"] ?? "Unknown"
+        let genre = ShoutcastXMLParser.genre(attributeDict["genre"])
         // A count below zero is no count; a bitrate of zero is unknown.
         let listeners = ShoutcastXMLParser.count(attributeDict["lc"])
             ?? ShoutcastXMLParser.count(attributeDict["listeners"]) ?? 0

@@ -79,6 +79,14 @@ struct GenreCurationTests {
         #expect(labels("Local", "Local Radio", "Entertainment", "Live", "Mp3", "24/7", "128", "Ambient") == ["Ambient"])
     }
 
+    @Test func `bitrates and what a station's caption taught the rule are dropped, and decades stay`() {
+        #expect(labels(
+            "192Kbps", "128 Kbit/S", "320K", "Hls", "Dab+", "National", "Digital Radio", "House",
+        ) == ["House"])
+        // Under a station a decade gives way to a style. Here it is something to browse.
+        #expect(labels("1980S", "90S", "80S Rock") == ["1980s", "90s", "80s Rock"])
+    }
+
     @Test func `a known spam uploader's name is dropped`() {
         #expect(labels("Moi Merino", "Sports") == ["Sports"])
     }

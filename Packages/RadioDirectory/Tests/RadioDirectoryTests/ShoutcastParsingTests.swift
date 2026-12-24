@@ -18,6 +18,26 @@ func `parses station XML`() throws {
 }
 
 @Test
+func `a SHOUTcast genre gets the caption rules, in the capitals it came in`() throws {
+    let xml = """
+    <stationlist>
+        <station name="A" id="1" genre=" Top 40 " />
+        <station name="B" id="2" genre="JPOP" />
+        <station name="C" id="3" genre="Misc" />
+        <station name="D" id="4" genre="" />
+        <station name="E" id="5" />
+        <station name="F" id="6" genre="edm" />
+        <station name="G" id="7" genre="80s" />
+    </stationlist>
+    """
+
+    let stations = try ShoutcastXMLParser.parseStations(from: Data(xml.utf8))
+
+    #expect(stations.map(\.genre) == ["Top 40", "JPOP", "Radio", "Radio", "Radio", "EDM", "80s"])
+    #expect(stations.allSatisfy { $0.displayGenre == $0.genre })
+}
+
+@Test
 func `parses genre XML`() throws {
     let xml = """
     <genrelist>
