@@ -167,7 +167,7 @@ public struct NowPlayingView: View {
                     // about twenty characters.
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
 
-                Text(trackLine(playback) ?? station.genre)
+                Text(trackLine(playback) ?? station.displayGenre)
                     .font(.headline)
                     // Not `.secondary`: at 60% the track line fell under 4.5:1
                     // on the lightest backdrop the scrim allows.

@@ -49,7 +49,9 @@ struct StationEntity: AppEntity, Sendable {
     }
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(name)", subtitle: "\(genre)")
+        // The stored `genre` is kept as it is, because Shortcuts persists the
+        // entity. Only what is printed is repaired.
+        DisplayRepresentation(title: "\(name)", subtitle: "\(station.displayGenre)")
     }
 
     init(station: Station) {

@@ -17,6 +17,7 @@ struct RadioBrowserStation: Decodable {
     let favicon: String?
     let tags: String?
     let country: String?
+    let state: String?
     let codec: String?
     let language: String?
     let bitrate: Int?
@@ -32,6 +33,7 @@ struct RadioBrowserStation: Decodable {
         case favicon
         case tags
         case country
+        case state
         case codec
         case language
         case bitrate
@@ -51,6 +53,7 @@ struct RadioBrowserStation: Decodable {
         favicon = container.lenient(String.self, forKey: .favicon)
         tags = container.lenient(String.self, forKey: .tags)
         country = container.lenient(String.self, forKey: .country)
+        state = container.lenient(String.self, forKey: .state)
         codec = container.lenient(String.self, forKey: .codec)
         language = container.lenient(String.self, forKey: .language)
         bitrate = container.lenient(Int.self, forKey: .bitrate)

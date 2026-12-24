@@ -238,7 +238,9 @@ public struct StationCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Genre, or the listener count when there is one.
+    /// Genre, or the listener count when there is one. The genre is
+    /// `displayGenre`, not `genre`: a station saved by a build that stored the
+    /// directory's first tag would otherwise still be captioned "1930".
     ///
     /// Bitrate used to appear here whenever a station reported no listeners,
     /// which meant a grid of tiles captioned "Eclectic / Indie · 160 kbps".
@@ -248,7 +250,7 @@ public struct StationCard: View {
         if station.listenerCount > 0 {
             return "\(station.listenerCount.formatted()) listeners"
         }
-        return station.genre
+        return station.displayGenre
     }
 
     private var accessibilityLabel: String {

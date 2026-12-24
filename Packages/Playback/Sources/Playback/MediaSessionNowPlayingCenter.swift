@@ -234,7 +234,10 @@
                 // move for it to pull the bytes we now hold.
                 "\(push.station.id.rawValue)#\(url.absoluteString)\(recoveredArtwork.contains(url) ? "#r" : "")"
             } ?? push.station.id.rawValue
-            let genre = push.station.genre.isEmpty ? nil : push.station.genre
+            // `displayGenre`, as every surface that prints a genre does: a station
+            // stored by an older build can still hold a year or a stream format.
+            let displayGenre = push.station.displayGenre
+            let genre = displayGenre.isEmpty ? nil : displayGenre
             let applied = AppliedContent(
                 contentID: contentID,
                 stationName: push.station.name,

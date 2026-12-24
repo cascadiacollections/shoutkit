@@ -14,26 +14,32 @@ import Foundation
 /// - **Languages.** The ones stations broadcast in. A typed list, because the
 ///   full ISO table also holds "Latin", "Irish" and "Hawaiian", which on a
 ///   radio dial are kinds of music.
-/// - **Vague words.** "Local", "Entertainment", "Live", stream formats.
+/// - **Vague words.** "Local", "Entertainment", "Live", stream formats and
+///   bitrates.
 /// - **Known directory spam.** One uploader's name is on thousands of stations.
 ///
 /// When a word could be read either way it is kept if it names a kind of
 /// programme and dropped if it names a place. That is why "Hits", "Variety",
 /// "Public Radio", "Latin" and the adjectives ("African", "Celtic") stay, and
 /// "Jamaica", "Africa" and "Caribbean" go.
-nonisolated enum GenreNoise {
+///
+/// It lives in this package because two things ask it: Search, which reduces
+/// the directory's tag list to chips (`GenreCuration` in `SearchFeatureCore`),
+/// and ``StationGenre``, which picks the tag a station is captioned with.
+public enum GenreNoise {
     /// A tag's words with the filler removed: "Talk Radio" is `["talk"]`,
     /// "South-America" is `["south", "america"]`, "Fm" is `[]`.
-    static func significantWords(in name: String) -> [String] {
+    public static func significantWords(in name: String) -> [String] {
         words(in: name).filter { fillerWords.contains($0) == false }
     }
 
-    static func isNoise(_ significantWords: [String]) -> Bool {
+    public static func isNoise(_ significantWords: [String]) -> Bool {
         let phrase = significantWords.joined(separator: " ")
         // Nothing left, or nothing but digits ("24/7", "128").
         guard phrase.contains(where: \.isLetter) else { return true }
 
         return vagueTags.contains(phrase)
+            || isBitrate(phrase)
             || directorySpam.contains(phrase)
             || languages.contains(phrase)
             || isPlace(significantWords, phrase: phrase)
@@ -44,6 +50,14 @@ nonisolated enum GenreNoise {
             .lowercased()
             .split(whereSeparator: { ($0.isLetter || $0.isNumber) == false })
             .map(String.init)
+    }
+
+    /// A number with a unit of bitrate after it: "320k", "192kbps",
+    /// "128 kbit/s". A number with anything else after it is not one, which is
+    /// what keeps "90s" and "80s Rock".
+    private static func isBitrate(_ phrase: String) -> Bool {
+        let unit = phrase.drop { $0.isNumber || $0 == " " }
+        return unit.count < phrase.count && bitrateUnits.contains(String(unit))
     }
 
     private static func isPlace(_ significantWords: [String], phrase: String) -> Bool {
@@ -73,10 +87,16 @@ nonisolated enum GenreNoise {
 
     /// Tags that describe no kind of programme.
     private static let vagueTags: Set<String> = [
-        "local", "live", "free", "general", "other", "misc",
+        "local", "national", "digital", "live", "free", "general", "other", "misc",
         "various", "varios", "variado", "variada",
         "entertainment", "entretenimiento", "entretenimento", "unterhaltung", "divertissement",
-        "mp3", "aac", "aacp", "ogg", "hd", "hq",
+        "mp3", "aac", "aacp", "ogg", "flac", "hls", "m3u", "m3u8", "dab", "hd", "hq",
+    ]
+
+    /// What follows the number in a bitrate tag, as its words: "kbit/s" is
+    /// "kbit s" by the time it is compared.
+    private static let bitrateUnits: Set<String> = [
+        "k", "kb", "kbps", "kbit", "kbits", "kb s", "kbit s", "kbits s",
     ]
 
     /// Uploader names the directory carries as tags.

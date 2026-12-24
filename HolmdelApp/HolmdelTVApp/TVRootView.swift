@@ -135,7 +135,7 @@ struct TVRootView: View {
             }
             return title
         }
-        return station.genre
+        return station.displayGenre
     }
 
     // MARK: - Shelves

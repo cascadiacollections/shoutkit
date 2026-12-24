@@ -174,7 +174,7 @@
         }
 
         private func stationItem(for station: Station, services: AppServices) -> CPListItem {
-            let item = CPListItem(text: station.name, detailText: station.genre)
+            let item = CPListItem(text: station.name, detailText: station.displayGenre)
             item.handler = { [weak self] _, completion in
                 guard let self else {
                     completion()

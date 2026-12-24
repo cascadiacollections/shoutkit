@@ -268,14 +268,16 @@ public struct StationRow: View {
         dynamicTypeSize.isAccessibilitySize ? 2 : 1
     }
 
+    /// `displayGenre`, not `genre`, for the reason `StationCard` gives.
     private var subtitle: String {
+        let genre = station.displayGenre
         if station.listenerCount > 0 {
-            return "\(station.genre) · \(station.listenerCount.formatted()) listeners"
+            return "\(genre) · \(station.listenerCount.formatted()) listeners"
         }
         if let bitrate = station.bitrate {
-            return "\(station.genre) · \(bitrate) kbps"
+            return "\(genre) · \(bitrate) kbps"
         }
-        return station.genre
+        return genre
     }
 
     private var accessibilityLabel: String {

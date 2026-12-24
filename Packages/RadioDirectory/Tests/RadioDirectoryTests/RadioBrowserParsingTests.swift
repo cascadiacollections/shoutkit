@@ -123,6 +123,32 @@ func `genre falls back to country then placeholder`() throws {
 }
 
 @Test
+func `genre is the first tag that is one, and the country when none is`() throws {
+    let json = """
+    [
+        {"stationuuid":"a","name":"Classic Vinyl HD","url":"https://x.example/a",
+         "tags":"1930,1940,1950,1960,beautiful music,big band,hd,jazz","country":"The United States Of America"},
+        {"stationuuid":"b","name":"Radio Paradise","url":"https://x.example/b","state":"California",
+         "tags":"california,eclectic,free,internet","country":"The United States Of America"},
+        {"stationuuid":"c","name":"Hard Rock Radio","url":"https://x.example/c","tags":"1980s,1990s,hard rock"},
+        {"stationuuid":"d","name":".977 80s","url":"https://x.example/d","tags":"1980s"},
+        {"stationuuid":"e","name":"Dance Wave","url":"https://x.example/e","tags":"edm,uk garage"},
+        {"stationuuid":"f","name":"Noise","url":"https://x.example/f","tags":"usa,english,hd,128","country":"France"},
+        {"stationuuid":"g","name":"All Noise, Nowhere","url":"https://x.example/g","tags":"aac,radio"},
+        {"stationuuid":"h","name":"State Is A Number","url":"https://x.example/h","tags":"jazz","state":7}
+    ]
+    """
+
+    let stations = try decodeStations(json).compactMap(RadioBrowserDirectoryClient.station(from:))
+
+    #expect(stations.map(\.genre) == [
+        "Beautiful Music", "Eclectic", "Hard Rock", "1980s", "EDM", "France", "Radio", "Jazz",
+    ])
+    // The tags themselves are untouched: filters and search still match on them.
+    #expect(stations[0].tags?.first == "1930")
+}
+
+@Test
 func `upgrades insecure favicons and drops empty ones`() {
     #expect(
         RadioBrowserDirectoryClient.artworkURL(from: "http://example.com/icon.png")?.absoluteString

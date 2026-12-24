@@ -122,6 +122,15 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   field used to include countries, languages and "Radio". They now show
   sixteen genres, with the rest behind More Genres, and each is a full-size
   touch target.
+- **The line under a station is its genre.** It used to be the first thing
+  the directory had tagged the station with, which was often a year, a stream
+  format or a country: "1930" under Classic Vinyl HD, "Aac" under France Info.
+  It now shows the first tag that is a genre, written as Search writes it
+  ("1980s", "EDM"). A station tagged with decades and a style shows the style.
+  Stations you played before the update are corrected too, and the same
+  genre shows in the player, on the lock screen, in CarPlay, and on Apple TV
+  and Apple Watch. A favorite saved with one of the old captions keeps it
+  until you remove it and add it again.
 - **Typing a name finds the station called that.** A search for "jazz" used
   to put stations that list every genre in their name above stations named
   for jazz. A station that only mentions the search far into a long name now

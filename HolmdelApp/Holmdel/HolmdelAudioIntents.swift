@@ -218,7 +218,7 @@ struct LiveRadioStationEntity: Sendable {
     }
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(name)", subtitle: "\(genre)")
+        DisplayRepresentation(title: "\(name)", subtitle: "\(station.displayGenre)")
     }
 
     init(_ entity: StationEntity) {

@@ -49,14 +49,18 @@ extension RadioBrowserDirectoryClient {
         )
     }
 
+    /// The first tag that is a genre (see ``StationGenre``), from the same
+    /// split as the tag list. The record's own country and state are passed
+    /// along because a tag that repeats one says where the station is:
+    /// "california" on a station whose `state` is California. A station with
+    /// no genre is captioned with its country, and one with neither is "Radio".
     static func genre(from dto: RadioBrowserStation) -> String {
-        // The same split as the tag list, so the genre is always its first tag.
-        if let firstTag = tags(from: dto)?.first {
-            return firstTag.capitalized
-        }
-
         let country = dto.country?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return country.isEmpty ? "Radio" : country
+        let ownPlaces = [country, dto.state ?? ""]
+        if let genre = StationGenre.first(in: tags(from: dto), apartFrom: ownPlaces) {
+            return genre
+        }
+        return country.isEmpty ? StationGenre.fallback : country
     }
 
     static func tags(from dto: RadioBrowserStation) -> [String]? {

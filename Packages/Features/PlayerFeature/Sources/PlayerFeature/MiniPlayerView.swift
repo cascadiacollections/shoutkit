@@ -263,7 +263,7 @@ public struct MiniPlayerView: View {
                 }
                 return title
             }
-            return playback.currentStation?.genre ?? "Live radio"
+            return playback.currentStation?.displayGenre ?? "Live radio"
         }
     }
 

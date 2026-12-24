@@ -28,7 +28,7 @@ enum QuickPlayWidgetPublisher {
             return QuickPlayStationSnapshot(
                 id: station.id.rawValue,
                 name: station.name,
-                genre: station.genre,
+                genre: station.displayGenre,
                 deepLinkURLString: link.url().absoluteString,
             )
         }

@@ -7,7 +7,8 @@ import RadioDirectory
 /// to the directory and the identity a chip is matched on, so it is passed
 /// through untouched. ``label`` is only ever read by a person, so it is free to
 /// repair what `RadioBrowserDirectoryClient`'s `.capitalized` does to a tag
-/// ("1980S", "Edm").
+/// ("1980S", "Edm"). `StationGenre.label(for:)` in `RadioDirectory` does the
+/// repair, so a chip and a station's caption print a genre the same way.
 public nonisolated struct DisplayGenre: Equatable, Hashable, Identifiable, Sendable {
     public let genre: Genre
     public let label: String
@@ -55,7 +56,8 @@ public nonisolated struct CuratedGenres: Equatable, Sendable {
 ///
 /// The rules, in the order they run:
 ///
-/// 1. A tag is reduced to its significant words (see ``GenreNoise``). A tag
+/// 1. A tag is reduced to its significant words (see `GenreNoise`, which is
+///    in `RadioDirectory` because a station's caption asks it too). A tag
 ///    with none left, or whose words name a place, a language or nothing in
 ///    particular, is dropped.
 /// 2. A tag whose significant words match an earlier tag's is a duplicate, and
@@ -92,7 +94,7 @@ public nonisolated enum GenreCuration {
             let words = GenreNoise.significantWords(in: genre.name)
             guard GenreNoise.isNoise(words) == false else { continue }
 
-            let label = label(for: genre.name)
+            let label = StationGenre.label(for: genre.name)
             // Both checks: two tags can differ in their words and still print
             // the same ("Rnb" and "R&B"), and two chips that read alike are a
             // duplicate to the person looking at them.
@@ -112,35 +114,4 @@ public nonisolated enum GenreCuration {
             remainder: Array(kept.dropFirst(limit)),
         )
     }
-
-    /// The text a chip prints for a tag.
-    ///
-    /// The directory client capitalizes every word, which is right for "Classic
-    /// Rock" and wrong in two ways this repairs: a plural or possessive "s"
-    /// after a digit or an apostrophe ("1980S", "80'S"), and initialisms
-    /// ("Edm"). Everything else is left exactly as it arrived, including its
-    /// punctuation.
-    public static func label(for name: String) -> String {
-        name.split(separator: " ")
-            .map { displayWord(String($0)) }
-            .joined(separator: " ")
-    }
-
-    private static func displayWord(_ word: String) -> String {
-        if let initialism = initialisms[word.lowercased()] {
-            return initialism
-        }
-        guard word.last == "S", let previous = word.dropLast().last,
-              previous.isNumber || previous == "'" || previous == "\u{2019}"
-        else { return word }
-        return String(word.dropLast()) + "s"
-    }
-
-    /// Whole words that are spelled in capitals. Short on purpose: these are
-    /// the ones that turn up as radio formats, not a dictionary.
-    private static let initialisms: [String: String] = [
-        "aaa": "AAA", "ac": "AC", "aor": "AOR", "bbc": "BBC", "chr": "CHR",
-        "dj": "DJ", "djs": "DJs", "ebm": "EBM", "edm": "EDM", "idm": "IDM",
-        "mpb": "MPB", "npr": "NPR", "rnb": "R&B", "uk": "UK",
-    ]
 }
