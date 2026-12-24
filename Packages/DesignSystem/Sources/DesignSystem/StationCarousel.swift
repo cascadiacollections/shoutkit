@@ -28,7 +28,9 @@ public struct StationCarousel<DecoratedCard: View>: View {
     /// ``ShoutKitLayout/shelfTileWidth`` tile cannot hold a station name.
     /// Listen Now does not get here: it draws rows at those sizes. This keeps
     /// the shelf usable for any other caller.
-    public static var accessibilityTileWidth: CGFloat { 150 }
+    public static var accessibilityTileWidth: CGFloat {
+        150
+    }
 
     /// A shelf whose cards the caller can wrap — the feature layer uses this
     /// for effects DesignSystem itself must not import.

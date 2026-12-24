@@ -89,7 +89,11 @@ public struct HeroArtworkView: View {
                     emptyRequest = loaded == nil ? artworkRequest : nil
                 }
             }
-            .placeholderGrace(for: artworkRequest) { if artwork == nil { emptyRequest = artworkRequest } }
+            .placeholderGrace(for: artworkRequest) {
+                if artwork == nil {
+                    emptyRequest = artworkRequest
+                }
+            }
     }
 
     private var shape: RoundedRectangle {

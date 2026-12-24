@@ -93,7 +93,9 @@ public struct ListenNowView: View {
             // Equal only on the initial call, which is the shelf's first
             // contents. Every later call is a play or a sync arriving, and a
             // play may have come from the grid.
-            if oldIDs == newIDs { settlePopularFilter() }
+            if oldIDs == newIDs {
+                settlePopularFilter()
+            }
         }
         // A safe-area inset rather than an overlay: as an overlay the banner
         // rendered *under* the tab bar's mini-player accessory, which is exactly

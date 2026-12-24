@@ -42,24 +42,6 @@ public struct StationArtworkView: View {
         posterDecodeSize * displayScale
     }
 
-    fileprivate enum Sizing {
-        /// A known square edge, used for both layout and decoding.
-        case fixed(CGFloat)
-        /// Fills the cell's width and stays square; decodes at `decode` points.
-        case flexible(decode: CGFloat)
-
-        var decodeSize: CGFloat {
-            switch self {
-            case let .fixed(size): size
-            case let .flexible(decode): decode
-            }
-        }
-
-        var fillsWidth: Bool {
-            if case .flexible = self { true } else { false }
-        }
-    }
-
     /// How small a decoded bitmap may be, as a fraction of the pixels the tile
     /// wants, before it is inset over a generated backdrop instead of stretched
     /// to fill. Well below 1 on purpose: only genuinely tiny logos qualify, so a
@@ -201,7 +183,11 @@ public struct StationArtworkView: View {
                 guard holdsProvidedThumbnail == false else { return }
                 await loadArtwork()
             }
-            .placeholderGrace(for: artworkRequest) { if thumbnail == nil { emptyRequest = artworkRequest } }
+            .placeholderGrace(for: artworkRequest) {
+                if thumbnail == nil {
+                    emptyRequest = artworkRequest
+                }
+            }
     }
 
     private var shape: RoundedRectangle {
@@ -364,22 +350,6 @@ public struct StationArtworkView: View {
 
     private var artworkRequest: ArtworkLoadRequest {
         ArtworkLoadRequest(primaryURL: artworkURL, fallbackURL: fallbackArtworkURL)
-    }
-}
-
-/// Applies the square geometry for either sizing. Split out because the two
-/// branches return different concrete types and can't be inlined into `body`
-/// without erasing them.
-private struct SquareSizing: ViewModifier {
-    let sizing: StationArtworkView.Sizing
-
-    func body(content: Content) -> some View {
-        switch sizing {
-        case let .fixed(size):
-            content.frame(width: size, height: size)
-        case .flexible:
-            content.aspectRatio(1, contentMode: .fit)
-        }
     }
 }
 
