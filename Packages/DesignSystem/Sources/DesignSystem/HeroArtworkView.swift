@@ -4,11 +4,11 @@ import SwiftUI
 /// full size while playing, gently recessed while paused.
 ///
 /// Directory artwork is usually a small favicon, so a bitmap is never stretched
-/// past ~2.5× its native points. One that cannot fill the tile sits inset over
-/// a blurred copy of itself, the same treatment a grid tile gives a small logo
-/// (``StationArtworkView``). The tile keeps its full footprint either way, so
-/// layout never jumps. A station with no artwork at all gets its generated
-/// ``ArtworkPlaceholder`` when the caller passes its name.
+/// past ~2.5× its native points. One that cannot fill the tile sits inset on a
+/// flat plate of its own average colour (``HeroArtworkPlate``). The tile keeps
+/// its full footprint either way, so layout never jumps. A station with no
+/// artwork at all gets its generated ``ArtworkPlaceholder`` when the caller
+/// passes its name.
 ///
 /// There is no glass here. The tile used to sit on a clear glass plate with a
 /// specular rim, which put the material on the one thing on the screen that is
@@ -107,7 +107,7 @@ public struct HeroArtworkView: View {
     private var tile: some View {
         if let artwork {
             if shouldInset(artwork) {
-                insetArtwork(artwork.image)
+                insetArtwork(artwork)
             } else {
                 Image(uiImage: artwork.image)
                     .resizable()
@@ -118,20 +118,13 @@ public struct HeroArtworkView: View {
         }
     }
 
-    /// A small or wide logo at a size it can hold, over a wash of itself. The
-    /// neutral fill underneath is for logos with a transparent background,
-    /// where the blurred copy contributes almost nothing.
-    private func insetArtwork(_ image: UIImage) -> some View {
+    /// A small or wide logo at a size it can hold, on a plate of its own
+    /// average colour.
+    private func insetArtwork(_ artwork: LoadedArtwork) -> some View {
         ZStack {
-            Color.shoutKitCardBackground
+            HeroArtworkPlate.color(average: artwork.averageColor, paletteBrightness: artwork.paletteBrightness)
 
-            // The tile's wash, for the tile's reason: a blurred `Image` scaled
-            // past the frame keeps its full size as an accessibility frame
-            // whatever clips it, and is a second "image" for VoiceOver.
-            ArtworkWash(image: image)
-                .opacity(0.4)
-
-            Image(uiImage: image)
+            Image(uiImage: artwork.image)
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()

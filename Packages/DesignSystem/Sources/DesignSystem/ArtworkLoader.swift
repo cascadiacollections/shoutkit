@@ -24,6 +24,16 @@ public struct LoadedArtwork: Sendable {
     /// should fall back to the brand accent.
     public let accentColor: Color?
 
+    /// The mean of the artwork's colours, weighted by opacity so a logo on a
+    /// transparent background is not averaged with nothing. `nil` for a
+    /// bitmap with no opaque pixels. What ``HeroArtworkPlate`` is tinted from.
+    let averageColor: ArtworkRGB?
+
+    /// The brightness of each ``paletteGrid`` sample as it was read, before
+    /// the nudges that make it a wash colour. Unlike ``averageColor`` these
+    /// count a transparent area as black, which is how the wash sees it.
+    let paletteBrightness: [Double]
+
     /// The bitmap's shorter edge in pixels — the honest measure of how far
     /// the artwork can be scaled up before it goes soft.
     public var minPixelDimension: CGFloat {
@@ -72,6 +82,8 @@ public enum ArtworkLoader {
             pixelSize: CGSize(width: cgImage.width, height: cgImage.height),
             paletteGrid: samples.map(ambientColor),
             accentColor: accentColor(from: samples),
+            averageColor: averageColor(from: cgImage),
+            paletteBrightness: samples.map { Double($0.brightness) },
         )
     }
 
@@ -81,10 +93,13 @@ public enum ArtworkLoader {
         let brightness: CGFloat
     }
 
-    /// Downsamples the bitmap to a 3×3 grid (CoreGraphics box-filters the
-    /// areas) and returns the samples as HSB, top-left first.
-    private nonisolated static func hsbSamples(from cgImage: CGImage) -> [HSBSample] {
-        let side = 3
+    /// The bitmap drawn into a `side` × `side` square of premultiplied sRGB
+    /// RGBA bytes, top row first. `nil` if the context cannot be made.
+    private nonisolated static func rgbaSquare(
+        of cgImage: CGImage,
+        side: Int,
+        quality: CGInterpolationQuality,
+    ) -> [UInt8]? {
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         // The buffer is passed via `withUnsafeMutableBytes` (not `&pixels`):
         // an inout-to-pointer conversion is only valid for the duration of
@@ -103,11 +118,18 @@ public enum ArtworkLoader {
                   )
             else { return false }
 
-            context.interpolationQuality = .medium
+            context.interpolationQuality = quality
             context.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
             return true
         }
-        guard rendered else { return [] }
+        return rendered ? pixels : nil
+    }
+
+    /// Downsamples the bitmap to a 3×3 grid (CoreGraphics box-filters the
+    /// areas) and returns the samples as HSB, top-left first.
+    private nonisolated static func hsbSamples(from cgImage: CGImage) -> [HSBSample] {
+        let side = 3
+        guard let pixels = rgbaSquare(of: cgImage, side: side, quality: .medium) else { return [] }
 
         // A bitmap context's first scanline in memory is the drawn image's TOP
         // row, so reading rows in buffer order already yields top-left first.
@@ -160,5 +182,28 @@ public enum ArtworkLoader {
 
     nonisolated static func paletteHSBSamples(from cgImage: CGImage) -> [HSBSample] {
         hsbSamples(from: cgImage)
+    }
+
+    /// The mean colour of the bitmap's opaque area.
+    ///
+    /// Summed over premultiplied pixels and divided by the summed alpha, which
+    /// is the mean weighted by opacity: a pixel that is not there has no say,
+    /// and a half-transparent edge has half of one.
+    nonisolated static func averageColor(from cgImage: CGImage) -> ArtworkRGB? {
+        let side = 16
+        guard let pixels = rgbaSquare(of: cgImage, side: side, quality: .high) else { return nil }
+        var red = 0.0
+        var green = 0.0
+        var blue = 0.0
+        var alpha = 0.0
+        for offset in stride(from: 0, to: pixels.count, by: 4) {
+            red += Double(pixels[offset])
+            green += Double(pixels[offset + 1])
+            blue += Double(pixels[offset + 2])
+            alpha += Double(pixels[offset + 3])
+        }
+        // Less than one opaque pixel in the 256: nothing to take a colour from.
+        guard alpha >= 255 else { return nil }
+        return ArtworkRGB(red: min(1, red / alpha), green: min(1, green / alpha), blue: min(1, blue / alpha))
     }
 }

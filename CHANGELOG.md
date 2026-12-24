@@ -118,6 +118,10 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   top of the screen is drawn in white so it can be seen on every backdrop,
   and tapping it closes the screen. At the largest text sizes the track line
   has room for the artist.
+- **Now Playing keeps a logo's colour.** A yellow logo gives an amber
+  backdrop where it gave an olive one. A logo too small to fill the artwork
+  sits on an even plate in its own colour, where it sat on a blotchy dark
+  square.
 - **Search offers genres, not directory tags.** The chips under the search
   field used to include countries, languages and "Radio". They now show
   sixteen genres, with the rest behind More Genres, and each is a full-size

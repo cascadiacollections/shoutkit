@@ -1,5 +1,110 @@
 # Decisions
 
+## 2026-12-23 (Now Playing: the ceiling keeps the hue, and a small logo gets a flat plate)
+
+The two Now Playing items the iPhone redesign entry below left as each
+wanting its own change. Measured in the iOS 27.3 simulator on an iPhone 17.
+Revises that entry's "holding the hue as well is per-pixel work in the
+backdrop and was left" and "the hero for a favicon-sized logo is still an
+uneven dark plate".
+
+**The wash is held under a ceiling that keeps its hue.** The stage's
+`.darken` layer clamps each channel to 0.45 by itself, so Radio Swiss Jazz's
+#F7B222 (41°) had its red brought down and its green left, and the top of the
+sheet was #686422 (55°): olive. `BrightnessCeiling` (DesignSystem) scales a
+colour by `ceiling / brightest channel`, one factor for all three, and leaves
+a colour already under the ceiling alone. `AmbientArtworkBackdrop` takes an
+optional `brightnessCeiling` and applies it to whichever wash it draws: the
+nine palette colours of the mesh, or, for artwork of 512 px and up, a 96 px
+copy of the bitmap with every pixel saturated as the wash always was and then
+held. A blur is a weighted average, so no blurred pixel is brighter than the
+brightest that went in. Without the parameter the backdrop is as it was. The
+top of the same sheet is now #604919, 41°.
+
+**The ceiling on the wash is 0.6, not 0.45** (`NowPlayingStage.washCeiling`),
+because the material is drawn over the wash and dims it. Measured at the top
+of the sheet with the darken layer off, a wash of 0.45 reaches the screen at
+0.34 and one of 0.68 at 0.47; 0.6 is about 0.42, just under 0.45, so the
+darken layer has nothing left to do to the wash.
+
+**The `.darken` layer stays, and is still the guarantee.** It is the only
+step that sees what the material and the aurora produce, so the arithmetic of
+the entry below stands: no channel over 0.45, white at 4.8:1 on the bare
+ceiling and 5.4:1 under the gradient. It now only acts where the aurora's
+light lifts a channel over 0.45, and a hue bent inside a moving glow is not
+an olive stage. If a later OS draws the material brighter, the darken layer
+holds the contrast and the cost is a few degrees of hue.
+
+**A shader was built first, and cannot do this.** The plan was a
+`colorEffect` in PlayerFeature after the aurora: each pixel of the finished
+backdrop scaled by `min(1, ceiling / max(r, g, b))`. It compiled and linked,
+and CI would not have needed anything new, since every job that builds the
+app already downloads the Metal Toolchain for SwiftUIShaders. It did not see
+the backdrop. A shader effect round a view that contains a material is not
+given the material's output: with the shader set to show what it was handed,
+the colour was black and the alpha ran from 0.06 at the top to 0.27 at the
+bottom, which is the backdrop's own legibility scrim and nothing else. The
+wash under the material was put through the shader as a separate layer (a
+0.45 ceiling there showed as 0.34 on screen, the material's rendering of it),
+and the scrim over it as another. Two things follow. The per-pixel step
+belongs on the wash, where the pixels are known before anything is drawn, and
+that needs no shader, so no `.metal` file was added. And the aurora
+(2026-12-21) is not lighting the wash: it is light added to the scrim layer
+over the material. It looks the same, and it is why the darken layer has to
+stay above it.
+
+**What it costs.** Under bright artwork the lower half of the stage is a
+little darker than it was: beside the title a white logo's stage went from
+0.34 to 0.30. The darken clamp used to act after the backdrop's own scrim, so
+the stage sat at the ceiling all the way down; the wash is now at its ceiling
+under that scrim.
+
+White on the stage beside the title, worst pixel, light then dark appearance
+(the sheet is the same stage in both): Radio Swiss Jazz's yellow logo 10.6:1
+and 10.7:1; NPR 24 Hour Program Stream 12.2:1 and 12.2:1; Radio Swiss Jazz
+with an album cover 15.8:1 and 15.4:1; Radio Paradise's near-white logo 9.2:1
+and 9.0:1; KEXP's small yellow favicon 10.8:1 and 11.1:1. The brightest part
+of any of them is the top of Radio Paradise's sheet, 6.2:1.
+
+**A small logo sits on a flat plate of its own colour**
+(`HeroArtworkPlate`). The hero drew a logo too small to fill it over a
+blurred copy of itself on the card colour, as a grid tile does. At 280 pt
+that was a grey patch round NPR's logo with orange to its left and blue to
+its right, on a tile darker than the sheet (0.16 to 0.18 against 0.20 to
+0.33). The plate is one colour. Its hue is the logo's average colour,
+weighted by opacity so a transparent background does not count as black
+(`LoadedArtwork.averageColor`). That is the blurred copy taken to its limit,
+so it cannot clash with the logo for the reason a blur cannot (2026-09-03),
+and it is not the most common colour: NPR's is whichever of three equal
+blocks wins by a pixel. Its brightness comes from the nine palette samples
+the wash is made of, halfway between the brightest and their mean, dimmed as
+the material and scrims dim the wash and lifted by a quarter
+(`base + gain * channel`, 0.08 and 0.53). Measured, plate against the stage at
+its top and sides: NPR 0.33 against 0.20 to 0.31, Radio Paradise 0.39 against
+0.33 to 0.37, KEXP 0.36 against 0.21 to 0.31, Deutschlandfunk 0.39 against
+0.34 to 0.37.
+
+The first version took the brightness from the average as well. The palette
+reads a transparent background as black and the average does not, so NPR and
+KEXP, whose stages are dark, got a 0.40 plate: a pale slab. A grid tile is a
+third the size and keeps its wash (`ArtworkWash`). The station's artwork is
+still never its own fallback and the hero is still 280 pt.
+
+**The logo is not drawn larger.** A larger logo, up to 60% of the tile, was
+tried at 168 pt. NPR's logo is a 96 px favicon, 32 pt on a 3× screen, and the
+120 pt floor already draws it at 3.75 times its size; at 168 pt its edges go
+soft, and KEXP's `favicon.ico`, a smear at 120 pt, is a larger smear.
+Deutschlandfunk's 128 px logo sat better at 168 pt. Not enough to stretch
+every small logo further past the 2.5× that 2026-09-03 set.
+
+**Looked at and left.** A dark logo with a transparent background is still a
+dark logo on a dark plate, as it was on the card colour; the plate could turn
+light when the average is dark and the bitmap has transparency, and no
+station was found to test that on. Carrying an opaque logo's own background
+to the tile's edge (a white tile for Radio Paradise) would hide the seam and
+put a white 280 pt square on the stage. The plate is tuned for the dark
+stage, which is where the hero is drawn in both appearances.
+
 ## 2026-12-23 (a station's caption is its first tag that is a genre)
 
 The line under a station's name was the directory's first tag, capitalized.
