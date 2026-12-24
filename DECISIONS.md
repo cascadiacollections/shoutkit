@@ -37,14 +37,14 @@ in each package, and two copies of a word list drift. Both are Foundation
 only, so `RadioDirectory` gains no dependency. `GenreCuration` stays in
 `SearchFeatureCore`: cutting the list to sixteen chips is Search's question.
 
-**The move changes the rule's license, and that needs the owner's yes.**
+**The move changes the rule's license, and the owner agreed to it.**
 `SearchFeatureCore` is GPL-3.0-only and `RadioDirectory` is MIT
 (`REUSE.toml`), so about 200 lines written for #391 become MIT. They are the
-project owner's own and have not shipped, but relicensing is the owner's
-decision and merging this is how it is made. If the rule should stay GPL, the
-way to keep it is the one Nuke and the playback engine use: `RadioDirectory`
-keeps "first tag" as its default and the app registers the GPL rule into it
-at launch.
+project owner's own and have not shipped. Asked on 2026-12-23 whether the
+rule may become MIT by moving, the owner answered "MIT is fine". The way to
+have kept it GPL was the one Nuke and the playback engine use:
+`RadioDirectory` keeps "first tag" as its default and the app registers the
+GPL rule into it at launch. It was not needed.
 
 **When it is applied: both times.**
 
