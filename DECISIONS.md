@@ -53,8 +53,7 @@ GPL rule into it at launch. It was not needed.
   recents, favorites backups, the widget's App Group file, station links).
   Fixing the value at the source fixes all of them, and new favorites store a
   real genre.
-- *When a caption is drawn* (`Station.displayGenre`, used by `StationCard` and
-  `StationRow`). Rows saved by an earlier build still hold the old value, and
+- *When a caption is drawn* (`Station.displayGenre`). Rows saved by an earlier build still hold the old value, and
   nothing rewrites a favorite. A stored value that is a genre is printed with
   its label repaired ("1980S" reads "1980s", "Edm" reads "EDM"). One that is
   not gives way to the first genre among the stored tags. Recents and cached
@@ -65,9 +64,18 @@ GPL rule into it at launch. It was not needed.
   simulator over the previous build's cache: Classic Vinyl HD read "Beautiful
   Music" at once, Radio Paradise read "California" until the refresh.
 
+Every surface that prints a genre reads `displayGenre`: the mini-player, Now
+Playing, the lock screen and Control Center, CarPlay, the Apple TV and Apple
+Watch apps, the Shortcuts subtitle, and the snapshot the app publishes for the
+Quick Play widget. The widget itself prints what was published, so it is
+corrected the next time the app publishes. What is stored or sent is still
+`genre`: favorites, recents, backups, links and the Shortcuts entity keep the
+value they were given. The watch and TV apps start the table's warm-up in
+their own `bootstrap()`, as the phone does.
+
 Display time alone was not enough: a favorite stores no tags, so there would be
-nothing to choose from, and the widget, CarPlay and the lock screen read
-`genre` directly. Mapping time alone left every stored recent as it was.
+nothing to choose from, and what is stored would stay wrong for every later
+build to repair. Mapping time alone left every stored recent as it was.
 What a record maps to today is printed unchanged, which a test holds.
 
 **SHOUTcast agrees.** It gives each station one genre in the broadcaster's own
@@ -95,16 +103,14 @@ way. 11 tagged stations have no genre at all and show their country.
   the station and nothing separates them from a genre by spelling.
 - *Call signs.* None was a first genre in the 744, and a pattern that catches
   "KEXP" also catches "Kpop" and "Kids".
-- *The mini-player, Now Playing, CarPlay, Apple TV, Apple Watch and the
-  widget* read `genre`, not `displayGenre`. They are right for anything mapped
-  from now on, and show the stored value for older rows.
 - *Hashtags* ("#Charts") and a decade with a full stop after it ("70S.").
 
 `Fuzz/` mirrors `RadioBrowserDirectoryClient+Mapping.swift` and
 `ShoutcastDirectoryClient.swift`, so `GenreNoise.swift` and
 `StationGenre.swift` are linked into the mirror. Both use only Foundation.
 The Linux build could not be run on this machine (podman is installed with no
-machine set up), so CI's `fuzz-replay` job is the first compile of them there.
+machine set up), so CI's Fuzz jobs were the first compile of them there. Both
+passed on the pull request.
 
 ## 2026-12-23 (iPhone redesign: more stations a screen, one mark per fact, and a player that stays legible)
 

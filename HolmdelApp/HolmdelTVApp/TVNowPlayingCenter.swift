@@ -48,7 +48,7 @@ final class TVNowPlayingCenter: NowPlayingPresenting {
         var info: [String: Any] = [:]
         info[MPMediaItemPropertyTitle] = track?.title ?? station.name
         info[MPMediaItemPropertyArtist] = track?.artist ?? station.name
-        info[MPMediaItemPropertyAlbumTitle] = station.genre
+        info[MPMediaItemPropertyAlbumTitle] = station.displayGenre
         info[MPNowPlayingInfoPropertyIsLiveStream] = true
         info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
 

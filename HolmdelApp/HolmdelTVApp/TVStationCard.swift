@@ -26,7 +26,7 @@ struct TVStationCard: View {
                 Text(station.name)
                     .font(.headline)
                     .lineLimit(1)
-                Text(station.genre)
+                Text(station.displayGenre)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

@@ -142,7 +142,7 @@ public protocol NowPlayingPresenting: AnyObject {
             let trackTitle = track?.title
             info[MPMediaItemPropertyTitle] = trackTitle ?? station.name
             info[MPMediaItemPropertyArtist] = track?.artist ?? station.name
-            info[MPMediaItemPropertyAlbumTitle] = station.genre
+            info[MPMediaItemPropertyAlbumTitle] = station.displayGenre
             info[MPNowPlayingInfoPropertyIsLiveStream] = true
             info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
             MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = false

@@ -29,6 +29,13 @@ enum WatchAppDependencies {
             return services
         }
 
+        // The tables a station's caption is checked against are built on
+        // first use. Started here, off the main thread, so the first row
+        // drawn does not wait for them.
+        Task.detached(priority: .userInitiated) {
+            StationGenre.warmUp()
+        }
+
         let settingsStore = SettingsStore()
         // An unsigned build has no iCloud entitlement, and CloudKit crashes a
         // process that asks for a container without one.

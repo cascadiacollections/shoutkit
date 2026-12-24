@@ -30,7 +30,7 @@ struct WatchRootView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(station.name)
                             .font(.headline)
-                        Text(trackLine(playback) ?? station.genre)
+                        Text(trackLine(playback) ?? station.displayGenre)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
 
@@ -66,7 +66,7 @@ struct WatchRootView: View {
                                     Text(recent.name)
                                         .font(.headline)
                                         .lineLimit(1)
-                                    Text(recent.genre)
+                                    Text(recent.station.displayGenre)
                                         .font(.footnote)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
