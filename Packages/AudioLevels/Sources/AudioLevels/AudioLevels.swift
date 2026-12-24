@@ -18,7 +18,7 @@ public struct AudioLevels: Sendable, Equatable, Hashable {
 
     /// Every band at zero — what a meter shows at rest.
     public static func silent(bandCount: Int = defaultBandCount) -> AudioLevels {
-        AudioLevels(bands: Array(repeating: 0, count: bandCount))
+        AudioLevels(bands: Array(repeating: 0, count: max(0, bandCount)))
     }
 
     /// These levels folded into `count` bands, each the loudest of the bands it
@@ -33,7 +33,9 @@ public struct AudioLevels: Sendable, Equatable, Hashable {
         return AudioLevels(bands: (0 ..< count).map { group in
             let lower = group * bands.count / count
             let upper = max(lower + 1, (group + 1) * bands.count / count)
-            return bands[lower ..< upper].max() ?? 0
+            return bands[lower ..< upper].reduce(Float(0)) { loudest, band in
+                band.isFinite ? max(loudest, band) : loudest
+            }
         })
     }
 }
