@@ -251,6 +251,17 @@ class JwtTests(unittest.TestCase):
         self.assertNotIn("eyJhbGciOiJFUzI1NiJ9", hidden)
         self.assertIn("[redacted", hidden)
 
+    def test_der_ecdsa_to_jose_rejects_truncated_and_empty_integers(self) -> None:
+        # Truncated immediately after the second INTEGER tag (0x02) with no length byte.
+        with self.assertRaises(mod.ApplyError):
+            mod.der_ecdsa_to_jose(b"\x30\x06\x02\x03\x01\x02\x03\x02")
+        # Zero-length INTEGER.
+        with self.assertRaises(mod.ApplyError):
+            mod.der_ecdsa_to_jose(b"\x30\x06\x02\x00\x02\x01\x01\x00")
+        # Long-form length byte on a P-256 INTEGER.
+        with self.assertRaises(mod.ApplyError):
+            mod.der_ecdsa_to_jose(b"\x30\x07\x02\x81\x01\x01\x02\x01\x01")
+
 
 def jose_to_der(jose: bytes) -> bytes:
     def encode_int(value: bytes) -> bytes:
@@ -527,6 +538,35 @@ class CliAndArchiveHookTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("valid", result.stdout)
+
+    def test_cli_apply_requires_key_path(self) -> None:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("ASC_")}
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "apply",
+                "--version",
+                "0.5.1",
+                "--build",
+                "32",
+                "--key-id",
+                "TESTKEY01A",
+                "--issuer-id",
+                "00000000-0000-0000-0000-000000000000",
+                "--timeout",
+                "0",
+                "--interval",
+                "0",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=REPO_ROOT,
+            env=env,
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("--key-path", result.stderr)
 
     def test_archive_script_calls_apply_after_upload(self) -> None:
         archive = (REPO_ROOT / ".github/scripts/testflight-archive.sh").read_text(

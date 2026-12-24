@@ -71,4 +71,37 @@ struct ImageIODownsamplerTests {
         let decoded = try #require(ImageIODownsampler.decodeCGImage(source, maxPixelSize: 49.7))
         #expect(max(decoded.width, decoded.height) <= 50)
     }
+
+    @Test func `non-positive max pixel size returns nil`() throws {
+        let source = try makePNG(width: 64, height: 64)
+        #expect(ImageIODownsampler.decodeCGImage(source, maxPixelSize: 0) == nil)
+        #expect(ImageIODownsampler.decodeCGImage(source, maxPixelSize: -0.0) == nil)
+        #expect(ImageIODownsampler.decodeCGImage(source, maxPixelSize: -50) == nil)
+        #expect(ImageIODownsampler.encode(source, maxPixelSize: 0, outputType: .png) == nil)
+        #expect(ImageIODownsampler.encode(source, maxPixelSize: -16, outputType: .png) == nil)
+    }
+
+    @Test func `non-finite max pixel size returns nil without trapping`() throws {
+        let source = try makePNG(width: 64, height: 64)
+        #expect(ImageIODownsampler.decodeCGImage(source, maxPixelSize: .nan) == nil)
+        #expect(ImageIODownsampler.decodeCGImage(source, maxPixelSize: .infinity) == nil)
+        #expect(ImageIODownsampler.decodeCGImage(source, maxPixelSize: -.infinity) == nil)
+        #expect(ImageIODownsampler.encode(source, maxPixelSize: .nan, outputType: .png) == nil)
+        #expect(ImageIODownsampler.encode(source, maxPixelSize: .infinity, outputType: .png) == nil)
+    }
+
+    @Test func `oversized finite max pixel size clamps without trapping`() throws {
+        let source = try makePNG(width: 200, height: 100)
+        let decodedFromIntMax = try #require(
+            ImageIODownsampler.decodeCGImage(source, maxPixelSize: CGFloat(Int.max)),
+        )
+        #expect(decodedFromIntMax.width == 200)
+        #expect(decodedFromIntMax.height == 100)
+
+        let decodedFromGreatest = try #require(
+            ImageIODownsampler.decodeCGImage(source, maxPixelSize: .greatestFiniteMagnitude),
+        )
+        #expect(decodedFromGreatest.width == 200)
+        #expect(decodedFromGreatest.height == 100)
+    }
 }
