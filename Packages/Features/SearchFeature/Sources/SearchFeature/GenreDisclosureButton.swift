@@ -23,7 +23,7 @@ struct GenreDisclosure {
 /// wash was 3.9:1. A flat neutral fill, the label's colour and a chevron say
 /// "there is more" and nothing else. The fill and its rim are the system's
 /// own (a fill and a separator), which are stronger in the dark appearance: 8%
-/// of the label colour was 1.2:1 on black, and the control read as loose text
+/// of the label colour was about 1.1:1 on black, and the control read as loose text
 /// among chips that have an edge.
 struct GenreDisclosureButton: View {
     let disclosure: GenreDisclosure

@@ -21,7 +21,7 @@ draws rows, not this grid (see "Large text" below). `shelfTileWidth` is 96 pt
 so the Recently Played shelf does not almost line up with the grid under it.
 Extends 2026-09-03 (one poster grid). `posterDecodeSize` drops from 240 to
 164, the widest cell the layout now produces: it is also the yardstick for
-"is this logo big enough to fill the tile", and at 220 a 400 px logo was
+"is this logo big enough to fill the tile", and at 240 a 400 px logo was
 called too small for a 345 px tile. Tile names are one style on the shelf and
 in the grid (`shoutKitCardTitle`, 13 pt semibold); two sizes on one screen
 bought nothing.
@@ -50,7 +50,10 @@ the caption (round 2) truncated the genre on the 96 pt shelf, and leaving it
 off the shelf (round 3) meant "is this one saved?" had two answers depending
 on the tile. It is back on the artwork, top trailing, 20 pt, where it costs
 the caption nothing and reads on any logo: its own disc is its background. A
-row has room and keeps a small red heart before its metadata line. The
+row has room and gets a small heart before its metadata line, in the
+highlight colour (`shoutKitHighlight`, which lifts to pink in dark; the
+tile's is the fixed `shoutKitSavedHeart`, because its disc is always white).
+A row had no mark for a saved station before. The
 accessibility label and the context menu still say which it is.
 
 **A row no longer ends in a play glyph.** The whole row is the button. The
@@ -81,11 +84,18 @@ this, because its query changes when a station is played; a search result
 played and went on being drawn as idle, which mattered once the row's play
 glyph was gone. `state` is now read before the guard
 (`PlaybackPhaseObservationTests` fails with the lines the other way round).
+`Playback` is shared, so this is the one change here that reaches past the
+iPhone: the watch app's rows (`WatchRootView`, `WatchAppDependencies`) and
+CarPlay's list call the same function and now redraw when their station
+starts. No watchOS or tvOS file changed, and tvOS does not call it.
 
 **A station with no artwork gets a tile of its own.** `ArtworkPlaceholder`
 picks one of twelve fixed tones, a corner and four ring radii from the FNV-1a
-hash of the name, under a two-letter monogram. The tones are a list, not a
-computed hue, so each can be held dark enough for an opaque white monogram:
+hash of the name, under a two-letter monogram. It was the monogram on a
+gradient at a hue computed from the same hash, which gave neighbours hues too
+close to tell apart and nothing but the letters to tell them by. The tones
+are a list, not a computed hue, so each can be held dark enough for an opaque
+white monogram:
 at least 4.5:1 on the bare tone and 3:1 where a ring passes behind a letter,
 both asserted in `ArtworkPlaceholderTests`, which also pins three names to
 their tone and corner so a change of hash or palette order is seen. Tiles
@@ -111,11 +121,15 @@ a wash of itself (`ArtworkWash`), as tiles do, sized from its longer side so
 a wide wordmark is not shrunk to its height.
 
 **Now Playing is a dark stage in both appearances.** The sheet sets
-`colorScheme` to dark and tints white, and the backdrop is held under a
+`colorScheme` to dark and tints white (revising 2026-07-06, where the
+controls took the artwork's accent: that accent comes from the same palette
+as the wash behind them, and now only colours the two confirmation glows),
+and the backdrop is held under a
 brightness ceiling (`NowPlayingStage.backdropCeiling`, a darken blend, plus a
 gradient towards the controls) rather than dimmed by a flat amount, so a
-station's colour survives and white text still clears 5:1 over a white album
-sleeve. The status is an eyebrow over the name (Live, Connecting,
+station's colour survives and opaque white still clears 5:1 over a white
+album sleeve (4.8:1 on the ceiling itself, 5.4:1 under the thinnest part of
+the gradient; the status line, at 90% white, is 4.8:1 at its worst). The status is an eyebrow over the name (Live, Connecting,
 Reconnecting, Paused, or the error). The level meter is a short run of thin
 bars on the title's leading edge, directly under the track line, and is not
 drawn when nothing is playing. It has been three other things: centred
@@ -133,8 +147,9 @@ Playing" too, and it is a button labelled Close: with the system's hidden,
 nothing else on the sheet closes it without stopping the stream, for Voice
 Control, Switch Control or a keyboard. The ceiling is applied to each
 channel, so a yellow logo gives an olive stage and not an amber one; holding
-the hue as well is per-pixel work in the backdrop and was left. The two spacers of 2026-09-03 stay. The artwork stays at 280 pt: the decode
-ceiling of 2026-07-10 is the reason, and raising it is a memory decision.
+the hue as well is per-pixel work in the backdrop and was left. The two spacers of 2026-09-03 stay. The artwork grows from 272 pt
+to 280 pt and stops there: 280 pt at 3x is the decode ceiling of 2026-07-10,
+and going past it is a memory decision.
 
 **An idle mini-player offers the last station back.** With nothing loaded and
 something in the history, the bar is one button that plays the most recent
@@ -167,7 +182,7 @@ the label colour, and More Genres is a flat neutral capsule at the end of the
 run: not glass, because it is an action among choices, and not tinted,
 because in the run a tinted capsule read as a selected genre. Its fill and
 rim are the system's fill and separator colours; 8% of the label colour was
-1.2:1 on a black page. Revises 2026-09-06's "these
+about 1.1:1 on a black page. Revises 2026-09-06's "these
 chips sit 10 pt apart": 10 within a row, 8 between rows.
 
 **Filters are in the content on iPhone.** The navigation bar's items are off
@@ -213,7 +228,7 @@ Chip identifiers (`welcomeGenre.<rawValue>`) are unchanged.
 
 **Settings is ordered by how often a listener comes back.** Sound, Playback,
 iCloud, Favorites Backup, Privacy, Feedback & Support, About, Developer. Two
-footers are shorter; the looping footer (2026-08-13) says the same thing, and
+footers are shorter; the looping footer (2026-08-12) says the same thing, and
 the Spatial Audio footer still says it is a stereo effect and not Dolby Atmos
 (2026-08-14).
 
@@ -245,9 +260,9 @@ the bitrate at large text: it is what tells two streams of one station apart.
 The mini-player's height, the selected tab's label and the search placeholder
 are the system's. "Playing" is drawn three ways (bars on a row, a badge on a
 tile, the live meter in the bar), each the mark that fits its container.
-The hero for a favicon-sized logo is an uneven dark plate, and a tile's
-caption is the directory's first tag ("1930" under Classic Vinyl HD): both
-are as they were and each wants its own change. The idle bar's play disc is
+The hero for a favicon-sized logo is still an uneven dark plate after the
+change above, and a tile's caption is the directory's first tag ("1930"
+under Classic Vinyl HD), as it was: each wants its own change. The idle bar's play disc is
 the glyph the Listen Now tab uses, and the two sit side by side when the tab
 bar minimises; the tab's icon was not changed here.
 

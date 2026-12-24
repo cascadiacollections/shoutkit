@@ -15,13 +15,10 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 ## [Unreleased]
 
 ### Added
-- **A station with no logo gets a tile of its own.** Where every station
-  without artwork showed the same grey placeholder, each now has its initials
-  on a colour and pattern picked from its name, so two of them side by side
-  can be told apart, and the same station looks the same everywhere.
 - **The bar above the tabs offers your last station back.** With nothing
   playing, it shows the station you last listened to and plays it in one tap,
-  on every tab. It used to say "Not Playing".
+  on every tab. It used to say "Not Playing" and do nothing, and still says
+  that until a first station has been played.
 - **A quiet aurora on Now Playing while a station plays.** The hero backdrop
   picks up a slow SwiftUIShaders aurora, nudged by the same live level meter
   already on that screen. Reduce Motion, Low Power Mode, leaving the app,
@@ -97,10 +94,15 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   tinted and clear Home Screens and on the Mac desktop.
 
 ### Changed
+- **Stations with no logo are easier to tell apart.** Their initials now sit
+  on one of twelve colours chosen so the letters stay readable, with a
+  pattern of rings picked from the station's name, so two stations that
+  share a colour still look different.
 - **More stations on every iPhone screen.** Listen Now's grid is three across
   where it was two, and its first screen shows nine or ten stations where it
-  showed four. Search results and Favorites are plain rows, nine to a screen
-  where there were seven. A row no longer ends in a play button: the whole
+  showed four. Search results are plain rows, eight to a screen where there
+  were seven cards, and Favorites shows eight stations where it showed five.
+  A row no longer ends in a play button: the whole
   row plays, its trailing edge only shows which station is on, and names
   have the width the button used to take.
 - **Listen Now doesn't show a station twice.** A station on the Recently
@@ -122,9 +124,9 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   touch target.
 - **Typing a name finds the station called that.** A search for "jazz" used
   to put stations that list every genre in their name above stations named
-  for jazz. Stations with the search at the start of their name now come
-  first; the directory's order is kept otherwise. Picking a genre chip is
-  not reordered.
+  for jazz. A station that only mentions the search far into a long name now
+  comes after the ones named for it; the directory's order is kept
+  otherwise. Picking a genre chip is not reordered.
 - **The first screen shows every starting genre.** The six choices are a grid
   that fits the screen, where two used to sit off the edge of a row that
   scrolled sideways. The one you picked has a white ring and a checkmark,
@@ -134,8 +136,8 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   explanations under the switches are shorter.
 - **The saved-station heart can be seen on any logo.** On a tile it is a red
   heart on a small white disc in the corner of the artwork, where a white
-  heart used to vanish on a pale logo. In a list it is a small red heart
-  beside the genre.
+  heart used to vanish on a pale logo. In a list, where a saved station had
+  no mark at all, it is a small heart beside the genre.
 - **Favorites' sections are titled the way Listen Now's are**, and the list
   starts closer under the title. Search results and Listen Now's large-text
   rows line up with the headings above them.
@@ -194,9 +196,6 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   but its row in the results went on looking like the others. The playing
   result now has its name in the accent colour and bars at its trailing
   edge, as rows in Favorites do.
-- **VoiceOver outlines the station it is reading.** A tile with a small logo,
-  or with no logo, reported a frame up to twice its width, which covered the
-  tiles beside it.
 - **Play Last on Apple Watch counts a station once.** When the watch had no recent
   stations of its own and played the one synced from the phone, that play was counted
   twice, which pushed the station up the most-played order on every device.

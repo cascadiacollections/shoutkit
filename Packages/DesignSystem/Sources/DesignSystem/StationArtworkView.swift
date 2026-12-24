@@ -27,7 +27,7 @@ public struct StationArtworkView: View {
     /// The decode size used by poster tiles in ``ShoutKitLayout/artworkColumns``,
     /// and the size a logo is measured against to decide whether it can fill.
     /// The widest cell that layout produces: just under 162 pt, at two columns
-    /// in a narrow window (a phone's are 106 to 128). It was 220, which called
+    /// in a narrow window (a phone's are 106 to 128). It was 240, which called
     /// a 400 px logo too small to fill a 345 px tile.
     public static let posterDecodeSize: CGFloat = 164
 
