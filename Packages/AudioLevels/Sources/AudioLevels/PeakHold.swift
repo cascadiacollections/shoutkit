@@ -13,8 +13,9 @@ public struct PeakHold: Sendable, Equatable {
     private var lastUpdate: ContinuousClock.Instant?
 
     public init(bandCount: Int = AudioLevels.defaultBandCount) {
-        peaks = Array(repeating: 0, count: bandCount)
-        heldSince = Array(repeating: nil, count: bandCount)
+        let count = max(0, bandCount)
+        peaks = Array(repeating: 0, count: count)
+        heldSince = Array(repeating: nil, count: count)
     }
 
     /// Advances the caps to `now` against `levels`. A change in band count
@@ -23,15 +24,17 @@ public struct PeakHold: Sendable, Equatable {
         if levels.bands.count != peaks.count {
             self = PeakHold(bandCount: levels.bands.count)
         }
-        let elapsed = lastUpdate.map { Self.seconds(now - $0) } ?? 0
-        lastUpdate = now
-        for (band, level) in levels.bands.enumerated() {
+        let effectiveNow = lastUpdate.map { max($0, now) } ?? now
+        let elapsed = lastUpdate.map { Self.seconds(effectiveNow - $0) } ?? 0
+        lastUpdate = effectiveNow
+        for (band, rawLevel) in levels.bands.enumerated() {
+            let level = rawLevel.isFinite ? min(1, max(0, rawLevel)) : 0
             if level >= peaks[band] {
                 peaks[band] = level
-                heldSince[band] = now
+                heldSince[band] = effectiveNow
                 continue
             }
-            if let since = heldSince[band], now - since < Self.holdDuration {
+            if let since = heldSince[band], effectiveNow - since < Self.holdDuration {
                 continue
             }
             heldSince[band] = nil

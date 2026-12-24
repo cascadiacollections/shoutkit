@@ -36,12 +36,13 @@ public actor ShoutcastDirectoryClient: RadioDirectoryProviding {
     }
 
     public func topStations(limit: Int) async throws(RadioDirectoryError) -> [Station] {
+        guard limit > 0 else { return [] }
         let data = try await request(endpoint: "Top500", queryItems: [])
         return try Array(ShoutcastXMLParser.parseStations(from: data).prefix(limit))
     }
 
     public func searchStations(matching query: String, limit: Int) async throws(RadioDirectoryError) -> [Station] {
-        guard query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
+        guard limit > 0, query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
             return []
         }
 
@@ -56,7 +57,7 @@ public actor ShoutcastDirectoryClient: RadioDirectoryProviding {
     }
 
     public func stations(inGenre genre: String, limit: Int) async throws(RadioDirectoryError) -> [Station] {
-        guard genre.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
+        guard limit > 0, genre.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
             return []
         }
 

@@ -41,7 +41,11 @@ enum LibraryStoreLocation {
             try files.createDirectory(at: staged, withIntermediateDirectories: true)
             defer { try? files.removeItem(at: staged) }
             try copy(previous, staged.appendingPathComponent(destination.lastPathComponent))
-            try files.moveItem(at: staged, to: directory)
+            if try exists(directory) {
+                _ = try files.replaceItemAt(directory, withItemAt: staged)
+            } else {
+                try files.moveItem(at: staged, to: directory)
+            }
         }
         // No time to copy on this launch. Keep using the original and retry
         // at the next launch, without creating a second, empty library.

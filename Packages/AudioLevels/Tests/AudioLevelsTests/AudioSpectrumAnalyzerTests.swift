@@ -115,6 +115,36 @@ struct AudioSpectrumAnalyzerTests {
     @Test func `an unsupported frame size fails construction`() {
         #expect(AudioSpectrumAnalyzer(frameSize: 1000) == nil)
     }
+
+    @Test func `non-finite and overflowing configuration parameters fail construction`() {
+        #expect(AudioSpectrumAnalyzer(maximumFrequency: .infinity) == nil)
+        #expect(AudioSpectrumAnalyzer(floorDecibels: -.infinity) == nil)
+        #expect(AudioSpectrumAnalyzer(tiltPerOctave: .nan) == nil)
+        #expect(AudioSpectrumAnalyzer(tiltPerOctave: .infinity) == nil)
+        #expect(AudioSpectrumAnalyzer(tiltPerOctave: .greatestFiniteMagnitude) == nil)
+        #expect(AudioSpectrumAnalyzer(minimumFrequency: 1e-30, maximumFrequency: 1e30, tiltPerOctave: 0) == nil)
+    }
+
+    @Test func `non-finite and extreme sample rates do not trap`() throws {
+        let analyzer = try #require(AudioSpectrumAnalyzer())
+        #expect(analyzer.levels(forMono: [0.5], sampleRate: .infinity) == nil)
+        #expect(analyzer.levels(forMono: [0.5], sampleRate: 1e39) == nil)
+        #expect(analyzer.levels(forMono: [0.5], sampleRate: .leastNonzeroMagnitude) == nil)
+
+        let lowRateLevels = try #require(analyzer.levels(forMono: [0.5], sampleRate: 1e-40))
+        #expect(lowRateLevels.bands.count == AudioLevels.defaultBandCount)
+        #expect(lowRateLevels.bands.allSatisfy { $0.isFinite && (0 ... 1).contains($0) })
+
+        let extremeBins = AudioSpectrumAnalyzer.bandBins(
+            bandCount: 24,
+            frameSize: 1024,
+            sampleRate: 1e-20,
+            minimumFrequency: 40,
+            maximumFrequency: 16000,
+        )
+        #expect(extremeBins.count == 24)
+        #expect(extremeBins.allSatisfy { $0.isEmpty == false && $0.upperBound <= 512 })
+    }
 }
 
 struct AudioLevelMeterTests {
@@ -133,5 +163,14 @@ struct AudioLevelMeterTests {
         #expect(risen == AudioLevelMeter.attack)
         #expect(1 - fallen == AudioLevelMeter.release)
         #expect(risen > 1 - fallen)
+    }
+
+    @Test func `smooth sanitizes non-finite and out-of-range levels`() {
+        let smoothed = AudioLevelMeter.smooth(
+            previous: [.nan, -.infinity, 2.0, 0.5],
+            next: [0.5, 0.5, -1.0, .infinity],
+        )
+        #expect(smoothed.allSatisfy { $0.isFinite && (0 ... 1).contains($0) })
+        #expect(smoothed[0] == 0.5 * AudioLevelMeter.attack)
     }
 }

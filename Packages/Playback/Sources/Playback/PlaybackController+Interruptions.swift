@@ -50,6 +50,11 @@ extension PlaybackController {
         switch state {
         case .playing, .buffering:
             pauseForRouteLoss()
+        case .paused where playbackRequested:
+            // A resume is already pending (session activation or watchdog):
+            // suppress it so unplugging headphones cannot start speaker audio,
+            // and remember to resume when a route returns.
+            pauseForRouteLoss()
         case .loading:
             // `.loading` lasts until the first stream status, but the engine
             // reports a headphone unplug as soon as its player is buffering.
@@ -75,7 +80,11 @@ extension PlaybackController {
         playbackRequested = false
         isReconnecting = false
         reconnectTimer.cancel()
+        resumeWatchdogTimer.cancel()
+        stallCeilingTimer.cancel()
+        disarmInterruptionResume()
         if pauseTornDownOutputIfNeeded() {
+            resolveTask?.cancel()
             return
         }
         output.pause()
@@ -92,6 +101,8 @@ extension PlaybackController {
         isReconnecting = false
         reconnectTimer.cancel()
         resumeWatchdogTimer.cancel()
+        stallCeilingTimer.cancel()
+        disarmInterruptionResume()
         resolveTask?.cancel()
         tapToAudioTrace?.cancel()
         tapToAudioTrace = nil
@@ -111,8 +122,10 @@ extension PlaybackController {
     }
 
     func handleInterruptionBegan(station: Station) {
+        let wasRequestingPlayback = playbackRequested
         playbackRequested = false
         isReconnecting = false
+        resumeAfterRouteChange = false
         // A reconnect must not fire mid-interruption: it would try to grab the
         // audio session during the call and clobber the arming below in
         // `startPlayback`, killing the auto-resume when the call ends.
@@ -137,9 +150,17 @@ extension PlaybackController {
             state = .paused(station)
             schedulePausedRelease()
             shouldPauseOutput = outputStarted
+        case .paused where wasRequestingPlayback:
+            // A resume is already in flight (awaiting engine acknowledgement or
+            // the watchdog): pause the output, restore paused-release hygiene,
+            // and arm auto-resume when the interruption ends.
+            armInterruptionResume()
+            schedulePausedRelease()
+            shouldPauseOutput = outputStarted
         case .loading:
             // Don't let a pending start fire mid-interruption.
             armInterruptionResume()
+            stallCeilingTimer.cancel()
             resolveTask?.cancel()
             tapToAudioTrace?.cancel()
             tapToAudioTrace = nil
@@ -148,6 +169,7 @@ extension PlaybackController {
             // callback). Tear it down rather than leaving it streaming through
             // the interruption; `resume()` restarts from `outputStarted == false`.
             if outputStarted {
+                retireActiveStreamGeneration()
                 output.stop()
             }
             outputStarted = false

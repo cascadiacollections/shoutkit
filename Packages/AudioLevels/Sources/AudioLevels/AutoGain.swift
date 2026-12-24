@@ -23,11 +23,13 @@ public struct AutoGain: Sendable, Equatable {
     /// Advances the reference to `now` and returns `levels` scaled by it,
     /// clamped to `0...1`.
     public mutating func apply(to levels: AudioLevels, at now: ContinuousClock.Instant = .now) -> AudioLevels {
-        let elapsed = lastUpdate.map { Self.seconds(now - $0) } ?? 0
-        lastUpdate = now
-        let loudest = levels.bands.max() ?? 0
+        let effectiveNow = lastUpdate.map { max($0, now) } ?? now
+        let elapsed = lastUpdate.map { Self.seconds(effectiveNow - $0) } ?? 0
+        lastUpdate = effectiveNow
+        let sanitized = levels.bands.map { $0.isFinite && $0 > 0 ? $0 : 0 }
+        let loudest = sanitized.max() ?? 0
         reference = max(Self.minimumReference, loudest, reference - Self.decayRate * elapsed)
-        return AudioLevels(bands: levels.bands.map { min(1, $0 / reference) })
+        return AudioLevels(bands: sanitized.map { min(1, max(0, $0 / reference)) })
     }
 
     private static func seconds(_ duration: Duration) -> Float {

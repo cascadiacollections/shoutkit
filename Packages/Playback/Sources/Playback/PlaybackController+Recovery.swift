@@ -20,9 +20,24 @@ extension PlaybackController {
     func schedulePausedRelease() {
         pausedReleaseTimer.schedule(after: pausedReleaseTimeout) { [weak self] in
             guard let self, case .paused = self.state else { return }
+            self.retireActiveStreamGeneration()
             self.output.stop()
             self.outputStarted = false
         }
+    }
+
+    /// Resumes an already-started output, releasing any pending interruption or
+    /// route-change auto-resume claims the way ``startPlayback(of:isReconnect:)``
+    /// does when restarting a torn-down output.
+    func resumeStartedOutput(for station: Station) {
+        resumeAfterRouteChange = false
+        disarmInterruptionResume()
+        pausedReleaseTimer.cancel()
+        // Armed before the call, so an output that acknowledges the resume
+        // synchronously cancels the watchdog rather than racing it (see
+        // `scheduleResumeWatchdog(for:)`).
+        scheduleResumeWatchdog(for: station)
+        output.resume()
     }
 
     /// Guards a resume the output silently drops on the floor.
@@ -75,7 +90,7 @@ extension PlaybackController {
     /// the listener knows why audio stopped and has an explicit Retry action.
     func scheduleStallCeiling(for station: Station) {
         stallCeilingTimer.schedule(after: stallTimeout) { [weak self] in
-            guard let self, self.isConnecting, self.outputStarted,
+            guard let self, self.playbackRequested, self.isConnecting, self.outputStarted,
                   self.activeStation?.id == station.id else { return }
             self.retireActiveStreamGeneration()
             self.output.stop()
