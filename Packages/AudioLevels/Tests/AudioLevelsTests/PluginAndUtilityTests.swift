@@ -136,6 +136,15 @@ struct ResampleTests {
         #expect(levels.resampled(to: 0).bands.isEmpty)
         #expect(AudioLevels.silent().resampled(to: 5).bands.count == 5)
     }
+
+    @Test func `negative band count produces silent empty levels`() {
+        #expect(AudioLevels.silent(bandCount: -4).bands.isEmpty)
+    }
+
+    @Test func `folding ignores non-finite bands instead of poisoning a group`() {
+        let levels = AudioLevels(bands: [.nan, 0.8, .infinity, 0.4, .nan, -.infinity])
+        #expect(levels.resampled(to: 3).bands == [0.8, 0.4, 0])
+    }
 }
 
 struct MonoEntryPointTests {
