@@ -182,9 +182,11 @@ def der_ecdsa_to_jose(der: bytes) -> bytes:
         index = 2 + (der[1] & 0x7F)
 
     def read_int(offset: int) -> tuple[bytes, int]:
-        if offset >= len(der) or der[offset] != 0x02:
+        if offset + 1 >= len(der) or der[offset] != 0x02:
             raise ApplyError("OpenSSL returned a malformed ECDSA signature.")
         length = der[offset + 1]
+        if length == 0 or length & 0x80:
+            raise ApplyError("OpenSSL returned a malformed ECDSA signature.")
         start = offset + 2
         end = start + length
         if end > len(der):
@@ -584,14 +586,15 @@ def cmd_apply(args: argparse.Namespace, root: Path) -> int:
         return 1
     key_id = args.key_id or os.environ.get("ASC_KEY_ID", "")
     issuer_id = args.issuer_id or os.environ.get("ASC_ISSUER_ID", "")
-    key_path = Path(args.key_path or os.environ.get("ASC_KEY_PATH", ""))
-    if not key_id or not issuer_id or not str(key_path):
+    raw_key_path = args.key_path or os.environ.get("ASC_KEY_PATH", "")
+    if not key_id or not issuer_id or not raw_key_path:
         print(
             "::error::apply requires --key-id, --issuer-id, and --key-path "
             "(or ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH).",
             file=sys.stderr,
         )
         return 1
+    key_path = Path(raw_key_path)
     timeout = float(
         args.timeout
         if args.timeout is not None
