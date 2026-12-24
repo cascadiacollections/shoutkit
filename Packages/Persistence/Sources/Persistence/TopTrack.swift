@@ -76,10 +76,11 @@ public enum TopTracksAggregator {
                 continue
             }
 
-            // A unit separator, not "|": a track title or artist can legitimately
-            // contain a pipe (e.g. "Artist | Live"), which would otherwise let two
-            // distinct tracks collide into the same bucket and `TopTrack.id`.
-            let key = "\(title.lowercased())\u{1F}\(artist.lowercased())"
+            // Prefix the title's length so a separator inside either field
+            // cannot collide with the separator between fields. Normalize before
+            // counting bytes so equivalent Unicode spellings still group together.
+            let normalizedTitle = title.lowercased().precomposedStringWithCanonicalMapping
+            let key = "\(normalizedTitle.utf8.count):\(normalizedTitle)\u{1F}\(artist.lowercased())"
             if var existing = buckets[key] {
                 existing.merge(track, title: title, artist: artist)
                 buckets[key] = existing
