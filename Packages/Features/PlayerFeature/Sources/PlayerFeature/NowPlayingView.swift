@@ -22,10 +22,10 @@ public struct NowPlayingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
-    /// Control tint elected from the artwork palette so the transport
-    /// controls sit in the same color world as the ambient backdrop.
+    /// A colour elected from the artwork palette. It only colours the two
+    /// confirmation glows now; the controls themselves are white (see `body`).
     ///
-    /// Not `private`: the favorite heart tints and glows with it from
+    /// Not `private`: the favorite heart glows with it from
     /// `NowPlayingView+Favorite.swift`.
     @State var artworkAccent: Color?
 
@@ -75,8 +75,18 @@ public struct NowPlayingView: View {
                 ContentUnavailableView("Nothing Playing", systemImage: "dot.radiowaves.left.and.right")
             }
         }
-        .presentationDragIndicator(.visible)
-        .tint(accent)
+        // The sheet draws its own (`NowPlayingGrabber`), over every state.
+        .overlay(alignment: .top) { NowPlayingGrabber { dismiss() } }
+        .presentationDragIndicator(.hidden)
+        // A stage, not a page. The backdrop is the artwork's own colours, so no
+        // single ink reads on all of them: the artwork accent this used to tint
+        // the controls with came from the same palette as the wash behind them,
+        // and an amber moon on an amber wash was the result. The backdrop is
+        // darkened to a ceiling instead (`NowPlayingHeroBackdrop`) and everything
+        // on it is white, in both appearances, which holds for white, yellow and
+        // black artwork alike.
+        .tint(.white)
+        .environment(\.colorScheme, .dark)
         .confirmationToast(message: $sleepTimerToastMessage, reduceMotion: reduceMotion)
         .onChange(of: artworkLoadRequest) { _, _ in
             artworkAccent = nil
@@ -119,10 +129,6 @@ public struct NowPlayingView: View {
         return playback?.appleMusicURL
     }
 
-    private var accent: Color {
-        artworkAccent ?? .shoutKitAccent
-    }
-
     private func content(playback: PlaybackController, station: Station) -> some View {
         GeometryReader { proxy in
             ScrollView {
@@ -142,10 +148,6 @@ public struct NowPlayingView: View {
         }
     }
 
-    var grabberSpacer: some View {
-        Color.clear.frame(height: ShoutKitSpacing.small)
-    }
-
     /// Station and track, leading-aligned with an overflow menu on the trailing
     /// edge — the Now Playing convention across Apple's own players. Centered
     /// text with no anchor is fine for one line and starts drifting as soon as a
@@ -154,21 +156,32 @@ public struct NowPlayingView: View {
     func titleBlock(playback: PlaybackController, station: Station) -> some View {
         HStack(alignment: .top, spacing: ShoutKitSpacing.small) {
             VStack(alignment: .leading, spacing: ShoutKitSpacing.extraSmall) {
+                // The state reads first, as an eyebrow: "Live" is what makes
+                // this a radio and not a paused file, and under the meter it
+                // was the smallest thing on the screen.
+                statusBadge(playback)
+
                 Text(station.name)
                     .font(.title2.bold())
-                    .lineLimit(2)
+                    // A third line at the accessibility sizes, where two hold
+                    // about twenty characters.
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
 
                 Text(trackLine(playback) ?? station.genre)
                     .font(.headline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    // Not `.secondary`: at 60% the track line fell under 4.5:1
+                    // on the lightest backdrop the scrim allows.
+                    .foregroundStyle(.white.opacity(0.8))
+                    // A third line at the accessibility sizes, as the name
+                    // has: two cut "Title — Artist" at the artist.
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
                     .contentTransition(.opacity)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // One element, not two. Split, VoiceOver stops on the station name
             // and again on the track, and the rotor treats them as unrelated
-            // headings — but they are one statement ("KEXP, Song — Artist"), and
-            // the second line is meaningless without the first.
+            // headings — but they are one statement ("Live, KEXP, Song —
+            // Artist"), and the second line is meaningless without the first.
             .accessibilityElement(children: .combine)
 
             overflowMenu(playback: playback)
@@ -203,31 +216,41 @@ public struct NowPlayingView: View {
         .accessibilityLabel("More")
     }
 
+    /// The route picker on a glass circle of its own, so it is a control the
+    /// size and weight of its neighbours rather than a bare 20 pt glyph.
     var routePicker: some View {
-        RoutePickerView(tintColor: .secondaryLabel, activeTintColor: UIColor(accent))
+        RoutePickerView(tintColor: .white, activeTintColor: NowPlayingStage.activeRouteTint)
             .frame(width: 44, height: 44)
+            .glassControlBackground(in: Circle())
             .accessibilityLabel("AirPlay and output devices")
     }
 
-    @ViewBuilder
-    func statusBadge(_ playback: PlaybackController) -> some View {
-        switch playback.state {
-        case .loading, .buffering:
-            Label(playback.isReconnecting ? "Reconnecting" : "Connecting", systemImage: "waveform")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-        case .playing:
-            Label("Live", systemImage: "dot.radiowaves.left.and.right")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.tint)
-        case let .failed(error):
-            Text(error.userMessage)
-                .font(.caption)
-                .foregroundStyle(.red)
-                .multilineTextAlignment(.center)
-        case .paused, .idle:
-            Color.clear.frame(height: 1)
+    /// One line above the station name saying what the stream is doing.
+    ///
+    /// Every state has a line, including paused, so the name under it does not
+    /// move when playback stops. All of them are white: a red error message is
+    /// the one colour that disappears on a red backdrop.
+    private func statusBadge(_ playback: PlaybackController) -> some View {
+        Group {
+            switch playback.state {
+            case .loading, .buffering:
+                Label(playback.isReconnecting ? "Reconnecting" : "Connecting", systemImage: "waveform")
+            case .playing:
+                Label("Live", systemImage: "dot.radiowaves.left.and.right")
+            case let .failed(error):
+                // A sentence, so not in capitals like the one-word states.
+                Label(error.userMessage, systemImage: "exclamationmark.triangle.fill")
+                    .textCase(nil)
+            case .paused, .idle:
+                Label("Paused", systemImage: "pause.fill")
+            }
         }
+        .font(.caption.weight(.semibold))
+        .textCase(.uppercase)
+        // Caption-sized, and in the side-by-side layout near the top of the
+        // sheet where the scrim is thinnest: 4.8:1 there at 90%, 4.2:1 at the
+        // 80% the track line uses.
+        .foregroundStyle(.white.opacity(0.9))
     }
 
     /// Favorite · play/pause · sleep timer. A live stream has nothing to scrub
@@ -271,6 +294,9 @@ public struct NowPlayingView: View {
         } label: {
             playPauseIcon(playback)
                 .font(.system(size: playPauseHeight * 0.42, weight: .bold))
+                // The capsule is white (the screen's tint), so its glyph is the
+                // one dark mark on the stage.
+                .foregroundStyle(.black)
                 .frame(maxWidth: .infinity)
                 .frame(height: playPauseHeight)
         }

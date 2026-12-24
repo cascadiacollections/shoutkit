@@ -57,9 +57,16 @@ public struct LibraryView: View {
             } else {
                 List {
                     if favorites.isEmpty == false {
-                        Section("Favorites") {
+                        // No header. This section is always the first one,
+                        // directly under a large title that already says
+                        // "Favorites", so a header repeated the title one line
+                        // below it. The title is the pane's accessibility
+                        // heading, and the sections after this one keep their
+                        // headers, so the headings rotor still lands on each
+                        // group: these rows are the ones under the title.
+                        Section {
                             ForEach(favorites) { favorite in
-                                row(for: favorite.station)
+                                row(for: favorite.station, showsFavoriteBadge: false)
                             }
                             .onDelete(perform: deleteFavorites)
                             .onMove(perform: moveFavorites)
@@ -67,16 +74,18 @@ public struct LibraryView: View {
                     }
 
                     if recents.isEmpty == false {
-                        Section("Recently Played") {
+                        Section {
                             ForEach(recents.prefix(LibraryListEditing.recentDisplayLimit)) { recent in
-                                row(for: recent.station)
+                                row(for: recent.station, showsFavoriteBadge: true)
                             }
                             .onDelete(perform: deleteRecents)
+                        } header: {
+                            sectionHeader(String(localized: "Recently Played", bundle: .module))
                         }
                     }
 
                     if recentlyHeardTracks.isEmpty == false {
-                        Section(String(localized: "Top Tracks", bundle: .module)) {
+                        Section {
                             Picker(String(localized: "Timeframe", bundle: .module), selection: $topTracksTimeframe) {
                                 Text(String(localized: "This Week", bundle: .module)).tag(TopTracksTimeframe.week)
                                 Text(String(localized: "This Month", bundle: .module)).tag(TopTracksTimeframe.month)
@@ -94,6 +103,8 @@ public struct LibraryView: View {
                                     topTrackRow(for: track)
                                 }
                             }
+                        } header: {
+                            sectionHeader(String(localized: "Top Tracks", bundle: .module))
                         }
 
                         Section {
@@ -111,7 +122,14 @@ public struct LibraryView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .listSectionSpacing(.compact)
+                // The grouped list opens with a form's gap above its first
+                // card: 35 pt of nothing under the title, on the screen whose
+                // job is to put the usual stations under the thumb.
+                .contentMargins(.top, ShoutKitSpacing.small, for: .scrollContent)
                 .scrollEdgeEffectStyle(.soft, for: .top)
+                // As on Listen Now: keeps the bars' labels off the artwork.
+                .bottomBarScrim()
             }
         }
         .toolbar {
@@ -148,11 +166,49 @@ public struct LibraryView: View {
         .confirmationToast(message: $addStationToastMessage, reduceMotion: reduceMotion)
     }
 
-    private func row(for station: Station) -> some View {
+    /// Station rows sit flush in their section's card, one after another with
+    /// the list's own separators between them, which is what the Top Tracks
+    /// rows below them already did.
+    ///
+    /// Each row used to float as its own card: a clear row background and 4 pt
+    /// above and below, so a 68 pt row took 76 pt and the screen held two
+    /// kinds of list. `StationRow` draws no card of its own here: the list's
+    /// row is the surface, and the station that is playing is marked by its
+    /// tinted name and the indicator on its trailing edge. It used to carry a
+    /// tinted card as well, inset 4 pt in the list's own, which left a sliver
+    /// of white round it and, with the same station in Recently Played below,
+    /// put two tinted slabs on one screen.
+    private static let stationRowInsets = EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4)
+
+    /// The header Listen Now's sections have, on the same margin. The
+    /// grouped list's own is small grey capitals inset over the card, the
+    /// style of a settings form: "Recently Played" was one thing on Listen
+    /// Now and another here.
+    private func sectionHeader(_ title: String) -> some View {
+        SectionHeaderView(title)
+            // A list header's foreground is the grey of a form's caption, and
+            // the header view's own `.primary` is a level of that grey. This
+            // makes it a level of the label colour instead.
+            .foregroundStyle(Color.primary)
+            .textCase(nil)
+            .listRowInsets(EdgeInsets(
+                top: ShoutKitSpacing.small,
+                leading: 0,
+                bottom: ShoutKitSpacing.extraSmall,
+                trailing: 0,
+            ))
+    }
+
+    /// - Parameter showsFavoriteBadge: Off in the Favorites section, where a
+    ///   heart on every row says what the section already does. On in Recently
+    ///   Played, where it tells a saved station from one that is not.
+    private func row(for station: Station, showsFavoriteBadge: Bool) -> some View {
         StationRow(
             station: station,
             phase: playback?.phase(for: station) ?? .idle,
             isFavorite: library?.isFavorite(station) ?? false,
+            showsFavoriteBadge: showsFavoriteBadge,
+            showsCardBackground: false,
             onTap: { playback?.toggle(station) },
             onToggleFavorite: library.map { _ in { toggleFavorite(station) } },
         )
@@ -167,15 +223,23 @@ public struct LibraryView: View {
             isTarget: favoriteGlowStationID == station.id,
             reduceMotion: reduceMotion,
         )
-        .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
-        .listRowBackground(Color.clear)
+        .listRowInsets(Self.stationRowInsets)
     }
 
     private var emptyState: some View {
         ContentUnavailableView {
             Label("No Favorites Yet", systemImage: "heart")
         } description: {
-            Text("Favorites, recently played stations, and recently heard tracks appear here.")
+            // Says how a station gets here. It used to list what the tab holds,
+            // which left the heart to be found by accident, and the only action
+            // offered below is the one few listeners need.
+            Text(String(
+                localized: """
+                Tap the heart in Now Playing, or touch and hold a station, to keep it here. \
+                Stations you play and tracks you hear appear here too.
+                """,
+                bundle: .module,
+            ))
         } actions: {
             Button(String(localized: "Add Station by URL", bundle: .module)) {
                 isAddingStation = true

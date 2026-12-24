@@ -25,6 +25,7 @@ struct ListenNowGenreSection: View {
     @Environment(\.playbackController) private var playback
     @Environment(\.libraryStore) private var library
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -39,6 +40,9 @@ struct ListenNowGenreSection: View {
             Text(verbatim: genre)
                 .font(.shoutKitSectionTitle)
                 .foregroundStyle(.primary)
+                // The same ceiling `SectionHeaderView` has: past it a section
+                // title is larger than the screen's own.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .accessibilityAddTraits(.isHeader)
 
             Spacer()
@@ -95,8 +99,22 @@ struct ListenNowGenreSection: View {
         .frame(maxWidth: .infinity, minHeight: 200)
     }
 
+    @ViewBuilder
     private func grid(_ stations: [Station]) -> some View {
-        LazyVGrid(columns: ShoutKitLayout.artworkColumns, spacing: ShoutKitSpacing.large) {
+        if dynamicTypeSize.isAccessibilitySize {
+            ListenNowStationRows(
+                stations: stations,
+                favoriteGlowTrigger: favoriteGlowTrigger,
+                favoriteGlowStationID: favoriteGlowStationID,
+                onToggleFavorite: onToggleFavorite,
+            )
+        } else {
+            posterGrid(stations)
+        }
+    }
+
+    private func posterGrid(_ stations: [Station]) -> some View {
+        LazyVGrid(columns: ShoutKitLayout.artworkColumns, spacing: ShoutKitSpacing.medium) {
             ForEach(Array(stations.enumerated()), id: \.element.id) { index, station in
                 StationCard(
                     station: station,

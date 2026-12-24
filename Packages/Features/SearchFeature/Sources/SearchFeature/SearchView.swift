@@ -4,10 +4,16 @@ import Playback
 import RadioDirectory
 import SearchFeatureCore
 import SwiftUI
+import UIKit
 
 public struct SearchView: View {
     @State private var viewModel: SearchViewModel
     @State private var isFilterSheetPresented = false
+    /// Whether the genres past the first screenful are disclosed. Kept across
+    /// a browse, so coming back from a genre found under "More Genres" returns
+    /// to the list it was found in.
+    @State private var isShowingAllGenres = false
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.playbackController) var playback
     @Environment(\.libraryStore) var library
     @Environment(\.displayScale) var displayScale
@@ -35,12 +41,21 @@ public struct SearchView: View {
     public var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: ShoutKitSpacing.medium) {
+                if showsInlineFilterControl {
+                    SearchFilterBar(
+                        activeCount: ActiveFilterCount.of(viewModel.filters),
+                        onOpen: { isFilterSheetPresented = true },
+                        onClear: { viewModel.clearFilters() },
+                    )
+                }
                 content
             }
             .padding(.horizontal, ShoutKitSpacing.medium)
             .padding(.vertical, ShoutKitSpacing.medium)
         }
         .background(Color.shoutKitBackground)
+        // As on Listen Now: keeps the bars' labels off the artwork.
+        .bottomBarScrim()
         .searchable(text: $viewModel.query, prompt: "Stations, genres")
         .searchFocused($isSearchFieldFocused)
         .onAppear {
@@ -58,15 +73,17 @@ public struct SearchView: View {
             await viewModel.loadGenres()
         }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    isFilterSheetPresented = true
-                } label: {
-                    Image(systemName: viewModel.filters.normalized.isActive
-                        ? "line.3.horizontal.decrease.circle.fill"
-                        : "line.3.horizontal.decrease.circle")
+            if showsInlineFilterControl == false {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        isFilterSheetPresented = true
+                    } label: {
+                        Image(systemName: viewModel.filters.normalized.isActive
+                            ? "line.3.horizontal.decrease.circle.fill"
+                            : "line.3.horizontal.decrease.circle")
+                    }
+                    .accessibilityLabel(String(localized: "Search Filters", bundle: .module))
                 }
-                .accessibilityLabel(String(localized: "Search Filters", bundle: .module))
             }
         }
         .sheet(isPresented: $isFilterSheetPresented) {
@@ -74,6 +91,22 @@ public struct SearchView: View {
                 viewModel.clearFilters()
             }
         }
+    }
+
+    /// Where the filter control lives: in the content on a phone and in any
+    /// compact-width window, in the navigation bar otherwise.
+    ///
+    /// The bar is the conventional place and it is where the control was. But
+    /// this tab focuses its search field as it appears, and on iPhone the
+    /// navigation bar's items are not on screen while the field is active, so
+    /// the filters could not be opened at all (`SearchFilterBar`). An iPad at
+    /// regular width keeps the button in its bar, exactly as it was. One of
+    /// the two is shown, never both.
+    ///
+    /// The idiom is asked as well as the size class because the largest
+    /// iPhones are regular width in landscape and are still phones.
+    private var showsInlineFilterControl: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone || horizontalSizeClass == .compact
     }
 
     @ViewBuilder
@@ -99,9 +132,14 @@ public struct SearchView: View {
         }
     }
 
+    /// The directory's tags are curated on the way to the screen, not in the
+    /// view model: `genres` stays what the directory said, and what to draw
+    /// from it is this view's question. `GenreCuration` says what is dropped
+    /// and why.
     @ViewBuilder
     private var browseGenres: some View {
-        if viewModel.genres.isEmpty {
+        let curated = GenreCuration.curate(viewModel.genres)
+        if curated.isEmpty {
             if let error = viewModel.genreLoadError {
                 DirectoryUnavailableView(
                     title: String(localized: "Couldn't Load Genres", bundle: .module),
@@ -119,8 +157,20 @@ public struct SearchView: View {
             }
         } else {
             SectionHeaderView(String(localized: "Browse by Genre", bundle: .module))
-            GenreChips(genres: viewModel.genres, selected: viewModel.activeGenre) { genre in
-                viewModel.selectGenre(genre)
+            GenreChips(
+                genres: curated.visible(showingAll: isShowingAllGenres),
+                selected: viewModel.activeGenre,
+                // The last item of the run, not a line of text under it:
+                // "More Genres" was a 16 pt link with no target of its own.
+                disclosure: curated.remainder.isEmpty ? nil : GenreDisclosure(isExpanded: isShowingAllGenres) {
+                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
+                        isShowingAllGenres.toggle()
+                    }
+                },
+            ) { genre in
+                // The tag is what is browsed; the label is what the field
+                // shows, so it reads as the chip that was tapped.
+                viewModel.selectGenre(genre.genre, label: genre.label)
             }
         }
     }
@@ -141,8 +191,13 @@ public struct SearchView: View {
                     ),
                 )
             } actions: {
-                Button(String(localized: "Clear Filters", bundle: .module)) {
-                    viewModel.clearFilters()
+                // The bar above already has this button on a phone. Two
+                // "Clear Filters" on one screen is one too many for VoiceOver
+                // and for anything that finds controls by name.
+                if showsInlineFilterControl == false {
+                    Button(String(localized: "Clear Filters", bundle: .module)) {
+                        viewModel.clearFilters()
+                    }
                 }
             }
         } else {
@@ -186,163 +241,5 @@ public struct SearchView: View {
             )
         }
         return parts.joined(separator: ", ")
-    }
-}
-
-/// A wrapping grid of genre chips, with the browsed one held selected so the
-/// results below are attributable to a tap you can see you made.
-private struct GenreChips: View {
-    let genres: [Genre]
-    let selected: Genre?
-    let onSelect: (Genre) -> Void
-
-    /// Identity for the one prominent chip, so the selection can travel.
-    @Namespace private var chipGlass
-
-    private let columns = [GridItem(.adaptive(minimum: 110), spacing: ShoutKitSpacing.small)]
-
-    /// The grid is a `GlassEffectContainer` so the chips are one piece of glass
-    /// to the system rather than a dozen unrelated ones. That is what lets the
-    /// selected chip's glass *move* to the chip you tapped instead of one
-    /// fading out while another fades in — see `chip(_:)`.
-    ///
-    /// `spacing: 0`, not the grid's own `ShoutKitSpacing.small`. A container
-    /// merges glass shapes that fall within `spacing` of each other, and these
-    /// chips sit 10 pt apart: at the grid's own spacing a row of them would fuse
-    /// into one bar. Same call, and the same reason, as the Now Playing
-    /// transport row.
-    var body: some View {
-        GlassEffectContainer(spacing: 0) {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: ShoutKitSpacing.small) {
-                ForEach(genres) { genre in
-                    chip(genre)
-                        .accessibilityAddTraits(genre == selected ? .isSelected : [])
-                }
-            }
-        }
-        // Without this the glass arrives at the new chip instantly and there is
-        // nothing to see. The morph is the point, so it gets an explicit curve
-        // rather than inheriting whatever the caller happens to be animating.
-        .animation(.smooth(duration: 0.3), value: selected)
-    }
-
-    /// Two branches rather than one style value: `ButtonStyle` has no type-erased
-    /// box, so the choice has to be made in the view tree.
-    @ViewBuilder
-    private func chip(_ genre: Genre) -> some View {
-        let label = Text(genre.name)
-            .font(.subheadline.weight(.medium))
-            .frame(maxWidth: .infinity)
-            .lineLimit(1)
-
-        if genre == selected {
-            Button { onSelect(genre) } label: { label }
-                .buttonStyle(.glassProminent)
-                // Exactly one chip carries this at a time, which is the whole
-                // mechanism: when `selected` changes the same glass identity
-                // turns up at a different place in the grid, so the container
-                // moves the glass there rather than drawing a second one. A
-                // bare literal because it appears once — an ID that has one
-                // call site cannot disagree with itself.
-                .glassEffectID("genre-selection", in: chipGlass)
-        } else {
-            Button { onSelect(genre) } label: { label }
-                .buttonStyle(.glass)
-        }
-    }
-}
-
-private struct SearchFilterSheet: View {
-    @Binding var filters: StationSearchFilters
-    let onClear: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    private let bitrateOptions: [Int] = [64, 96, 128, 160, 192, 256, 320]
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section(String(localized: "Bitrate", bundle: .module)) {
-                    Picker(
-                        String(localized: "Minimum Bitrate", bundle: .module),
-                        selection: minimumBitrateBinding,
-                    ) {
-                        Text(String(localized: "Any", bundle: .module)).tag(Int?.none)
-                        ForEach(bitrateOptions, id: \.self) { bitrate in
-                            Text("\(bitrate) kbps").tag(Optional(bitrate))
-                        }
-                    }
-
-                    Picker(
-                        String(localized: "Maximum Bitrate", bundle: .module),
-                        selection: maximumBitrateBinding,
-                    ) {
-                        Text(String(localized: "Any", bundle: .module)).tag(Int?.none)
-                        ForEach(bitrateOptions, id: \.self) { bitrate in
-                            Text("\(bitrate) kbps").tag(Optional(bitrate))
-                        }
-                    }
-                }
-
-                Section {
-                    TextField(String(localized: "Tag", bundle: .module), text: tagBinding)
-                    TextField(
-                        String(localized: "Country Code", bundle: .module),
-                        text: countryCodeBinding,
-                    )
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                }
-            }
-            .navigationTitle(String(localized: "Search Filters", bundle: .module))
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if filters.normalized.isActive {
-                        Button(String(localized: "Clear Filters", bundle: .module)) {
-                            onClear()
-                        }
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(String(localized: "Done", bundle: .module)) {
-                        dismiss()
-                    }
-                }
-            }
-        }
-    }
-
-    private var minimumBitrateBinding: Binding<Int?> {
-        Binding(
-            get: { filters.bitrateMin },
-            set: { filters.bitrateMin = $0 },
-        )
-    }
-
-    private var maximumBitrateBinding: Binding<Int?> {
-        Binding(
-            get: { filters.bitrateMax },
-            set: { filters.bitrateMax = $0 },
-        )
-    }
-
-    private var tagBinding: Binding<String> {
-        Binding(
-            get: { filters.tag ?? "" },
-            set: { newValue in
-                let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-                filters.tag = trimmed.isEmpty ? nil : newValue
-            },
-        )
-    }
-
-    private var countryCodeBinding: Binding<String> {
-        Binding(
-            get: { filters.countryCode ?? "" },
-            set: { newValue in
-                let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-                filters.countryCode = trimmed.isEmpty ? nil : newValue
-            },
-        )
     }
 }

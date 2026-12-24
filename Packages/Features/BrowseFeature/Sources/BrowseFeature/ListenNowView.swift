@@ -19,6 +19,7 @@ public struct ListenNowView: View {
     @Environment(\.playbackController) private var playback
     @Environment(\.libraryStore) private var library
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     // See `RecentlyPlayedTeaserState` (Persistence) for the no-backfill dismiss logic.
@@ -30,6 +31,9 @@ public struct ListenNowView: View {
     /// favorite, switching stations, and iCloud sync do not replay it.
     @State private var favoriteGlowTrigger = 0
     @State private var favoriteGlowStationID: Station.ID?
+    /// Keeps the shelf's stations out of the popular grid below it. Settled
+    /// only when the grid is not being touched; `PopularStationsFilter` says why.
+    @State private var popularFilter = PopularStationsFilter()
 
     private struct DismissUndo {
         let stationID: Station.ID
@@ -59,16 +63,39 @@ public struct ListenNowView: View {
         // with a hard edge. `.soft` because what scrolls under this bar is
         // full-bleed artwork, which a hard cut slices visibly.
         .scrollEdgeEffectStyle(.soft, for: .top)
+        // The mini-player and the tab bar are glass over whatever scrolls
+        // under them; this keeps their labels off the artwork.
+        .bottomBarScrim()
         .task { await viewModel.refresh() }
-        .refreshable { await viewModel.refresh(source: .userInitiated) }
+        .refreshable {
+            await viewModel.refresh(source: .userInitiated)
+            settlePopularFilter()
+        }
+        // Each return to this tab, which is when a station played from the
+        // grid last time leaves it for the shelf.
+        .onAppear { settlePopularFilter() }
+        // The popular grid is off screen on both sides of this change, and a
+        // station played from a genre's grid should not be under the shelf
+        // twice when "All Stations" brings the popular one back.
+        .onChange(of: viewModel.selectedGenre) { settlePopularFilter() }
+        // Crossing into the accessibility sizes changes how many stations the
+        // shelf shows, and swaps the grid for rows anyway.
+        .onChange(of: dynamicTypeSize.isAccessibilitySize) { settlePopularFilter() }
         // A load that failed offline is retried on the way back, which is also
         // how the app returns from turning Wi-Fi back on (bauhaus-tv#11).
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active else { return }
+            settlePopularFilter()
             Task { await viewModel.retryAfterReturning() }
         }
-        .onChange(of: recents.map(\.stationID), initial: true) { _, _ in
+        .onChange(of: recents.map(\.stationID), initial: true) { oldIDs, newIDs in
             recentlyPlayedTeaser.sync(withVisibleIDsNewestFirst: visibleRecents.map(\.typedStationID))
+            // Equal only on the initial call, which is the shelf's first
+            // contents. Every later call is a play or a sync arriving, and a
+            // play may have come from the grid.
+            if oldIDs == newIDs {
+                settlePopularFilter()
+            }
         }
         // A safe-area inset rather than an overlay: as an overlay the banner
         // rendered *under* the tab bar's mini-player accessory, which is exactly
@@ -121,11 +148,38 @@ public struct ListenNowView: View {
         recents.filter { $0.isHiddenFromListenNow == false }
     }
 
+    /// The shelf as drawn. The one list for the section, for the stations the
+    /// popular grid leaves out, and for a dismissal's undo position, so the
+    /// grid never hides a station on the strength of a shelf entry that is not
+    /// on screen.
     private var displayedRecentStations: [RecentStation] {
+        let shelf = shelfStations
+        // Rows at the accessibility sizes, where each station adds to the
+        // height over the popular rows: only the ones that were there when the
+        // screen settled (`PopularStationsFilter.settledEntries`).
+        return dynamicTypeSize.isAccessibilitySize
+            ? popularFilter.settledEntries(of: shelf, id: \.typedStationID)
+            : shelf
+    }
+
+    /// Every station the teaser holds, newest first.
+    private var shelfStations: [RecentStation] {
         // Not `uniqueKeysWithValues`: since schema version 2 two rows can
         // share a station until they are merged (DECISIONS.md 2026-11-22).
         let byID = RecentStation.latestByStationID(recents)
         return recentlyPlayedTeaser.displayedIDs.compactMap { byID[$0] }
+    }
+
+    private static let largeTextRecentLimit = 4
+
+    private func settlePopularFilter() {
+        let shelf = shelfStations.map(\.typedStationID)
+        // The shelf scrolls sideways through all of its stations; a column
+        // cannot without pushing the directory off the screen, so it shows
+        // the first few. The rest are in Favorites, under Recently Played.
+        popularFilter.settle(
+            shelf: dynamicTypeSize.isAccessibilitySize ? Array(shelf.prefix(Self.largeTextRecentLimit)) : shelf,
+        )
     }
 
     /// A selected genre replaces the popular grid. Recently Played stays,
@@ -187,52 +241,15 @@ public struct ListenNowView: View {
         .frame(maxWidth: .infinity, minHeight: 260)
     }
 
-    @ViewBuilder
     private var recentlyPlayed: some View {
         let displayed = displayedRecentStations
-        if displayed.isEmpty == false {
-            VStack(alignment: .leading, spacing: ShoutKitSpacing.small) {
-                SectionHeaderView(String(localized: "Recently Played", bundle: .module))
-                // A shelf of the same poster tiles the grid below uses, not
-                // full-width rows. Rows put a solid card floating above a
-                // card-less grid — the one place on this screen where two
-                // visual languages met. Distinguishing a short personal list
-                // from a long popular one by axis reads as intended; doing it
-                // by component read as unfinished.
-                //
-                // Dismissal stays in the tile's context menu (and as a
-                // VoiceOver action), which is where iOS puts "remove this
-                // suggestion" and where the row had already moved it.
-                StationCarousel(
-                    stations: displayed.map(\.station),
-                    phase: { playback?.phase(for: $0) ?? .idle },
-                    isFavorite: { library?.isFavorite($0) ?? false },
-                    onTap: { playback?.toggle($0) },
-                    onToggleFavorite: library.map { _ in { toggleFavorite($0) } },
-                    removeAction: { station in
-                        StationRowAction(
-                            title: String(localized: "Remove from Recently Played", bundle: .module),
-                            systemImage: "clock.badge.xmark",
-                        ) {
-                            dismissRecent(station: station, in: displayed)
-                        }
-                    },
-                    decorateCard: { station, card in
-                        card.favoriteAddedGlow(
-                            trigger: favoriteGlowTrigger,
-                            isTarget: favoriteGlowStationID == station.id,
-                            reduceMotion: reduceMotion,
-                        )
-                        .confirmationSparkle(
-                            trigger: favoriteGlowTrigger,
-                            color: .shoutKitHighlight,
-                            isTarget: favoriteGlowStationID == station.id,
-                            reduceMotion: reduceMotion,
-                        )
-                    },
-                )
-            }
-        }
+        return ListenNowRecentsSection(
+            displayed: displayed,
+            favoriteGlowTrigger: favoriteGlowTrigger,
+            favoriteGlowStationID: favoriteGlowStationID,
+            onToggleFavorite: toggleFavorite,
+            onDismiss: { dismissRecent(station: $0, in: displayed) },
+        )
     }
 
     /// Resolves the station back to its position in the displayed shelf, so an
@@ -255,6 +272,7 @@ public struct ListenNowView: View {
         // Removed here too (not just left to the query refresh) so the slot
         // doesn't backfill from `recents` — dismissing shrinks the list.
         recentlyPlayedTeaser.remove(stationID)
+        popularFilter.dismiss(stationID)
         presentDismissUndo(stationID: stationID, stationName: stationName, restoreIndex: index)
     }
 
@@ -284,11 +302,13 @@ public struct ListenNowView: View {
     private func undoDismiss(_ undo: DismissUndo) {
         library?.unhideFromListenNow(stationID: undo.stationID)
         recentlyPlayedTeaser.restore(undo.stationID, at: undo.restoreIndex)
+        popularFilter.restore(undo.stationID)
         dismissUndoExpiryTask?.cancel()
         dismissUndo = nil
     }
 
-    /// Every popular station, as one poster grid.
+    /// Every popular station the shelf above is not already showing, as one
+    /// poster grid.
     ///
     /// This was a ten-card carousel above a list of rows holding the *rest* of
     /// the same fetch — disjoint slices, so nothing appeared twice, but two
@@ -298,43 +318,60 @@ public struct ListenNowView: View {
     /// thumbnail. One grid says it once, and gives every station the same
     /// poster the top ten used to get to themselves.
     private func popularStations(_ loaded: BrowseContent) -> some View {
-        VStack(alignment: .leading, spacing: ShoutKitSpacing.small) {
+        let shelf = displayedRecentStations.map(\.typedStationID)
+        // One array for the tiles and for their prefetch: the prefetch reads
+        // ahead by index, so a different list would warm the wrong artwork.
+        let stations = popularFilter.stations(from: loaded.stations)
+        return VStack(alignment: .leading, spacing: ShoutKitSpacing.small) {
             // A section header separates sections. When Recently Played is
             // absent — every fresh install — this is the only one, so the
             // header labels the whole screen directly under a title that
             // already did, and costs a bold line before any station.
-            if displayedRecentStations.isEmpty == false {
+            if shelf.isEmpty == false {
                 SectionHeaderView(String(localized: "Popular Stations", bundle: .module))
             }
-            LazyVGrid(columns: ShoutKitLayout.artworkColumns, spacing: ShoutKitSpacing.large) {
-                ForEach(Array(loaded.stations.enumerated()), id: \.element.id) { index, station in
-                    StationCard(
-                        station: station,
-                        phase: playback?.phase(for: station) ?? .idle,
-                        isFavorite: library?.isFavorite(station) ?? false,
-                        onTap: { playback?.toggle(station) },
-                        onToggleFavorite: library.map { _ in { toggleFavorite(station) } },
-                    )
-                    .favoriteAddedGlow(
-                        trigger: favoriteGlowTrigger,
-                        isTarget: favoriteGlowStationID == station.id,
-                        reduceMotion: reduceMotion,
-                    )
-                    .confirmationSparkle(
-                        trigger: favoriteGlowTrigger,
-                        color: .shoutKitHighlight,
-                        isTarget: favoriteGlowStationID == station.id,
-                        reduceMotion: reduceMotion,
-                    )
-                    .prefetchStationArtwork(
-                        after: index,
-                        in: loaded.stations,
-                        displayScale: displayScale,
-                        // Tiles decode at poster size; prefetching at row size
-                        // would warm a cache entry the tile never reads.
-                        maxPixelSize: StationArtworkView.posterPixelSize(displayScale: displayScale),
-                    )
-                }
+            if dynamicTypeSize.isAccessibilitySize {
+                ListenNowStationRows(
+                    stations: stations,
+                    favoriteGlowTrigger: favoriteGlowTrigger,
+                    favoriteGlowStationID: favoriteGlowStationID,
+                    onToggleFavorite: toggleFavorite,
+                )
+            } else {
+                popularGrid(stations)
+            }
+        }
+    }
+
+    private func popularGrid(_ stations: [Station]) -> some View {
+        LazyVGrid(columns: ShoutKitLayout.artworkColumns, spacing: ShoutKitSpacing.medium) {
+            ForEach(Array(stations.enumerated()), id: \.element.id) { index, station in
+                StationCard(
+                    station: station,
+                    phase: playback?.phase(for: station) ?? .idle,
+                    isFavorite: library?.isFavorite(station) ?? false,
+                    onTap: { playback?.toggle(station) },
+                    onToggleFavorite: library.map { _ in { toggleFavorite(station) } },
+                )
+                .favoriteAddedGlow(
+                    trigger: favoriteGlowTrigger,
+                    isTarget: favoriteGlowStationID == station.id,
+                    reduceMotion: reduceMotion,
+                )
+                .confirmationSparkle(
+                    trigger: favoriteGlowTrigger,
+                    color: .shoutKitHighlight,
+                    isTarget: favoriteGlowStationID == station.id,
+                    reduceMotion: reduceMotion,
+                )
+                .prefetchStationArtwork(
+                    after: index,
+                    in: stations,
+                    displayScale: displayScale,
+                    // Tiles decode at poster size; prefetching at row size
+                    // would warm a cache entry the tile never reads.
+                    maxPixelSize: StationArtworkView.posterPixelSize(displayScale: displayScale),
+                )
             }
         }
     }

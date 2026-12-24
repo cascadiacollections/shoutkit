@@ -22,12 +22,14 @@ public struct StationArtworkView: View {
     /// The point size used by station list rows (`StationRow`). Exposed so
     /// artwork prefetching can request the exact same decoded size — and thus
     /// the same cache key — the row will ask for.
-    public static let listSize: CGFloat = 56
+    public static let listSize: CGFloat = 52
 
-    /// The decode size used by poster tiles in ``ShoutKitLayout/artworkColumns``.
-    /// Sized to the widest cell that layout produces, so the bitmap is
-    /// downscaled at worst and never upscaled.
-    public static let posterDecodeSize: CGFloat = 240
+    /// The decode size used by poster tiles in ``ShoutKitLayout/artworkColumns``,
+    /// and the size a logo is measured against to decide whether it can fill.
+    /// The widest cell that layout produces: just under 162 pt, at two columns
+    /// in a narrow window (a phone's are 106 to 128). It was 240, which called
+    /// a 400 px logo too small to fill a 345 px tile.
+    public static let posterDecodeSize: CGFloat = 164
 
     /// The target decode size, in pixels, for list-row artwork at a given
     /// display scale — the value to pass to `ArtworkThumbnailLoader.prefetch`.
@@ -38,20 +40,6 @@ public struct StationArtworkView: View {
     /// The target decode size, in pixels, for poster-tile artwork.
     public static func posterPixelSize(displayScale: CGFloat) -> CGFloat {
         posterDecodeSize * displayScale
-    }
-
-    fileprivate enum Sizing {
-        /// A known square edge, used for both layout and decoding.
-        case fixed(CGFloat)
-        /// Fills the cell's width and stays square; decodes at `decode` points.
-        case flexible(decode: CGFloat)
-
-        var decodeSize: CGFloat {
-            switch self {
-            case let .fixed(size): size
-            case let .flexible(decode): decode
-            }
-        }
     }
 
     /// How small a decoded bitmap may be, as a fraction of the pixels the tile
@@ -71,6 +59,11 @@ public struct StationArtworkView: View {
     private let sizing: Sizing
     private let cornerRadius: CGFloat
     private let isPlaying: Bool
+    /// Tiles at least this wide mark the playing station with a small badge in
+    /// a corner. Below it (rows, the mini-player) there is no corner to spare
+    /// and the whole thumbnail dims instead. Well under the shelf's 96 pt,
+    /// which shrinks with the text size.
+    private static let playingBadgeMinimumSize: CGFloat = 72
     /// Identity for the generated placeholder — the station name. `nil` keeps
     /// the old generic glyph, which is right for surfaces with no name to show
     /// (track artwork, previews).
@@ -83,6 +76,8 @@ public struct StationArtworkView: View {
     /// The URL `thumbnail` was loaded for, so a reused row can drop the
     /// previous station's artwork instead of showing it under the new one.
     @State private var thumbnailURL: URL?
+    /// The request the placeholder may stand in for (`emptyArtwork`).
+    @State private var emptyRequest: ArtworkLoadRequest?
     @Environment(\.displayScale) private var displayScale
 
     public init(
@@ -106,7 +101,7 @@ public struct StationArtworkView: View {
     public static func filling(
         artworkURL: URL?,
         fallbackArtworkURL: URL? = nil,
-        cornerRadius: CGFloat = ShoutKitRadius.card,
+        cornerRadius: CGFloat = ShoutKitRadius.poster,
         isPlaying: Bool = false,
         decodeSize: CGFloat = StationArtworkView.posterDecodeSize,
         placeholderSeed: String? = nil,
@@ -172,7 +167,13 @@ public struct StationArtworkView: View {
             .overlay { playingLayer }
             .modifier(SquareSizing(sizing: sizing))
             .clipShape(shape)
-            .overlay { shape.stroke(.white.opacity(0.12), lineWidth: 0.5) }
+            // `.primary`, not white: a white hairline is invisible around a
+            // white logo on a white canvas, which is where a tile most needs
+            // an edge.
+            .overlay { shape.strokeBorder(.primary.opacity(0.14), lineWidth: 0.5) }
+            // After the clip and the edge, so both stay on the square when a
+            // container shorter than it is wide squeezes the tile.
+            .frame(maxWidth: sizing.fillsWidth ? .infinity : nil)
             .onChange(of: artworkRequest) { _, _ in
                 guard holdsProvidedThumbnail == false else { return }
                 thumbnail = nil
@@ -181,6 +182,11 @@ public struct StationArtworkView: View {
             .task(id: artworkRequest) {
                 guard holdsProvidedThumbnail == false else { return }
                 await loadArtwork()
+            }
+            .placeholderGrace(for: artworkRequest) {
+                if thumbnail == nil {
+                    emptyRequest = artworkRequest
+                }
             }
     }
 
@@ -222,31 +228,37 @@ public struct StationArtworkView: View {
     /// The neutral card fill underneath matters for the common case of a logo
     /// with a transparent background, where the blurred copy contributes almost
     /// nothing and the tile would otherwise be see-through.
+    ///
+    /// The wash is the image drawn well past the tile and blurred, at low
+    /// opacity: an even tint of the logo's colours edge to edge. At a smaller
+    /// scale and higher opacity it was a glow in the middle that faded to the
+    /// card colour before it reached the corners, so the tile had no edge, and
+    /// the logo's own drop shadow then drew a second card inside it.
     private func lowResolutionArtwork(_ image: UIImage) -> some View {
         ZStack {
             Color.shoutKitCardBackground
 
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .blur(radius: 24, opaque: false)
-                .opacity(0.55)
+            ArtworkWash(image: image)
+                .opacity(0.28)
 
             Image(uiImage: image)
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
                 .padding(insetPadding)
-                .shadow(color: .black.opacity(0.22), radius: 5, y: 2)
         }
     }
 
     /// No artwork at all — the only place a generated identity belongs, since
-    /// there is nothing for it to clash with.
+    /// there is nothing for it to clash with. That means no address to load,
+    /// a load that came back empty, or one that outlasted its grace. Until
+    /// then the tile is the plain card, so no monogram flashes before a logo.
     @ViewBuilder
     private var emptyArtwork: some View {
-        if let placeholderSeed {
+        if let placeholderSeed, artworkRequest.candidateURLs.isEmpty || emptyRequest == artworkRequest {
             ArtworkPlaceholder(seed: placeholderSeed)
+        } else if placeholderSeed != nil {
+            Color.shoutKitCardBackground
         } else {
             shape
                 .fill(.tint.opacity(0.16))
@@ -285,17 +297,38 @@ public struct StationArtworkView: View {
     private var insetPadding: CGFloat {
         switch sizing {
         case let .fixed(size): size * 0.16
-        case .flexible: ShoutKitSpacing.large
+        case .flexible: ShoutKitSpacing.medium
         }
     }
 
+    /// A poster keeps its artwork and gets a badge; a thumbnail dims.
+    ///
+    /// Dimming a whole poster for a 12 pt indicator greyed out the one station
+    /// on the screen that is playing — the tile that should be easiest to find,
+    /// not the dullest. A thumbnail has no corner big enough for a badge, so it
+    /// keeps the scrim.
     @ViewBuilder
     private var playingLayer: some View {
         if isPlaying {
-            ZStack {
-                shape.fill(.black.opacity(0.35))
+            if showsPlayingBadge {
                 PlayingIndicator(color: .white, isAnimating: true)
+                    .frame(width: 26, height: 26)
+                    .background(.black.opacity(0.6), in: Circle())
+                    .padding(ShoutKitSpacing.extraSmall)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            } else {
+                ZStack {
+                    shape.fill(.black.opacity(0.35))
+                    PlayingIndicator(color: .white, isAnimating: true)
+                }
             }
+        }
+    }
+
+    private var showsPlayingBadge: Bool {
+        switch sizing {
+        case let .fixed(size): size >= Self.playingBadgeMinimumSize
+        case .flexible: true
         }
     }
 
@@ -312,28 +345,11 @@ public struct StationArtworkView: View {
         guard Task.isCancelled == false else { return }
         thumbnail = loaded?.artwork
         thumbnailURL = loaded?.sourceURL
+        emptyRequest = loaded == nil ? artworkRequest : nil
     }
 
     private var artworkRequest: ArtworkLoadRequest {
         ArtworkLoadRequest(primaryURL: artworkURL, fallbackURL: fallbackArtworkURL)
-    }
-}
-
-/// Applies the square geometry for either sizing. Split out because the two
-/// branches return different concrete types and can't be inlined into `body`
-/// without erasing them.
-private struct SquareSizing: ViewModifier {
-    let sizing: StationArtworkView.Sizing
-
-    func body(content: Content) -> some View {
-        switch sizing {
-        case let .fixed(size):
-            content.frame(width: size, height: size)
-        case .flexible:
-            content
-                .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: .infinity)
-        }
     }
 }
 
@@ -343,9 +359,9 @@ private struct SquareSizing: ViewModifier {
             StationArtworkView(artworkURL: nil)
             StationArtworkView(artworkURL: nil, isPlaying: true)
         }
-        LazyVGrid(columns: ShoutKitLayout.artworkColumns, spacing: ShoutKitSpacing.medium) {
-            StationArtworkView.filling(artworkURL: nil)
-            StationArtworkView.filling(artworkURL: nil, isPlaying: true)
+        LazyVGrid(columns: ShoutKitLayout.artworkColumns, spacing: ShoutKitLayout.posterSpacing) {
+            StationArtworkView.filling(artworkURL: nil, placeholderSeed: "KEXP 90.3 FM")
+            StationArtworkView.filling(artworkURL: nil, isPlaying: true, placeholderSeed: "Groove Salad")
         }
     }
     .padding()

@@ -20,12 +20,6 @@
     "Cancel" : {
 
     },
-    "Favorites" : {
-
-    },
-    "Favorites, recently played stations, and recently heard tracks appear here." : {
-
-    },
     "Name (optional)" : {
 
     },
@@ -52,6 +46,9 @@
 
     },
     "Stream URL" : {
+
+    },
+    "Tap the heart in Now Playing, or touch and hold a station, to keep it here. Stations you play and tracks you hear appear here too." : {
 
     },
     "That doesn't look like a web address." : {

@@ -24,10 +24,18 @@ struct StationChromeSnapshotTests {
             named: "ax3",
             scheme: .light,
             dynamicType: .accessibility3,
-            layout: .fixed(width: 180, height: 280),
+            // A cell as a grid proposes one: the width fixed, and more height
+            // than the tile needs, with the tile at the top. Two other shapes
+            // were tried. 280 pt was too short for the artwork and four lines
+            // of AX3 text, so the picture was of a squeezed tile no screen
+            // draws. `.sizeThatFits` asks the tile for its smallest size, and
+            // artwork that takes its height from its width answers zero: the
+            // golden was a caption with no tile over it.
+            layout: .fixed(width: 180, height: 380),
         ) {
             StationCard(station: longNameStation, phase: .idle, onTap: {})
-                .frame(width: 180, height: 280, alignment: .top)
+                .frame(width: 180)
+                .frame(maxHeight: .infinity, alignment: .top)
         }
     }
 
@@ -112,9 +120,10 @@ private func assertChromeSnapshot(
             .environment(\.dynamicTypeSize, dynamicType)
             // `accessibilityReduceTransparency` and `accessibilityReduceMotion`
             // are read-only, so `.environment` cannot set them. Increase
-            // Contrast is the public trait that already sends
-            // `glassControlBackground` down the material path, which keeps the
-            // row's play button from sampling whatever is behind the snapshot.
+            // Contrast is the public trait that sends `glassControlBackground`
+            // down the material path. Nothing drawn here is glass today (the
+            // row lost its glass play button); the trait stays so a control
+            // that comes back cannot sample whatever is behind the snapshot.
             .transaction { $0.disablesAnimations = true }
             .tint(.shoutKitAccent),
         as: .image(

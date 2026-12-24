@@ -20,6 +20,17 @@ public struct StationCarousel<DecoratedCard: View>: View {
     private let onToggleFavorite: ((Station) -> Void)?
     private let removeAction: ((Station) -> StationRowAction)?
     private let decorateCard: (Station, StationCard) -> DecoratedCard
+    private let tileWidth: CGFloat
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// The width a shelf tile had before the grid went to three columns, and
+    /// the one it keeps at the accessibility text sizes, where a
+    /// ``ShoutKitLayout/shelfTileWidth`` tile cannot hold a station name.
+    /// Listen Now does not get here: it draws rows at those sizes. This keeps
+    /// the shelf usable for any other caller.
+    public static var accessibilityTileWidth: CGFloat {
+        150
+    }
 
     /// A shelf whose cards the caller can wrap — the feature layer uses this
     /// for effects DesignSystem itself must not import.
@@ -30,6 +41,7 @@ public struct StationCarousel<DecoratedCard: View>: View {
         onTap: @escaping (Station) -> Void,
         onToggleFavorite: ((Station) -> Void)? = nil,
         removeAction: ((Station) -> StationRowAction)? = nil,
+        tileWidth: CGFloat = ShoutKitLayout.shelfTileWidth,
         @ViewBuilder decorateCard: @escaping (Station, StationCard) -> DecoratedCard,
     ) {
         self.stations = stations
@@ -38,12 +50,19 @@ public struct StationCarousel<DecoratedCard: View>: View {
         self.onTap = onTap
         self.onToggleFavorite = onToggleFavorite
         self.removeAction = removeAction
+        self.tileWidth = tileWidth
         self.decorateCard = decorateCard
+    }
+
+    /// `tileWidth` at the standard text sizes; no narrower than
+    /// ``accessibilityTileWidth`` at the accessibility ones.
+    private var resolvedTileWidth: CGFloat {
+        dynamicTypeSize.isAccessibilitySize ? max(tileWidth, Self.accessibilityTileWidth) : tileWidth
     }
 
     public var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: ShoutKitSpacing.medium) {
+            HStack(alignment: .top, spacing: ShoutKitLayout.posterSpacing) {
                 ForEach(stations) { station in
                     // The fixed-width initializer: a shelf card's width is what
                     // makes the next one peek in from the trailing edge, so it
@@ -53,7 +72,7 @@ public struct StationCarousel<DecoratedCard: View>: View {
                         StationCard(
                             station: station,
                             phase: phase(station),
-                            width: 150,
+                            width: resolvedTileWidth,
                             isFavorite: isFavorite(station),
                             onTap: { onTap(station) },
                             onToggleFavorite: onToggleFavorite.map { toggle in { toggle(station) } },
@@ -62,7 +81,6 @@ public struct StationCarousel<DecoratedCard: View>: View {
                     )
                 }
             }
-            .padding(.horizontal, 2)
             .padding(.bottom, 4)
         }
         // The shelf scrolls edge to edge; its content keeps the screen's
@@ -80,6 +98,7 @@ public extension StationCarousel where DecoratedCard == StationCard {
         onTap: @escaping (Station) -> Void,
         onToggleFavorite: ((Station) -> Void)? = nil,
         removeAction: ((Station) -> StationRowAction)? = nil,
+        tileWidth: CGFloat = ShoutKitLayout.shelfTileWidth,
     ) {
         self.init(
             stations: stations,
@@ -88,6 +107,7 @@ public extension StationCarousel where DecoratedCard == StationCard {
             onTap: onTap,
             onToggleFavorite: onToggleFavorite,
             removeAction: removeAction,
+            tileWidth: tileWidth,
             decorateCard: { _, card in card },
         )
     }

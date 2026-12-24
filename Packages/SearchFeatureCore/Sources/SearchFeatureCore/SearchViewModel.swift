@@ -42,6 +42,7 @@ public final class SearchViewModel {
             // abandons the genre doesn't get answered as one.
             if trimmed != activeGenreQuery {
                 activeGenre = nil
+                activeGenreLabel = nil
             }
 
             searchTask?.cancel()
@@ -82,11 +83,24 @@ public final class SearchViewModel {
     /// picks the genre query over the name search below.
     public private(set) var activeGenre: Genre?
 
-    /// ``activeGenre``'s name in the form queries take — trimmed, like everything
-    /// that flows through `query`. The whole `Genre` is what's stored, not just
-    /// this string, so the chip grid can match on identity (including
-    /// `stationCount`) to decide which chip renders selected.
+    /// What the chip for ``activeGenre`` printed, when that differs from the
+    /// tag: "1980s" for the directory's "1980S". Never sent anywhere.
+    @ObservationIgnored private var activeGenreLabel: String?
+
+    /// The text the search field holds while ``activeGenre`` is on screen — its
+    /// chip's label, or its name when the chip had none — trimmed, like
+    /// everything that flows through `query`. The whole `Genre` is what's
+    /// stored, not just this string, so the chip grid can match on identity
+    /// (including `stationCount`) to decide which chip renders selected.
     private var activeGenreQuery: String? {
+        guard let activeGenre else { return nil }
+        return (activeGenreLabel ?? activeGenre.name).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// ``activeGenre``'s tag as the directory is asked for it. Kept apart from
+    /// ``activeGenreQuery`` so tidying what a chip prints cannot change which
+    /// stations it returns.
+    private var activeGenreTag: String? {
         activeGenre?.name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -125,10 +139,17 @@ public final class SearchViewModel {
     /// labeled and the field's own Clear button gets you back out — but the
     /// request itself goes to the directory's genre/tag query, not to the name
     /// search. Tapping "Jazz" used to return stations *called* Jazz.
-    public func selectGenre(_ genre: Genre) {
+    ///
+    /// - Parameter label: What the chip printed, if that is not the tag itself.
+    ///   The field shows it, so the text above the results is the text that was
+    ///   tapped; the directory is still asked for `genre.name`.
+    public func selectGenre(_ genre: Genre, label: String? = nil) {
         activeGenre = genre
+        // A blank label would empty the field and drop straight back to idle.
+        let trimmedLabel = label?.trimmingCharacters(in: .whitespacesAndNewlines)
+        activeGenreLabel = trimmedLabel?.isEmpty == false ? trimmedLabel : nil
 
-        let trimmed = genre.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = activeGenreQuery ?? ""
         guard query.trimmingCharacters(in: .whitespacesAndNewlines) != trimmed else {
             // The field already holds this text — the same chip tapped twice, or
             // a genre the user happened to type — so `query`'s `didSet` won't
@@ -136,7 +157,7 @@ public final class SearchViewModel {
             runSearch(trimmed)
             return
         }
-        // The trimmed name, not the raw one: every other value that reaches
+        // The trimmed text, not the raw one: every other value that reaches
         // `query` gets compared in trimmed form, so a directory tag arriving with
         // stray whitespace would fail `activeGenreQuery`'s check on the way in and
         // silently downgrade its own chip to a name search.
@@ -193,20 +214,27 @@ public final class SearchViewModel {
     /// A chip tap asks the directory what's *tagged* with a genre; typing asks
     /// what's *named* like the query. Same phase either way — two different
     /// questions with the same shape of answer.
+    ///
+    /// Only the typed answer is ranked (``SearchResultRanking``). A genre's
+    /// stations all match by tag, so their names say nothing about which
+    /// belongs first and the directory's order is kept as it came.
     private func fetchStations(matching query: String) async throws(RadioDirectoryError) -> [Station] {
         let normalizedFilters = filters.normalized
-        if let activeGenreQuery, activeGenreQuery == query {
+        if let activeGenreTag, activeGenreQuery == query {
             return try await directory.stations(
-                inGenre: activeGenreQuery,
+                inGenre: activeGenreTag,
                 limit: Configuration.resultLimit,
                 filters: normalizedFilters,
             )
         }
-        return try await directory.searchStations(
+        let stations = try await directory.searchStations(
             matching: query,
             limit: Configuration.resultLimit,
             filters: normalizedFilters,
         )
+        // Ranked here, before `phase` is set, so the list is published once
+        // and in its final order: no row is drawn and then moved.
+        return SearchResultRanking.rank(stations, for: query)
     }
 
     private func rerunCurrentQueryForFilterChange() {

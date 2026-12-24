@@ -1,5 +1,287 @@
 # Decisions
 
+## 2026-12-23 (iPhone redesign: more stations a screen, one mark per fact, and a player that stays legible)
+
+Four rounds over the iPhone screens for the next major release. Each round
+was built, run in the iOS Simulator, screenshotted in light, dark and a large
+text size, and critiqued against the three things a radio listener does:
+resume a usual station in one tap, find a specific station, discover something
+new. Every round was also critiqued by independent reviewers
+who did not see the notes, and the code was reviewed twice with each finding
+handed to a second reviewer to refute. The before/after images and the critique history
+are attached to the pull request, not committed. What changed, and which
+earlier entries it extends or revises:
+
+**The poster grid is three columns on a phone, and the shelf's tiles are a
+size smaller.** `ShoutKitLayout.artworkColumns` is `.adaptive(minimum: 104)`
+where it was two columns of about 170 pt; a station is recognised from its
+logo and name at two thirds of that, and Listen Now's first screen went from
+four stations to nine or ten. At the accessibility text sizes Listen Now
+draws rows, not this grid (see "Large text" below). `shelfTileWidth` is 96 pt
+so the Recently Played shelf does not almost line up with the grid under it.
+Extends 2026-09-03 (one poster grid). `posterDecodeSize` drops from 240 to
+164, the widest cell the layout now produces: it is also the yardstick for
+"is this logo big enough to fill the tile", and at 240 a 400 px logo was
+called too small for a 345 px tile. Tile names are one style on the shelf and
+in the grid (`shoutKitCardTitle`, 13 pt semibold); two sizes on one screen
+bought nothing.
+
+**Listen Now does not show a station twice.** `PopularStationsFilter`
+(BrowseFeatureCore) removes from the grid the stations already on the
+Recently Played shelf, matched on `Station.id`. Two rules keep it from being
+clever. The grid is a function of the shelf as it was when the screen last
+settled (appearing, a refresh, returning to the app, leaving or entering a
+genre), not of the shelf now: a station played from the grid stays where it
+is, and a station that play pushes off a full shelf does not come back,
+because either would move the tile under a finger about to tap pause. Only
+dismissing a station from the shelf returns its tile at once
+(`dismiss`/`restore`); the finger is on the shelf's menu then. And if
+removing would leave fewer than six, nothing is removed. The grid is told
+the shelf as drawn, so the fifth recent that large text does not show is not
+hidden from the grid as well. A different stream
+of the same broadcaster is a different station and stays. Extends 2026-08-04
+and 2026-09-03.
+
+**The favorite mark on a tile is a red heart on a small white disc.** The
+2026-09-03 entry put a badge on the poster so the state stayed visible after
+the mini-player lost its heart. As a white heart it was invisible on a pale
+logo; on a dark disc it was the heaviest thing on the tile. Moving it into
+the caption (round 2) truncated the genre on the 96 pt shelf, and leaving it
+off the shelf (round 3) meant "is this one saved?" had two answers depending
+on the tile. It is back on the artwork, top trailing, 20 pt, where it costs
+the caption nothing and reads on any logo: its own disc is its background. A
+row has room and gets a small heart before its metadata line, in the
+highlight colour (`shoutKitHighlight`, which lifts to pink in dark; the
+tile's is the fixed `shoutKitSavedHeart`, because its disc is always white).
+A row had no mark for a saved station before. The
+accessibility label and the context menu still say which it is.
+
+**A row no longer ends in a play glyph.** The whole row is the button. The
+trailing edge shows state only for the current station: bars while playing,
+still bars when paused, a spinner while connecting. Only that row gives up
+width for it: holding the slot on every row, so a name would not re-truncate
+when its station started, cut "NPR 24 Hour Program Stream" short beside
+empty space on every screen it appeared on. The current station's row has
+the selected trait, which is how VoiceOver hears what the tint and the bars
+show. `StationRow` takes
+`showsCardBackground`; a list that gives its rows a surface (Favorites) or
+separates them with hairlines (Search results, Listen Now at large text)
+turns the row's own card off, and the current station is then marked by its
+tinted name and the indicator alone. Favorites is a grouped list with no
+header on its first section, and its other sections use the header Listen
+Now uses (`SectionHeaderView`), not a form's grey capitals; Search results
+are plain rows, eight to a screen where there were seven cards. A row with no
+card is pulled out by its own leading padding (`StationRow.leadingPadding`)
+so its artwork is on the margin the headers and the search field are on, and
+its whole width is the target (`contentShape`): a plain button with a clear
+background was only tappable where it drew.
+
+**A row is told when its station starts.** `PlaybackController.phase(for:)`
+returned `.idle` at a guard on `activeStation`, which is not observed, before
+it read `state`, which is. A row for any station but the active one had read
+nothing observable and was never redrawn when it was tapped. Favorites hid
+this, because its query changes when a station is played; a search result
+played and went on being drawn as idle, which mattered once the row's play
+glyph was gone. `state` is now read before the guard
+(`PlaybackPhaseObservationTests` fails with the lines the other way round).
+`Playback` is shared, so this is the one change here that reaches another
+target: the watch app's recent-station rows read the same function while
+they draw (`WatchRootView.symbolName(for:)`) and now depend on `state` too.
+The value returned is unchanged, so the callers that read it once in an
+action (the watch's play-last, the deep link, CarPlay's tap handler) are
+unaffected. No watchOS or tvOS file changed, and tvOS does not call it.
+
+**A station with no artwork gets a tile of its own.** `ArtworkPlaceholder`
+picks one of twelve fixed tones, a corner and four ring radii from the FNV-1a
+hash of the name, under a two-letter monogram. It was the monogram on a
+gradient at a hue computed from the same hash, which gave neighbours hues too
+close to tell apart and nothing but the letters to tell them by. The tones
+are a list, not a computed hue, so each can be held dark enough for an opaque
+white monogram:
+at least 4.5:1 on the bare tone and 3:1 where a ring passes behind a letter,
+both asserted in `ArtworkPlaceholderTests`, which also pins three names to
+their tone and corner so a change of hash or palette order is seen. Tiles
+under 64 pt draw no rings. Extends 2026-09-03 (artwork, second pass):
+generated colour is still only for stations with no image. A tile that has
+an address to load is the plain card while it loads, so a logo is not
+preceded by a flash of monogram, and takes the placeholder if the load comes
+back empty or has run 0.6 s (`ArtworkPlaceholderGrace`): a host that never
+answers left an empty square for as long as the row was on screen.
+
+**A clip does not shrink an accessibility frame.** Two things drew outside
+their tile and were clipped back: the blurred wash behind a small logo (an
+`Image` with `scaleEffect(2.2)`) and the placeholder's rings (circles centred
+on a corner). VoiceOver's frame followed the drawing, not the clip: 455 pt
+for a 207 pt tile, across its neighbours, and `accessibilityHidden` on the
+offending layer changed nothing. The wash is now drawn in a `Canvas`
+(`ArtworkWash`) and the rings are intersected with the tile inside
+`path(in:)`. Check frames with the accessibility inspector, not by eye.
+
+**The hero artwork lost its glass plate**, which 2026-09-03 named as the next
+thing to remove. Glass is for controls. Small and wide artwork sits inset over
+a wash of itself (`ArtworkWash`), as tiles do, sized from its longer side so
+a wide wordmark is not shrunk to its height.
+
+**Now Playing is a dark stage in both appearances.** The sheet sets
+`colorScheme` to dark and tints white (revising 2026-07-06, where the
+controls took the artwork's accent: that accent comes from the same palette
+as the wash behind them, and now only colours the confirmation glow and
+sparkle on the heart and on the sleep timer),
+and the backdrop is held under a
+brightness ceiling (`NowPlayingStage.backdropCeiling`, a darken blend, plus a
+gradient towards the controls) rather than dimmed by a flat amount, so a
+station's colour survives and opaque white still clears 5:1 over a white
+album sleeve (4.8:1 on the ceiling itself, 5.4:1 under the thinnest part of
+the gradient; the status line, at 90% white, is 4.8:1 at its worst). The status is an eyebrow over the name (Live, Connecting,
+Reconnecting, Paused, or the error). The level meter is a short run of thin
+bars on the title's leading edge, directly under the track line, and is not
+drawn when nothing is playing. It has been three other things: centred
+between two spacers it was an orphan; over the transport row, and then the
+full width of the column, it sat where a scrubber goes and read as one. A
+saved station is a red heart on a white disc, the same "on" the play button
+uses; a white outline against a white fill read as the same control, and red
+on the glass itself fell under 3:1 on a warm backdrop. It is one button in
+both states (`.glass(.regular.tint(.white))` when saved), so VoiceOver keeps
+its place when it is toggled. The sheet draws its own grabber
+(`NowPlayingGrabber`), white at 60%: the system's measured 1.9:1 to 3.0:1 on
+these backdrops and it is the only visible way out. It is drawn over the
+sheet, not in its content, so it is there side by side and on "Nothing
+Playing" too, and it is a button labelled Close: with the system's hidden,
+nothing else on the sheet closes it without stopping the stream, for Voice
+Control, Switch Control or a keyboard. The ceiling is applied to each
+channel, so a yellow logo gives an olive stage and not an amber one; holding
+the hue as well is per-pixel work in the backdrop and was left. The two spacers of 2026-09-03 stay. The artwork grows from 272 pt
+to 280 pt and stops there: 280 pt at 3x is the decode ceiling of 2026-07-10,
+and going past it is a memory decision.
+
+**An idle mini-player offers the last station back.** With nothing loaded and
+something in the history, the bar is one button that plays the most recent
+station, labelled "Last played". It used to say "Not Playing" on every tab.
+Still one control, as 2026-09-03 decided; with no history it is the old
+placeholder. It reads the play record, so a station removed from Listen
+Now's shelf can still be the one it offers: that removal hides a tile
+(2026-08-13) and does not rewrite what was last played.
+
+**The bars at the bottom do not sit on artwork.** The mini-player and tab bar
+are glass over whatever scrolls under them, and their labels measured 2.0:1
+and 2.8:1 over bright tiles. The system's soft scroll edge leaves the content
+legible, which is the problem; its hard one fixed the labels and drew a
+hairline across the screen with a flat band under it that cut a caption in
+half wherever it fell. Listen Now, Favorites and Search take
+`bottomBarScrim()` (DesignSystem) instead: the content fades into the page's
+own colour over 36 pt and is gone under the bars. It reads the bars from the
+bottom safe area, so it follows the tab bar when it minimises and draws
+nothing where there is no bar. The same 36 pt is a bottom margin of the
+content, so the end of a list rests above the fade and not under it.
+
+**Search offers genres, not tags.** `GenreCuration` and `GenreNoise`
+(SearchFeatureCore) drop the directory tags that are places, languages or
+"radio", fold duplicates, repair the labels, and show the first sixteen with
+the rest behind More Genres; the tag sent to the directory is unchanged. Chips
+are in a flow layout in one `GlassEffectContainer(spacing: 0)` with the
+travelling selection of 2026-09-06 kept; they are about 36 pt tall on a 44 pt
+pitch with 44 pt targets (`ChipMetrics`, `chipTouchTarget`), their labels take
+the label colour, and More Genres is a flat neutral capsule at the end of the
+run: not glass, because it is an action among choices, and not tinted,
+because in the run a tinted capsule read as a selected genre. Its fill and
+rim are the system's fill and separator colours; 8% of the label colour was
+about 1.1:1 on a black page. Revises 2026-09-06's "these
+chips sit 10 pt apart": 10 within a row, 8 between rows.
+
+**Filters are in the content on iPhone.** The navigation bar's items are off
+screen while the search field is active, and this tab focuses its field as it
+appears, so the toolbar button could not be reached at all. `SearchFilterBar`
+sits at the top of the scrolling content, shows a count and Clear when
+filters are set, and scrolls away with the results. Where it shows, the
+"no matching stations" state does not repeat Clear Filters. An iPad at regular width
+keeps the toolbar button; one or the other is shown, never both.
+
+**A typed search puts the stations called that first.** A name search for
+"jazz" showed two keyword-list stations fourth and fifth, above "Jazz Sakura"
+and "Instrumental Jazz". The directory matches the name field and orders by
+clicks; those stations put a list of genres in their name. `SearchResultRanking`
+(SearchFeatureCore) is a stable partition of one response into three tiers,
+with the directory's order kept inside each: the folded query begins within
+the first 30 scalars of the folded name; it appears only later; it does not
+appear. Two rules were tried and dropped. "A word of the name starts with the
+query" moves nothing, because a keyword list is made of words. Ranking
+word-start matches above mid-word ones sent "Skyrock", the directory's second
+answer to "rock", to the bottom of forty. Text is compared a Unicode scalar at
+a time so a query that stops before a combining mark still matches. Genre
+chips are not ranked. Names are compared folded and never rewritten. Search is
+one request today; if paging is added, rank each page by itself and append.
+Apple TV search and the Siri entity query still show the directory's order
+(2026-12-03 is why the TV does not link this package).
+
+**First run shows all six genres and has one primary action.** Revises
+2026-11-24 (first-run genre chips): the row that scrolled sideways hid two
+chips with no sign they were there. The chips are a grid, three, two or one
+across as the text grows. The screen has its own fixed colours
+(`WelcomePalette`) and takes the dark rendering in both appearances, because
+white type cannot hold 4.5:1 on both variants of the accent. Get Started is
+the only solid white control; the chosen chip is a white ring and a
+checkmark, with only a trace more fill than the others so its label is not
+the weakest on the screen. A chip is sized by its name alone and the label
+is laid over it: with the checkmark in the size, the chosen chip was the
+widest, the grid counts columns from the widest, and choosing "Christmas"
+(preselected from 15 November) took the grid from three across to two.
+The glass is applied by hand (`glassEffect`), not by the `.glass` button
+style: an overlay on a styled button is composited under the style's glass.
+Chip identifiers (`welcomeGenre.<rawValue>`) are unchanged.
+
+**Settings is ordered by how often a listener comes back.** Sound, Playback,
+iCloud, Favorites Backup, Privacy, Feedback & Support, About, Developer. Two
+footers are shorter; the looping footer (2026-08-12) says the same thing, and
+the Spatial Audio footer still says it is a stereo effect and not Dolby Atmos
+(2026-08-14).
+
+**Large text.** At the accessibility sizes Listen Now draws rows, not tiles
+(`ListenNowStationRows`): three and a half stations with their whole names
+where there was one and a half. Recently Played shows its first four there,
+and only the ones that were on it when the screen last settled
+(`PopularStationsFilter.settledEntries`): a column grows by a row for each
+station, and a play from the rows under it would otherwise push the tapped
+row down. Section titles stop growing at the first accessibility size, so
+they stay smaller than the screen's title. The Now Playing track line takes
+a third line there, as the name does. The welcome screen's chips fade out
+before they reach Get Started's own padding.
+
+**The four station-chrome goldens are recorded and committed**, which
+2026-12-21 left for a machine with a simulator. They were recorded on the
+iOS 27.3 simulator with the Xcode 27.3 beta (build 27C5035i) after these
+changes. The AX3 card is
+recorded in a 180 by 380 pt cell with the tile at its top, as a grid lays one
+out: at 280 pt the tile was squeezed, and at `.sizeThatFits` the artwork,
+which takes its height from its width, was not drawn at all. CI stops skipping those tests once
+the files exist.
+
+**Looked at and left.** Secondary text in light mode is 3.0–4.0:1: it is the
+system's secondary label on the system's grouped background, as before, and a
+per-screen override would put the app's greys out of step with the sheets and
+menus the system draws over it. At AX3 a section header is smaller than the
+rows under it, because headers stop growing and content must not. Rows keep
+the bitrate at large text: it is what tells two streams of one station apart.
+The mini-player's height, the selected tab's label and the search placeholder
+are the system's. "Playing" is drawn three ways (bars on a row, a badge on a
+tile, the live meter in the bar), each the mark that fits its container.
+The hero for a favicon-sized logo is still an uneven dark plate after the
+change above, and a tile's caption is the directory's first tag ("1930"
+under Classic Vinyl HD), as it was: each wants its own change. The idle bar's play disc is
+the glyph the Listen Now tab uses, and the two sit side by side when the tab
+bar minimises; the tab's icon was not changed here.
+
+**Looked at and left.** Hiding saved stations from Recently Played on the
+Favorites tab: it is a history, and a history without the stations played
+most answers "what did I just have on?" wrongly. Dropping alternate streams
+from the Popular grid: sharing artwork or a homepage is not being the same
+station. Filling small logos to the tile's edge: that is what made the grid
+look out of focus (2026-09-03). The welcome copy and its preselected genre
+(2026-11-24).
+
+`ListenNowView` crossed `type_body_length` and `file_length` on the way and
+was split along the Recently Played seam (`ListenNowRecentsSection`), and
+`StationArtworkView` along the wash (`ArtworkWash`).
+
 ## 2026-12-22 (AudioStreaming pin adds #174, the RemoteIO start-before-unit race)
 
 **The pin is still a commit.** Upstream `1.5.0` is still `075952b171e9bc1d4943beb386f5a669f8f7ff4a`, the latest tag. `PlaybackEngineAudioStreaming` now declares `revision: "9ee51418e8974da80361fb8db2a26f3eda8e0147"` against `https://github.com/KevinTCoughlin/AudioStreaming`, branch `shoutkit/1.5.0-plus-156-169-170-174`. That commit's parent is the previous pin `89bc248857ddc28fefeef022bf55494743ba062f` (`shoutkit/1.5.0-plus-156-169-170`, 2026-12-14). Switch the declaration back to an upstream `exact:` tag once the open pull requests are in a release.
