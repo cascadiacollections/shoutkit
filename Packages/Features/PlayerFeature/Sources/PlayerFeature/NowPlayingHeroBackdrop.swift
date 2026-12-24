@@ -42,6 +42,9 @@ struct NowPlayingHeroBackdrop: View {
                 backdrop
             }
         }
+        // Above the shader as well as the wash, so the ceiling holds whichever
+        // is drawing.
+        .overlay { stageScrim }
         .accessibilityHidden(true)
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -55,6 +58,33 @@ struct NowPlayingHeroBackdrop: View {
                 bandEnergy = NowPlayingShaderDrive.meanEnergy(bands: levels.bands)
             }
         }
+    }
+
+    /// What makes white controls legible on any artwork.
+    ///
+    /// The wash under this is the artwork's own colours, as light as a white
+    /// logo or a yellow album sleeve. Two layers:
+    ///
+    /// - A **ceiling**, not a dimmer. A mid grey composited with `.darken`
+    ///   keeps the smaller of the two values in each channel, so a backdrop
+    ///   already darker than the grey is untouched and one brighter is brought
+    ///   down to it. White on the ceiling itself is 4.8:1. A flat black overlay
+    ///   strong enough to do that to a white sleeve (about 80%) turned every
+    ///   other station's stage black, which is what the first pass did.
+    /// - A gentle gradient under the title and transport row, where the
+    ///   smallest glyphs are. With it the title sits at 7:1 or better on any
+    ///   artwork.
+    private var stageScrim: some View {
+        ZStack {
+            Color(white: NowPlayingStage.backdropCeiling)
+                .blendMode(.darken)
+            LinearGradient(
+                colors: [.black.opacity(0.08), .black.opacity(0.4)],
+                startPoint: .top,
+                endPoint: .bottom,
+            )
+        }
+        .ignoresSafeArea()
     }
 
     private var shaderEnabled: Bool {

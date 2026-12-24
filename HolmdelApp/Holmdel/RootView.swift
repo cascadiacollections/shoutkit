@@ -59,7 +59,8 @@ struct RootView: View {
             // Always attached: conditionally applying this modifier changes the
             // TabView's structural identity and resets every tab's navigation and
             // scroll state whenever playback starts or stops. At idle the
-            // mini-player renders a "Not Playing" placeholder (Apple Music pattern).
+            // mini-player offers the last station back, or a "Not Playing"
+            // placeholder when there is no history.
             .tabViewBottomAccessory {
                 MiniPlayerView {
                     isShowingNowPlaying = true
@@ -136,6 +137,10 @@ struct RootView: View {
                 NavigationStack {
                     ListenNowView(viewModel: listenNowViewModel)
                         .navigationTitle("Listen Now")
+                        // The title shares the toolbar's row. On its own row
+                        // under a bar that held only the gear, a quarter of
+                        // the screen went by before the first station.
+                        .toolbarTitleDisplayMode(.inlineLarge)
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button("Settings", systemImage: "gearshape") {
@@ -160,6 +165,7 @@ struct RootView: View {
                 NavigationStack {
                     LibraryView()
                         .navigationTitle("Favorites")
+                        .toolbarTitleDisplayMode(.inlineLarge)
                 }
             }
         }

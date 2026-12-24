@@ -19,7 +19,16 @@
     "Cancel Timer" : {
 
     },
+    "Close" : {
+
+    },
     "Connecting" : {
+
+    },
+    "Last played" : {
+
+    },
+    "Last played station" : {
 
     },
     "Live" : {
@@ -44,7 +53,13 @@
     "Pause" : {
 
     },
+    "Paused" : {
+
+    },
     "Play" : {
+
+    },
+    "Play %@" : {
 
     },
     "Remove favorite" : {

@@ -53,13 +53,14 @@ extension NowPlayingView {
                 .frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.glass)
-        // Capsule, not circle: the running timer's label carries a countdown
-        // and has to be allowed to grow.
-        .buttonBorderShape(.capsule)
+        // A circle the size of the heart while idle, so the play capsule
+        // between them is centred on the screen. A capsule once it is running:
+        // the label then carries a countdown and has to be allowed to grow.
+        .buttonBorderShape(sleepTimer.isActive ? .capsule : .circle)
         // Shares the transport row's namespace, declared on `NowPlayingView`.
         // This is the control the whole change is for: with the button's glass
         // registered in the row's container, the duration menu grows out of the
-        // capsule and settles back into it, instead of cross-fading a separate
+        // control and settles back into it, instead of cross-fading a separate
         // panel over the top of it. The ID has to be stable across countdown
         // ticks — it is, because it doesn't depend on `date` or on whether
         // the timer is running.
@@ -109,7 +110,7 @@ extension NowPlayingView {
             .foregroundStyle(.tint)
         } else {
             Image(systemName: "moon.zzz")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.primary)
         }
     }
 }

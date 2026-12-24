@@ -25,6 +25,11 @@ public struct SectionHeaderView: View {
                 Text(title)
                     .font(.shoutKitSectionTitle)
                     .foregroundStyle(.primary)
+                    // Stops growing at the first accessibility size. The
+                    // navigation bar's title stops about there too, and a
+                    // section title that kept going was larger than the
+                    // title of the screen it sits on (43 pt under 37 at AX3).
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
 
                 if let subtitle {
                     Text(subtitle)

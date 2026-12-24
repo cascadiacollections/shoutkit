@@ -105,9 +105,6 @@
     "Nothing is sent automatically. MetricKit diagnostics stay on this device." : {
 
     },
-    "Most stations stream continuously and never end, so this changes nothing for them. A station that broadcasts a fixed-length programme — an hourly newscast, say — stops when it reaches the end; turn this on to have it start over instead." : {
-
-    },
     "Nuke (kean/Nuke), MIT — station logos and Now Playing artwork. Factory (hmlongco/Factory) and AudioStreaming (dimitris-c/AudioStreaming, pinned from KevinTCoughlin/AudioStreaming until the open fixes are tagged), MIT. AudioStreaming's bundled libogg/libvorbis (dimitris-c/AudioXCFrameworks), BSD. Pulse (kean/Pulse), MIT — a debug-only network inspector, not included in Release builds. The full inventory lives in THIRD_PARTY_LICENSES.md in the repository." : {
       "comment" : "A list of the licenses that ship with the app."
     },
@@ -143,6 +140,9 @@
 
     },
     "Open GitHub Issue" : {
+
+    },
+    "Replays a fixed-length programme, such as an hourly newscast, when it ends. Most stations stream continuously and are not affected." : {
 
     },
     "Report a Problem" : {
@@ -203,7 +203,7 @@
     "Spatial Audio" : {
 
     },
-    "Spatial Audio renders the stream through a head-tracked virtual sound stage on AirPods and other supported headphones. It's a stereo effect ShoutKit applies to every station, not Dolby Atmos content from the broadcaster — radio streams carry no object-based audio to spatialize." : {
+    "Spatial Audio puts every station on a head-tracked virtual sound stage on AirPods and other supported headphones. It is a stereo effect, not Dolby Atmos from the broadcaster." : {
 
     },
     "Status" : {

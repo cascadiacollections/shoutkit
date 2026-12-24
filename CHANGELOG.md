@@ -15,6 +15,13 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 ## [Unreleased]
 
 ### Added
+- **A station with no logo gets a tile of its own.** Where every station
+  without artwork showed the same grey placeholder, each now has its initials
+  on a colour and pattern picked from its name, so two of them side by side
+  can be told apart, and the same station looks the same everywhere.
+- **The bar above the tabs offers your last station back.** With nothing
+  playing, it shows the station you last listened to and plays it in one tap,
+  on every tab. It used to say "Not Playing".
 - **A quiet aurora on Now Playing while a station plays.** The hero backdrop
   picks up a slow SwiftUIShaders aurora, nudged by the same live level meter
   already on that screen. Reduce Motion, Low Power Mode, leaving the app,
@@ -90,6 +97,51 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   tinted and clear Home Screens and on the Mac desktop.
 
 ### Changed
+- **More stations on every iPhone screen.** Listen Now's grid is three across
+  where it was two, and its first screen shows nine or ten stations where it
+  showed four. Search results and Favorites are plain rows, nine to a screen
+  where there were seven. A row no longer ends in a play button: the whole
+  row plays, its trailing edge only shows which station is on, and names
+  have the width the button used to take.
+- **Listen Now doesn't show a station twice.** A station on the Recently
+  Played shelf is left out of Popular Stations under it. A station you start
+  from the grid stays where it is until you come back to the screen, so the
+  tile under your finger doesn't change.
+- **Now Playing is readable on any artwork.** The screen is dark in both
+  appearances and keeps the station's colour without letting it wash out the
+  controls: white text and buttons hold their contrast over a white album
+  sleeve as well as a black one. The status (Live, Connecting, Paused) sits
+  over the station's name, a short level meter under it while the station
+  plays, and a saved station shows a red heart on white. The handle at the
+  top of the screen is drawn in white so it can be seen on every backdrop,
+  and tapping it closes the screen. At the largest text sizes the track line
+  has room for the artist.
+- **Search offers genres, not directory tags.** The chips under the search
+  field used to include countries, languages and "Radio". They now show
+  sixteen genres, with the rest behind More Genres, and each is a full-size
+  touch target.
+- **Typing a name finds the station called that.** A search for "jazz" used
+  to put stations that list every genre in their name above stations named
+  for jazz. Stations with the search at the start of their name now come
+  first; the directory's order is kept otherwise. Picking a genre chip is
+  not reordered.
+- **The first screen shows every starting genre.** The six choices are a grid
+  that fits the screen, where two used to sit off the edge of a row that
+  scrolled sideways. The one you picked has a white ring and a checkmark,
+  and Get Started is the only filled button.
+- **Settings starts with sound.** Sound and Playback come first, then iCloud
+  and Favorites Backup, Privacy, Feedback & Support, and About. Two of the
+  explanations under the switches are shorter.
+- **The saved-station heart can be seen on any logo.** On a tile it is a red
+  heart on a small white disc in the corner of the artwork, where a white
+  heart used to vanish on a pale logo. In a list it is a small red heart
+  beside the genre.
+- **Favorites' sections are titled the way Listen Now's are**, and the list
+  starts closer under the title. Search results and Listen Now's large-text
+  rows line up with the headings above them.
+- **Large text gets a list.** At the accessibility text sizes Listen Now
+  shows stations as rows with their whole names, and section titles stay
+  smaller than the screen's title.
 - **TestFlight builds now include What to Test notes.** Xcode Cloud reads
   `TestFlight/WhatToTest.en-US.txt`, and a manual GitHub Actions upload sets
   the same notes through App Store Connect after the IPA is accepted.
@@ -129,6 +181,22 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **Search filters can be reached on iPhone.** The Filters button sat in a
+  toolbar that is off screen while the search field is active, which on
+  iPhone is whenever the Search tab is open. It is now at the top of the
+  results, and shows how many filters are set and a way to clear them.
+- **The tab bar and the bar above it stay readable while you scroll.** Their
+  labels could sit directly over a bright station logo. The stations now fade
+  out under both bars.
+- **VoiceOver says which station is on.** The current station's row is read
+  as selected in Favorites, Search and Listen Now's large-text list.
+- **A search result you tap shows that it is playing.** The station started,
+  but its row in the results went on looking like the others. The playing
+  result now has its name in the accent colour and bars at its trailing
+  edge, as rows in Favorites do.
+- **VoiceOver outlines the station it is reading.** A tile with a small logo,
+  or with no logo, reported a frame up to twice its width, which covered the
+  tiles beside it.
 - **Play Last on Apple Watch counts a station once.** When the watch had no recent
   stations of its own and played the one synced from the phone, that play was counted
   twice, which pushed the station up the most-played order on every device.

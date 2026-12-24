@@ -20,23 +20,28 @@ public struct SettingsView: View {
 
     public var body: some View {
         NavigationStack {
+            // Ordered by how often a listener comes back for each: how the audio
+            // sounds and plays, then the library (sync and backup side by side),
+            // then what leaves the device, then help, then reference. Sound used to
+            // sit fourth, under three sections most people set once or never.
             Form {
-                playbackSection
-                privacySection
-                ICloudSyncSection()
                 if let playbackController,
                    playbackController.supportsEqualizer || playbackController.supportsSpatialAudio
                    || playbackController.supportsAudioLevels {
                     soundSection
                 }
+                playbackSection
+                ICloudSyncSection()
+                FavoritesBackupSection()
+                privacySection
+                FeedbackSupportSection(shakeToReport: .shared)
+                aboutSection
                 // Debug and TestFlight builds only: the catalog is all internal
                 // placeholder flags, so App Store users have nothing actionable here.
+                // Last, so a tester's screen starts the way a listener's does.
                 #if DEBUG || TESTFLIGHT
                     featureFlagsSection
                 #endif
-                FavoritesBackupSection()
-                FeedbackSupportSection(shakeToReport: .shared)
-                aboutSection
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -71,9 +76,8 @@ public struct SettingsView: View {
                 Text("Playback")
             } footer: {
                 Text("""
-                Most stations stream continuously and never end, so this changes nothing for \
-                them. A station that broadcasts a fixed-length programme — an hourly newscast, \
-                say — stops when it reaches the end; turn this on to have it start over instead.
+                Replays a fixed-length programme, such as an hourly newscast, when it ends. \
+                Most stations stream continuously and are not affected.
                 """)
             }
         }
@@ -179,11 +183,13 @@ public struct SettingsView: View {
                 Text("Sound")
             } footer: {
                 if playbackController.supportsSpatialAudio {
+                    // Says plainly that this is a virtualization effect and not Atmos
+                    // (DECISIONS.md, 2026-08-14); the wording may get shorter, but that
+                    // distinction has to survive.
                     Text("""
-                    Spatial Audio renders the stream through a head-tracked virtual sound stage on \
-                    AirPods and other supported headphones. It's a stereo effect ShoutKit applies to \
-                    every station, not Dolby Atmos content from the broadcaster — radio streams carry \
-                    no object-based audio to spatialize.
+                    Spatial Audio puts every station on a head-tracked virtual sound stage on \
+                    AirPods and other supported headphones. It is a stereo effect, not Dolby \
+                    Atmos from the broadcaster.
                     """)
                 }
             }

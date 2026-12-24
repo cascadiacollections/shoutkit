@@ -4,12 +4,14 @@ import Persistence
 import Playback
 import PlayerFeatureCore
 import RadioDirectory
+import SwiftData
 import SwiftUI
 
 /// Compact glass now-playing bar designed to sit in the tab bar bottom accessory.
 /// Tapping the bar (outside the controls) expands the full Now Playing screen.
-/// Shows a "Not Playing" placeholder when idle so the accessory can stay attached
-/// (detaching it resets the TabView's structural identity).
+/// The accessory stays attached when nothing is playing (detaching it resets the
+/// TabView's structural identity), and what it shows then is the last station
+/// played, one tap from playing again — see ``resumeBar(playback:station:)``.
 ///
 /// One control, not two. The bar also carried a favorite heart, which put a
 /// 44 pt target for a rarely-urgent action next to the one control people reach
@@ -19,6 +21,27 @@ import SwiftUI
 public struct MiniPlayerView: View {
     @Environment(\.playbackController) private var playback
     @Environment(\.settingsStore) private var settings
+    /// `.inline` when the tab bar has minimised and the bar is squeezed between
+    /// the two tab buttons, about half its usual width.
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The newest play, and only that row: the bar needs one station, not the
+    /// history.
+    @Query(MiniPlayerView.latestRecent) private var latestRecents: [RecentStation]
+
+    /// The most recent play, whether or not the listener has since removed
+    /// that station from Listen Now's shelf. That removal hides a tile on one
+    /// screen and is not "forget I played this" (DECISIONS.md, 2026-08-13):
+    /// the record still feeds Favorites' Recently Played, CarPlay and the
+    /// widget, and this bar says "Last played", which it was.
+    private static var latestRecent: FetchDescriptor<RecentStation> {
+        var descriptor = FetchDescriptor<RecentStation>(
+            sortBy: [SortDescriptor(\.playedAt, order: .reverse)],
+        )
+        descriptor.fetchLimit = 1
+        return descriptor
+    }
 
     private let onExpand: () -> Void
 
@@ -30,6 +53,8 @@ public struct MiniPlayerView: View {
         Group {
             if let playback, let station = playback.currentStation {
                 content(playback: playback, station: station)
+            } else if let playback, let recent = latestRecents.first {
+                resumeBar(playback: playback, station: recent.station)
             } else {
                 idlePlaceholder
             }
@@ -61,6 +86,57 @@ public struct MiniPlayerView: View {
         .accessibilityLabel("Not playing")
     }
 
+    /// Nothing is loaded, but something was played before: offer it back.
+    ///
+    /// This bar is on every tab, so it is the shortest path there is to the
+    /// station a listener came for. It used to read "Not Playing" and do
+    /// nothing, which spent the most reachable strip on the screen on a status
+    /// nobody needed to be told. The whole bar is the button; there is no
+    /// Now Playing to open until a station is loaded.
+    private func resumeBar(playback: PlaybackController, station: Station) -> some View {
+        Button {
+            playback.play(station)
+        } label: {
+            HStack(spacing: ShoutKitSpacing.small) {
+                StationArtworkView(
+                    artworkURL: station.artworkURL,
+                    size: 40,
+                    cornerRadius: ShoutKitRadius.small,
+                    placeholderSeed: station.name,
+                )
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(station.name)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Text(String(localized: "Last played", bundle: .module))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: ShoutKitSpacing.small)
+
+                // A filled disc, not a bare glyph: this is the one-tap way
+                // back to a station, and a 16 pt triangle was the smallest
+                // primary control in the app, smaller than the tab icons
+                // under it. The triangle is cut out of the disc, so it takes
+                // the bar's colour and reads in either appearance.
+                Image(systemName: "play.circle.fill")
+                    .font(.title)
+                    .foregroundStyle(.tint)
+                    .frame(width: 44, height: 44)
+            }
+            .padding(.horizontal, ShoutKitSpacing.small)
+            .padding(.vertical, ShoutKitSpacing.extraSmall)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(String(localized: "Play \(station.name)", bundle: .module))
+        .accessibilityHint(String(localized: "Last played station", bundle: .module))
+    }
+
     @ViewBuilder
     private func content(playback: PlaybackController, station: Station) -> some View {
         let artworkSelection = effectiveArtworkSelection(
@@ -74,7 +150,11 @@ public struct MiniPlayerView: View {
                 fallbackArtworkURL: artworkSelection.fallbackURL,
                 size: 40,
                 cornerRadius: ShoutKitRadius.small,
-                isPlaying: isPlaying(playback),
+                // Only where the level meter is not drawn. Beside the meter
+                // the equalizer on the artwork said "playing" a second time,
+                // 12 pt from the first, and covered the logo to do it.
+                isPlaying: showsLevelMeter(playback) == false && isPlaying(playback),
+                placeholderSeed: station.name,
             )
 
             VStack(alignment: .leading, spacing: 1) {
@@ -115,11 +195,26 @@ public struct MiniPlayerView: View {
         .accessibilityAction(named: "Open Now Playing", onExpand)
     }
 
+    /// Whether the meter is on screen. One answer for the meter and for the
+    /// artwork's playing mark, so exactly one of them says "playing": with
+    /// Reduce Motion on (`LiveAudioLevelsView` draws nothing), the visualizer
+    /// off, or an engine that cannot meter, the artwork's mark comes back.
+    private func showsLevelMeter(_ playback: PlaybackController) -> Bool {
+        placement != .inline
+            && playback.supportsAudioLevels
+            && (settings?.isVisualizerEnabled ?? true)
+            && reduceMotion == false
+    }
+
     /// Five bars folded from the same 24-band stream Now Playing uses, so both
     /// move together (docs/audio-levels-spec.md, "Compact meters").
+    ///
+    /// Left out when the bar is inline: there the meter and the button together
+    /// took more of the row than the station name, which was cut to "KEX…".
+    /// The artwork's own playing indicator still says audio is running.
     @ViewBuilder
     private func levelMeter(_ playback: PlaybackController) -> some View {
-        if playback.supportsAudioLevels, settings?.isVisualizerEnabled ?? true {
+        if showsLevelMeter(playback) {
             LiveAudioLevelsView(
                 isActive: isPlaying(playback),
                 displayBandCount: 5,
