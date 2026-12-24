@@ -50,7 +50,11 @@ only, so `RadioDirectory` gains no dependency. `GenreCuration` stays in
   its label repaired ("1980S" reads "1980s", "Edm" reads "EDM"). One that is
   not gives way to the first genre among the stored tags. Recents and cached
   directory lists kept their tags. Favorites did not, so a favorite saved as
-  "1930" reads "1930" until it is removed and added again.
+  "1930" reads "1930" until it is removed and added again. The own-place
+  exception needs the record's `state`, which a `Station` does not keep, so a
+  cached "California" stays until the list is fetched again. Seen in the
+  simulator over the previous build's cache: Classic Vinyl HD read "Beautiful
+  Music" at once, Radio Paradise read "California" until the refresh.
 
 Display time alone was not enough: a favorite stores no tags, so there would be
 nothing to choose from, and the widget, CarPlay and the lock screen read
