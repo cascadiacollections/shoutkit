@@ -6,7 +6,7 @@ Four rounds over the iPhone screens for the next major release. Each round
 was built, run in the iOS Simulator, screenshotted in light, dark and a large
 text size, and critiqued against the three things a radio listener does:
 resume a usual station in one tap, find a specific station, discover something
-new. Every round after the first was also critiqued by independent reviewers
+new. Every round was also critiqued by independent reviewers
 who did not see the notes, and the code was reviewed twice with each finding
 handed to a second reviewer to refute. The before/after images and the critique history
 are attached to the pull request, not committed. What changed, and which
@@ -70,7 +70,7 @@ turns the row's own card off, and the current station is then marked by its
 tinted name and the indicator alone. Favorites is a grouped list with no
 header on its first section, and its other sections use the header Listen
 Now uses (`SectionHeaderView`), not a form's grey capitals; Search results
-are plain rows, nine to a screen where there were seven cards. A row with no
+are plain rows, eight to a screen where there were seven cards. A row with no
 card is pulled out by its own leading padding (`StationRow.leadingPadding`)
 so its artwork is on the margin the headers and the search field are on, and
 its whole width is the target (`contentShape`): a plain button with a clear
@@ -84,10 +84,12 @@ this, because its query changes when a station is played; a search result
 played and went on being drawn as idle, which mattered once the row's play
 glyph was gone. `state` is now read before the guard
 (`PlaybackPhaseObservationTests` fails with the lines the other way round).
-`Playback` is shared, so this is the one change here that reaches past the
-iPhone: the watch app's rows (`WatchRootView`, `WatchAppDependencies`) and
-CarPlay's list call the same function and now redraw when their station
-starts. No watchOS or tvOS file changed, and tvOS does not call it.
+`Playback` is shared, so this is the one change here that reaches another
+target: the watch app's recent-station rows read the same function while
+they draw (`WatchRootView.symbolName(for:)`) and now depend on `state` too.
+The value returned is unchanged, so the callers that read it once in an
+action (the watch's play-last, the deep link, CarPlay's tap handler) are
+unaffected. No watchOS or tvOS file changed, and tvOS does not call it.
 
 **A station with no artwork gets a tile of its own.** `ArtworkPlaceholder`
 picks one of twelve fixed tones, a corner and four ring radii from the FNV-1a
@@ -123,7 +125,8 @@ a wide wordmark is not shrunk to its height.
 **Now Playing is a dark stage in both appearances.** The sheet sets
 `colorScheme` to dark and tints white (revising 2026-07-06, where the
 controls took the artwork's accent: that accent comes from the same palette
-as the wash behind them, and now only colours the two confirmation glows),
+as the wash behind them, and now only colours the confirmation glow and
+sparkle on the heart and on the sleep timer),
 and the backdrop is held under a
 brightness ceiling (`NowPlayingStage.backdropCeiling`, a darken blend, plus a
 gradient towards the controls) rather than dimmed by a flat amount, so a
@@ -245,7 +248,8 @@ before they reach Get Started's own padding.
 
 **The four station-chrome goldens are recorded and committed**, which
 2026-12-21 left for a machine with a simulator. They were recorded on the
-iOS 27.3 simulator with Xcode 27.3 after these changes. The AX3 card is
+iOS 27.3 simulator with the Xcode 27.3 beta (build 27C5035i) after these
+changes. The AX3 card is
 recorded in a 180 by 380 pt cell with the tile at its top, as a grid lays one
 out: at 280 pt the tile was squeezed, and at `.sizeThatFits` the artwork,
 which takes its height from its width, was not drawn at all. CI stops skipping those tests once

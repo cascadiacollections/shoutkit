@@ -18,7 +18,7 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 - **The bar above the tabs offers your last station back.** With nothing
   playing, it shows the station you last listened to and plays it in one tap,
   on every tab. It used to say "Not Playing" and do nothing, and still says
-  that until a first station has been played.
+  that when there is no play history.
 - **A quiet aurora on Now Playing while a station plays.** The hero backdrop
   picks up a slow SwiftUIShaders aurora, nudged by the same live level meter
   already on that screen. Reduce Motion, Low Power Mode, leaving the app,
@@ -95,17 +95,17 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 
 ### Changed
 - **Stations with no logo are easier to tell apart.** Their initials now sit
-  on one of twelve colours chosen so the letters stay readable, with a
-  pattern of rings picked from the station's name, so two stations that
-  share a colour still look different.
+  on one of twelve colours chosen so the letters stay readable. On a tile in
+  the grid or on the shelf there is also a pattern of rings picked from the
+  station's name, so two stations that share a colour still look different.
 - **More stations on every iPhone screen.** Listen Now's grid is three across
   where it was two, and its first screen shows nine or ten stations where it
   showed four. Search results are plain rows, eight to a screen where there
-  were seven cards, and Favorites shows eight stations where it showed five.
+  were seven cards, and Favorites shows eight rows where it showed five.
   A row no longer ends in a play button: the whole
   row plays, its trailing edge only shows which station is on, and names
   have the width the button used to take.
-- **Listen Now doesn't show a station twice.** A station on the Recently
+- **Listen Now's grid leaves out what the shelf already shows.** A station on the Recently
   Played shelf is left out of Popular Stations under it. A station you start
   from the grid stays where it is until you come back to the screen, so the
   tile under your finger doesn't change.
