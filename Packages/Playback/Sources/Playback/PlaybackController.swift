@@ -377,6 +377,10 @@ public final class PlaybackController {
     /// - Parameter station: The station whose row is being rendered.
     /// - Returns: That station's phase relative to current playback.
     public func phase(for station: Station) -> StationPlaybackPhase {
+        // Read before the guard: `activeStation` is not observed, so a row
+        // that returned there had no dependency and was never redrawn when
+        // its own station started (PlaybackPhaseObservationTests).
+        let state = state
         guard activeStation?.id == station.id else { return .idle }
 
         switch state {
