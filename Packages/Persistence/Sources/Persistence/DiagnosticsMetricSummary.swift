@@ -370,7 +370,9 @@ enum DiagnosticsMetricSummaryExtractor {
         #if canImport(Darwin)
             guard CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
         #else
-            if value is Bool { return nil }
+            if value is Bool {
+                return nil
+            }
         #endif
         return number
     }

@@ -23,7 +23,9 @@ private actor FakeDiscoveryCache: DirectoryDiscoveryCaching {
     }
 
     func waitUntilSnapshotRequested() async {
-        if snapshotCallCount > 0 { return }
+        if snapshotCallCount > 0 {
+            return
+        }
         await withCheckedContinuation { snapshotEntered = $0 }
     }
 

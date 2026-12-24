@@ -137,7 +137,7 @@ struct PlaybackPlaylistTests {
             directory: BundledRadioDirectory(stations: [playlistStation()]),
             output: output,
             nowPlayingCenter: NowPlayingPresenterSpy(),
-            stallTimeout: .milliseconds(20),
+            stallTimeout: .milliseconds(250),
             playlistResolver: PlaylistResolver(source: source),
         )
 
@@ -146,8 +146,7 @@ struct PlaybackPlaylistTests {
         output.emit(.buffering)
         await waitForStart(output, count: 2)
         // The second entry is still buffering. Leaving it that way lets the
-        // 20 ms stall timeout fall through to the third URL before the
-        // assertion runs.
+        // stall timeout fall through to the third URL before the assertion runs.
         output.emit(.playing)
         #expect(output.startedURLs.map(\.absoluteString) == [first, second])
         #expect(controller.reconnectAttempts == 0)
