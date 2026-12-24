@@ -49,6 +49,22 @@ struct TopTracksAggregatorTests {
         #expect(top.first?.playCount == 2)
     }
 
+    @Test func `a separator in metadata does not merge different title and artist pairs`() {
+        let now = Date()
+        let tracks = [
+            track(title: "Médley\u{1F}Reprise", artist: "Band", heardAt: now),
+            track(title: "Médley", artist: "Reprise\u{1F}Band", heardAt: now.addingTimeInterval(-1)),
+            track(title: "ME\u{0301}DLEY\u{1F}REPRISE", artist: "band", heardAt: now.addingTimeInterval(-2)),
+        ]
+
+        let top = TopTracksAggregator.aggregate(tracks, timeframe: .allTime, now: now)
+
+        #expect(top.map(\.title) == ["Médley\u{1F}Reprise", "Médley"])
+        #expect(top.map(\.artist) == ["Band", "Reprise\u{1F}Band"])
+        #expect(top.map(\.playCount) == [2, 1])
+        #expect(Set(top.map(\.id)).count == 2)
+    }
+
     @Test func `tracks missing title or artist are excluded`() {
         let now = Date()
         let tracks = [
