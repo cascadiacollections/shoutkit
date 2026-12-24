@@ -28,6 +28,7 @@ struct NowPlayingHeroBackdrop: View {
         let backdrop = AmbientArtworkBackdrop(
             artworkURL: artworkURL,
             fallbackArtworkURL: fallbackArtworkURL,
+            brightnessCeiling: NowPlayingStage.washCeiling,
         )
         Group {
             if shaderEnabled {
@@ -63,14 +64,22 @@ struct NowPlayingHeroBackdrop: View {
     /// What makes white controls legible on any artwork.
     ///
     /// The wash under this is the artwork's own colours, as light as a white
-    /// logo or a yellow album sleeve. Two layers:
+    /// logo or a yellow album sleeve. It is held under a ceiling of its own
+    /// that keeps its hue (`NowPlayingStage.washCeiling`), and that is what
+    /// decides the stage's colour. These two layers are over everything:
     ///
     /// - A **ceiling**, not a dimmer. A mid grey composited with `.darken`
     ///   keeps the smaller of the two values in each channel, so a backdrop
     ///   already darker than the grey is untouched and one brighter is brought
-    ///   down to it. White on the ceiling itself is 4.8:1. A flat black overlay
-    ///   strong enough to do that to a white sleeve (about 80%) turned every
-    ///   other station's stage black, which is what the first pass did.
+    ///   down to it. White on the ceiling itself is 4.8:1. This is the
+    ///   guarantee, and it is the only step that sees the material and the
+    ///   aurora's light: a shader round the backdrop is run on the layers
+    ///   under and over the material one at a time, never on what the
+    ///   material makes of them. It works a channel at a time, which bends
+    ///   a hue, so the wash's own ceiling is set to leave it nothing to do
+    ///   except where the aurora is brightest. A flat black overlay strong
+    ///   enough to do this to a white sleeve (about 80%) turned every other
+    ///   station's stage black, which is what the first pass did.
     /// - A gentle gradient under the title and transport row, where the
     ///   smallest glyphs are. With it the title sits at 7:1 or better on any
     ///   artwork.
