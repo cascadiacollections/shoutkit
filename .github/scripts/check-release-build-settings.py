@@ -198,14 +198,27 @@ def _parse_key(left: str) -> tuple[str, tuple[tuple[str, str], ...]] | None:
     rest = text[name_end:].strip()
     if not rest:
         return name, ()
-    if not rest.startswith("[") or not rest.endswith("]"):
-        return None
     conditions: list[tuple[str, str]] = []
-    for raw in rest[1:-1].split("]["):
-        if "=" not in raw:
-            continue
-        key, value = raw.split("=", 1)
-        conditions.append((key.strip(), value.strip()))
+    cursor = 0
+    while cursor < len(rest):
+        while cursor < len(rest) and rest[cursor].isspace():
+            cursor += 1
+        if cursor >= len(rest):
+            break
+        if rest[cursor] != "[":
+            return None
+        close = rest.find("]", cursor + 1)
+        if close < 0:
+            return None
+        group = rest[cursor + 1 : close]
+        if "[" in group:
+            return None
+        for raw in group.split(","):
+            if "=" not in raw:
+                continue
+            key, value = raw.split("=", 1)
+            conditions.append((key.strip(), value.strip()))
+        cursor = close + 1
     return name, tuple(conditions)
 
 
@@ -884,6 +897,36 @@ def _test_synthetic_cases(check: _Check) -> None:
             "a line conditioned on both Debug and Release fails",
             "// empty\n",
             {"Shipping.xcconfig": "ENABLE_TESTABILITY[config=Debug][config=Release] = YES\n"},
+            {TESTABILITY},
+        ),
+        (
+            "comma-separated conditions with Release in Debug.xcconfig fail",
+            "// empty\n",
+            {"Debug.xcconfig": "ENABLE_TESTABILITY[sdk=iphoneos*, config=Release] = YES\n"},
+            {TESTABILITY},
+        ),
+        (
+            "space-separated bracket conditions with Release in Debug.xcconfig fail",
+            "// empty\n",
+            {"Debug.xcconfig": "STRIP_INSTALLED_PRODUCT[sdk=iphoneos*] [config=Release] = NO\n"},
+            {STRIP},
+        ),
+        (
+            "comma-separated conditions with Debug in Release.xcconfig are allowed",
+            "// empty\n",
+            {"Release.xcconfig": "ENABLE_TESTABILITY[sdk=iphoneos*, config=Debug] = YES\n"},
+            set(),
+        ),
+        (
+            "comma-separated conditions with Debug and SDK in Shipping.xcconfig are allowed",
+            "// empty\n",
+            {"Shipping.xcconfig": "ENABLE_TESTABILITY[config=Debug, sdk=iphoneos*] = YES\n"},
+            set(),
+        ),
+        (
+            "comma-separated Debug and Release conditions in Shipping.xcconfig fail",
+            "// empty\n",
+            {"Shipping.xcconfig": "ENABLE_TESTABILITY[config=Debug, config=Release] = YES\n"},
             {TESTABILITY},
         ),
         (

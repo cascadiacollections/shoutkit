@@ -68,6 +68,8 @@ jobs:
       # manifests and must not reach a library target or the app project.
       - name: Check test-only packages stay on test targets
         run: python3 .github/scripts/check-test-only-dependencies.py
+      - name: Self-test the test-only dependency check
+        run: python3 .github/scripts/check-test-only-dependencies.py --self-test
 
   # Every file has a license per REUSE.toml, which mirrors the README's
   # Licensing table. Linux, a few seconds, pinned version so a new reuse
