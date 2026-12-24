@@ -11,6 +11,11 @@ struct StationNameFormatterTests {
         #expect(StationNameFormatter.normalize("Radio X (128k)") == "Radio X")
     }
 
+    @Test func `inline clutter does not join surrounding words`() {
+        #expect(StationNameFormatter.normalize("Jazz[HD]Radio") == "Jazz Radio")
+        #expect(StationNameFormatter.normalize("Radio(128k)Live") == "Radio Live")
+    }
+
     @Test func `mismatched bracket pairs are left alone`() {
         #expect(StationNameFormatter.normalize("Radio (Foo]") == "Radio (Foo]")
     }
