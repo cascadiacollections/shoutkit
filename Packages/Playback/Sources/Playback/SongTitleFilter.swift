@@ -7,10 +7,13 @@ import Foundation
 /// of junk: a bare URL, the station's own name, promotional copy, or a single
 /// unadorned ID token.
 public enum SongTitleFilter {
-    /// Substrings seen in broadcaster promo copy that leaks into `StreamTitle`
-    /// between songs. Lowercased, checked as substring containment.
+    /// Phrases seen in broadcaster promo copy that leaks into `StreamTitle`
+    /// between songs. Lowercased, and matched as whole words: as bare
+    /// substrings "on air" rejected every track by Don Airey, and "like us"
+    /// rejected Kendrick Lamar's "Not Like Us", so the Facebook plug is
+    /// spelled out as "like us on".
     private static let promoPhrases: Set<String> = [
-        "now playing", "listen live", "on air", "follow us", "like us",
+        "now playing", "listen live", "on air", "follow us", "like us on",
         "text the word", "text to win", "call now", "visit us", "check us out",
         "download our app", "commercial break", "stay tuned", "coming up next",
         "back after this", "brought to you by",
@@ -73,7 +76,27 @@ public enum SongTitleFilter {
 
     private static func containsPromoPhrasing(_ text: String) -> Bool {
         let lowercased = text.lowercased()
-        return promoPhrases.contains { lowercased.contains($0) }
+        return promoPhrases.contains { containsWords(lowercased, $0) }
+    }
+
+    /// Whether `phrase` occurs in `text` with no letter or digit directly
+    /// before or after it.
+    private static func containsWords(_ text: String, _ phrase: String) -> Bool {
+        var searchStart = text.startIndex
+        while let match = text.range(of: phrase, range: searchStart ..< text.endIndex) {
+            let startsWord = match.lowerBound == text.startIndex
+                || isWordCharacter(text[text.index(before: match.lowerBound)]) == false
+            let endsWord = match.upperBound == text.endIndex || isWordCharacter(text[match.upperBound]) == false
+            if startsWord, endsWord {
+                return true
+            }
+            searchStart = text.index(after: match.lowerBound)
+        }
+        return false
+    }
+
+    private static func isWordCharacter(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber
     }
 
     /// A single token with no artist is either a real one-word song title or a
