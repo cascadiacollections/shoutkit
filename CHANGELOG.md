@@ -196,6 +196,10 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **Now Playing no longer skips songs that sound like a station plug.**
+  "Not Like Us", "People Like Us" and every track by Don Airey were taken for
+  promotional copy, so the previous song stayed on screen. Plugs are now
+  recognised only as whole words.
 - **Search filters can be reached on iPhone.** The Filters button sat in a
   toolbar that is off screen while the search field is active, which on
   iPhone is whenever the Search tab is open. It is now at the top of the

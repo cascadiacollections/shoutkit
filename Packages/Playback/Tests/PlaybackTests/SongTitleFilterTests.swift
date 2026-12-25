@@ -46,4 +46,27 @@ struct SongTitleFilterTests {
         let info = AudioTrackInfo(title: "Thriller", artist: nil)
         #expect(SongTitleFilter.isLikelySongTitle(info, stationName: "KEXP") == true)
     }
+
+    @Test(arguments: ["Like us on Facebook!", "ON AIR: The Morning Show", "Stay tuned..."])
+    func `promo phrasing next to punctuation is rejected`(title: String) {
+        let info = AudioTrackInfo(title: title, artist: nil)
+        #expect(SongTitleFilter.isLikelySongTitle(info, stationName: "KEXP") == false)
+    }
+
+    /// "on air" inside "Don Airey" and "Bon Air"; "call now" inside "Recall Nowhere".
+    @Test(arguments: [
+        ("Lost in Hollywood", "Don Airey"),
+        ("Bon Air", "Example Band"),
+        ("Recall Nowhere", "Example Band"),
+    ])
+    func `promo phrase inside a longer word passes`(title: String, artist: String) {
+        let info = AudioTrackInfo(title: title, artist: artist)
+        #expect(SongTitleFilter.isLikelySongTitle(info, stationName: "KEXP") == true)
+    }
+
+    @Test(arguments: [("Not Like Us", "Kendrick Lamar"), ("People Like Us", "Kelly Clarkson")])
+    func `real song that resembles a plug passes`(title: String, artist: String) {
+        let info = AudioTrackInfo(title: title, artist: artist)
+        #expect(SongTitleFilter.isLikelySongTitle(info, stationName: "KEXP") == true)
+    }
 }
