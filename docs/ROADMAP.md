@@ -223,15 +223,17 @@ signing secrets in `docs/RELEASING.md` are set.
       Changed 2026-11-20: the `v0.4.0` draft is not published, because the build testers
       have, and the one the store will get, is 0.5.1. The steps are in `docs/RELEASING.md`
       ("First public release") and the listing copy is in `docs/APP_STORE_LISTING.md`.
-      Tagging, publishing and submitting are Kevin's steps. No issue is filed for this.
+      The changelog section, the listing copy and the tester notes were brought up to date on
+      2026-12-25, after the iPhone redesign (#391). Tagging, publishing and submitting are
+      Kevin's steps. No issue is filed for this.
 - [ ] **Rename the App Store Connect record from "Squan" to "ShoutKit".** Kevin's step. The
       home-screen name changed in the tree on 2026-11-20. No issue is filed for this.
 - [ ] Build-number (`CURRENT_PROJECT_VERSION`) handling. It is shared at the project level
       (both configurations read `2`) and is still incremented by hand. TestFlight already
-      has 0.5.1 (31), so the next upload of that version must be higher than 31. #195, #198,
+      has reached at least 0.5.1 (100), so the next upload of that version must be higher. #195, #198,
       and #206 were manual edits, not automation. No issue is filed for this. Uploads now go
       through Xcode Cloud, which numbers archives from its own counter; what is left is
-      confirming that counter is above 31 (`docs/RELEASING.md`, step 4).
+      confirming that counter is above the last upload (`docs/RELEASING.md`, step 4).
 - [x] A CI check that the pushed tag matches `MARKETING_VERSION`. **Done 2026-12-05:**
       `check-marketing-version.sh` fails on a tag mismatch (only `v0.4.0` is exempt) and runs
       on every PR to catch targets that disagree. It had expected exactly twelve entries and
