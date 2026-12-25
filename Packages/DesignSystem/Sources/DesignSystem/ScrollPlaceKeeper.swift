@@ -27,8 +27,22 @@ public extension View {
     /// And never past the end: where the item at the top would leave the
     /// content ending above the bottom of the scroll view, it rests at its
     /// end instead.
-    func keepsScrollPlace<ID: Hashable & Sendable>(by _: ID.Type) -> some View {
-        modifier(ScrollPlaceKeeper<ID>())
+    func keepsScrollPlace(by id: (some Hashable & Sendable).Type) -> some View {
+        keepsScrollPlace(by: id, startingOverOn: false)
+    }
+
+    /// As ``keepsScrollPlace(by:)``, for a scroll view whose whole content is
+    /// replaced: a change of `contents` forgets the place and goes to the top.
+    ///
+    /// Usually a scroll view gets there by itself, because new content is
+    /// shorter than the offset and the offset is clamped. A lazy stack that
+    /// has been through a change of width can go on reporting its old height,
+    /// and the new content is then above the top edge with nothing drawn.
+    func keepsScrollPlace<ID: Hashable & Sendable>(
+        by _: ID.Type,
+        startingOverOn contents: some Equatable,
+    ) -> some View {
+        modifier(ScrollPlaceKeeper<ID, _>(contents: contents))
     }
 
     /// Marks a lazy container's items as the ones ``keepsScrollPlace(by:)``
@@ -71,11 +85,18 @@ private final class ScrollPlace<ID: Hashable & Sendable> {
     var settling: Task<Void, Never>?
     /// The wait for a reading past the end to hold. As short-lived.
     var returning: Task<Void, Never>?
+    /// The wait to let go of the top after starting over, and `nil` once it
+    /// has. Until then the position is its alone. As short-lived.
+    var startingOver: Task<Void, Never>?
 }
 
-private struct ScrollPlaceKeeper<ID: Hashable & Sendable>: ViewModifier {
-    /// Names nothing except for the moment an item is being put back, so the
-    /// scroll view is otherwise the one it would be without this modifier.
+private struct ScrollPlaceKeeper<ID: Hashable & Sendable, Contents: Equatable>: ViewModifier {
+    /// What the scroll view is showing, for telling when it is replaced.
+    let contents: Contents
+
+    /// Names nothing except for the moment an item is being put back or the
+    /// content is replaced, so the scroll view is otherwise the one it would
+    /// be without this modifier.
     @State private var position = ScrollPosition(idType: ID.self)
     @State private var header = ScrollPlaceHeader()
     @State private var place = ScrollPlace<ID>()
@@ -91,6 +112,9 @@ private struct ScrollPlaceKeeper<ID: Hashable & Sendable>: ViewModifier {
                 if isPassed == false, place.isResizing == false {
                     place.item = nil
                 }
+            }
+            .onChange(of: contents) {
+                startOver()
             }
             .onScrollPhaseChange { _, phase in
                 place.isAtRest = phase == .idle
@@ -142,6 +166,31 @@ private struct ScrollPlaceKeeper<ID: Hashable & Sendable>: ViewModifier {
         )
     }
 
+    /// Goes to the top for new content, and lets go of it again.
+    ///
+    /// The waits that end in a scroll are for the content that has gone. A
+    /// `settle()` still waiting is left to finish, because it is what ends
+    /// `isResizing`; with no item to put back, that is all it does.
+    private func startOver() {
+        place.item = nil
+        place.returning?.cancel()
+        place.startingOver?.cancel()
+        position.scrollTo(edge: .top)
+        place.startingOver = Task {
+            await land()
+            guard Task.isCancelled == false else { return }
+            place.startingOver = nil
+            letGo()
+        }
+    }
+
+    /// Names nothing again, unless the content has been replaced meanwhile:
+    /// a wait that began before that must not drop the scroll to the top.
+    private func letGo() {
+        guard place.startingOver == nil else { return }
+        position = ScrollPosition(idType: ID.self)
+    }
+
     /// Puts the remembered item back at the top once the width has stopped
     /// changing, and lets go of it again.
     ///
@@ -159,11 +208,11 @@ private struct ScrollPlaceKeeper<ID: Hashable & Sendable>: ViewModifier {
             // above the bottom of the scroll view, which is not somewhere a
             // scroll view rests: unfolded from the end of Listen Now, seven
             // columns need far less height than three did.
-            if place.isPastEnd, place.isAtRest, Task.isCancelled == false {
+            if place.isPastEnd, place.isAtRest, place.startingOver == nil, Task.isCancelled == false {
                 position.scrollTo(edge: .bottom)
                 await land()
             }
-            position = Self.noItem
+            letGo()
         }
         // A width change that arrived meanwhile has its own wait to finish.
         guard Task.isCancelled == false else { return }
@@ -185,17 +234,12 @@ private struct ScrollPlaceKeeper<ID: Hashable & Sendable>: ViewModifier {
         await land()
         // Let go of the end: held, it is where the next content opens. A
         // new search opened at the end of its results, with none drawn.
-        position = Self.noItem
+        letGo()
     }
 
     /// A beat for a scroll to happen before asking where it went.
     private func land() async {
         try? await Task.sleep(for: scrollPlaceSettleTime / 2)
-    }
-
-    /// A position that names nothing, so the scroll view keeps its offset.
-    private static var noItem: ScrollPosition {
-        ScrollPosition(idType: ID.self)
     }
 }
 

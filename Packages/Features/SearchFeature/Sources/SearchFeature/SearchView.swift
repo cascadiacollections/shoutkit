@@ -53,7 +53,8 @@ public struct SearchView: View {
             .padding(.horizontal, ShoutKitSpacing.medium)
             .padding(.vertical, ShoutKitSpacing.medium)
         }
-        .keepsScrollPlace(by: Station.ID.self)
+        // The genres, the spinner and each set of results open from the top.
+        .keepsScrollPlace(by: Station.ID.self, startingOverOn: viewModel.phase)
         .background(Color.shoutKitBackground)
         // As on Listen Now: keeps the bars' labels off the artwork.
         .bottomBarScrim()

@@ -205,6 +205,10 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   different station when the grid goes from seven columns to three. The
   station at the top of the screen now stays there, and so it does when you
   rotate the phone.
+- **Search no longer goes blank after you unfold an iPhone Duo.**
+  Clearing a search or starting another from the end of the results could
+  show an empty screen until you scrolled. Search now opens from the top
+  whenever its content changes.
 - **A Search country filter finds stations again.** Filtering by country
   returned nothing for the United States, the United Kingdom, the Netherlands
   and many others, because the directory's long country names never matched

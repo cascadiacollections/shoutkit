@@ -1,5 +1,39 @@
 # Decisions
 
+## 2026-12-25 (Search goes to its top whenever what it shows is replaced)
+
+Scrolled to the end of its results on an iPhone Duo, unfolded, and then
+cleared, Search drew nothing: not the genres, and not the next search's
+results, until the listener scrolled. After a posture change the outer
+`LazyVStack` goes on reporting a height near the old results' (the scroll bar
+read "12 pages, 36%" over a genre screen that fits on one), so the old offset
+is still in bounds, nothing clamps it, and the new content is above the top
+edge. It did the same without the place-keeping of 2026-12-24.
+
+**Search now asks for the top instead of relying on the clamp.**
+`keepsScrollPlace(by:startingOverOn:)` takes a value that says what the scroll
+view is showing. When it changes, the keeper forgets its item and scrolls to
+the top edge. Search passes `SearchViewModel.phase`, which changes for every
+replacement: the genres, the spinner, and each set of results. The query was
+not used, because the old results stay on screen until the debounce fires and
+would have jumped under the listener's typing.
+
+**It is the keeper's job because a scroll view takes one `scrollPosition`**,
+and the keeper has it. A `ScrollViewReader` beside it would have been a second
+thing moving the same scroll view, unaware of a restore in progress. The top
+is let go of after 150 ms, as the keeper's other scrolls are, for the reasons
+in the entry below. Until then the keeper's older waits may not release the
+position or scroll to the end, or one begun for the old results could drop
+the scroll to the top.
+
+**Checked** in the iPhone Duo simulator (iOS 27.3), after seeing the blank
+genres and the blank next results on the code before this change (unfolded;
+the fold was only tried with the fix). From the end of the results: unfolded
+and cleared, then a new search; folded and the search closed; unfolded and the
+query added to without clearing it. Each opened from its top. A fold and
+unfold in the middle of the results kept the same row at the top both ways.
+Like the rest of the place-keeping, it has no unit test.
+
 ## 2026-12-24 (iPhone Duo: Now Playing stacks when it has the height, and a grid keeps its place across the fold)
 
 A pass over every screen in the three postures of an iPhone Duo (closed, half
@@ -124,16 +158,6 @@ another tab until the listener scrolled back above the grid.
   down, fold or unfold, and "Listen Now" is back at its large size over the
   rows until the next scroll. It does the same with the place-keeping taken
   out, so it is the navigation bar's and not this change's.
-- *A search made after unfolding at the end of the results can open blank.*
-  Scroll to the end of Search's results, unfold, and clear the field: the
-  genre screen is not drawn, and neither are the next results, until a
-  scroll. Closing the search brought it back on one run and not on another.
-  The lazy stack goes on reporting a height near the results' (2,437 pt for
-  a screen of a few hundred), so the offset is in bounds as far as the
-  scroll view knows and nothing brings it back. Clearing the field does the
-  same with the place-keeping taken out; closing the search was not tried
-  without it. Search going to its top when the query is replaced would fix
-  it, and is its own change.
 - *Grids, lists and the welcome screen span the fold half open.* Keeping
   content out of the 80 pt the division reserves would leave a gutter in a
   grid whose two panes are not the same width (the trailing one is 84 pt
