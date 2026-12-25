@@ -40,6 +40,11 @@ let radioBrowserTarget = FuzzTarget(
         geoFilterProvider: FixedRegion(),
     )
     let filters = StationSearchFilters(bitrateMin: 64, bitrateMax: 32, tag: "rock", countryCode: "us")
+    // The country is the server's to match, on `countrycode`. The names it sends
+    // ("The United States Of America") are not the region's display name.
+    var withoutCountry = filters
+    withoutCountry.countryCode = nil
+    let localFilters = withoutCountry.normalized
     let unresolved = Station(id: "960e57c8-0601-11e8-ae97-52543be04c81", name: "Fuzz", genre: "", listenerCount: 0)
 
     blocking {
@@ -63,8 +68,11 @@ let radioBrowserTarget = FuzzTarget(
             require(stations.count <= 3, "radio-browser: \(stations.count) search results for a limit of 3")
             for station in stations {
                 requireUsable(station, from: "radio-browser search")
-                require(filters.normalized.matches(station), "radio-browser: result does not match its own filter")
+                require(localFilters.matches(station), "radio-browser: result does not match its own filter")
             }
+            // The same response, asked for without a country, is the same list.
+            let anywhere = try? await client.searchStations(matching: "fuzz", limit: 3, filters: localFilters)
+            require(anywhere == stations, "radio-browser: a country filter dropped what the server matched")
         }
         if let stations = try? await client.stations(inGenre: "Jazz", limit: 50) {
             stations.forEach { requireUsable($0, from: "radio-browser genre") }
