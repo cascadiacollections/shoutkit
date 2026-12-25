@@ -196,6 +196,10 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **A Search country filter finds stations again.** Filtering by country
+  returned nothing for the United States, the United Kingdom, the Netherlands
+  and many others, because the directory's long country names never matched
+  the shorter ones the app compared them with.
 - **Search filters can be reached on iPhone.** The Filters button sat in a
   toolbar that is off screen while the search field is active, which on
   iPhone is whenever the Search tab is open. It is now at the top of the
