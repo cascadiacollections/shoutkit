@@ -1,5 +1,188 @@
 # Decisions
 
+## 2026-12-24 (iPhone Duo: Now Playing stacks when it has the height, and a grid keeps its place across the fold)
+
+A pass over every screen in the three postures of an iPhone Duo (closed, half
+open at 130°, open), in the iOS 27.3 simulator. Two things were wrong and are
+changed. The rest is recorded as looked at and left.
+
+**What the Duo gives the app**, measured with a temporary probe that is not
+in the tree. The outer screen is 382 × 644 pt of content with an 84 pt
+trailing safe area for the status column. The inner screen is 867 × 635 pt
+with the same column. Now Playing's sheet is 374 × 636 closed, 459 × 627 half
+open, and 653 × 627 open. The fold is a `ReservedRegion` of kind `.division`
+at x 455.5, 40 pt wide with 20 pt margins, active only while the hinge is
+partly open: not when fully open, and not reported on the outer screen. Half
+open, the system already puts sheets and the mini-player in the leading half,
+and that needed nothing from the app.
+
+**Now Playing goes side by side only when the container is too short for the
+stack** (`NowPlayingLayout.minimumVerticalHeight`, 600 pt). The chooser asked
+whether the container was wider than tall and whether a 260 pt column was
+left (#149). The open Duo's sheet is 653 × 627: 26 pt wider than tall, so it
+went side by side, and drew a 220 pt artwork and its controls as a strip
+across the middle of a sheet that was mostly empty above and below. Side by
+side exists for an iPhone in landscape, where the stack cannot fit; that is
+440 pt of height at most. The stack needs about 370 pt under an artwork of
+two fifths of the height, so it fits whole from about 620 pt. 600 is between
+the two with room on the landscape side, and at 600 to 620 the stack scrolls
+by a few points, which it has always been allowed to do.
+
+**The stack's column stops at 440 pt and is centred**
+(`maximumVerticalColumnWidth`). In the 653 × 627 pt sheet the artwork is
+centred and 251 pt wide (two fifths of the height; the 280 pt cap of
+2026-07-10 is not reached), and the title's leading edge and the play/pause
+capsule ran the full width, so the title began 177 pt to the left of the
+artwork above it. Capped, it begins 95 pt outside. On an iPhone it is 37 pt
+(402 pt wide) to 56 pt (440 pt wide) with a 280 pt artwork, and less on a
+narrower one (31 pt at 390): the cap brings the title in towards the artwork
+and does not put its edge under it. 440 is wider than any iPhone's column in
+portrait (392 pt on the largest), and an iPhone in landscape is side by
+side, so no iPhone changes. The same cap applies in an iPad's page sheet and on the Duo's
+inner screen held upright. Accessibility text sizes are not capped
+(`verticalColumnWidthLimit`): they stack in every container, an iPhone in
+landscape included, and the station name and track line need the width more
+than they need to sit near the artwork. The first version capped them
+too, which review caught.
+
+**A grid comes back to its top item after a size change, not to its offset**
+(`keepsScrollPlace(by:)` and `scrollPlaceTargets()`, DesignSystem). The
+poster grid is seven columns on the inner screen and three on the outer, so
+the same offset is a different station: scrolled so that one row was at the
+top unfolded, closing the phone put the row two before it there, and the
+error grows with the scroll depth. On Listen Now and Search the modifier
+notes the item SwiftUI reports at the top of the scroll view as the listener
+scrolls, and once the scroll view's width has held for 300 ms it scrolls
+that item back to the top and lets go of it. A rotation is the same change
+of width and is handled the same way; so would a resized iPad window be,
+which was not looked at here. At
+the accessibility text sizes Listen Now draws rows in place of tiles
+(`ListenNowStationRows`), and the directory's rows are the targets there;
+the Recently Played rows above them are the same view and are not, because
+two containers reporting would overwrite each other
+(`scrollPlaceTargets(isEnabled:)`).
+
+**It does not leave the scroll view bound to the item.** That is what
+`scrollPosition(_:anchor:)` is for, and it was the first form of this: keep
+what SwiftUI reports in the binding, and SwiftUI holds that item at the top
+through the resize. It held on Listen Now. It went wrong three ways, each
+found in the simulator.
+
+- *In Search, an unfold from the middle of the results went to the top.* The
+  results are a lazy grid, and in the middle of a posture change its height
+  is an estimate: it read 655 pt for 2,644 pt of content, the offset was
+  clamped to fit, and the item was not found again. The same unfold with the
+  modifier taken out lands near the top too, so there was nothing of
+  SwiftUI's to fall back on.
+- *Near the end of a list the item is put at the top even when the content
+  then ends above the bottom of the scroll view.* Listen Now's 24 popular
+  stations are eight rows on the outer screen and four on the inner one, so
+  most of the way down the list an unfold left the last rows 108 pt above
+  where the list ends, over empty space, until the next drag.
+- *Correcting that where it was noticed hung the app.* Scrolling to the
+  bottom edge from the geometry callback, at the end of Search's results,
+  was reported back through the binding as an item; that item at the top
+  was past the end again; and the two went round inside one layout pass.
+  Holding the bottom edge afterwards instead made the next search open at
+  the end of its results, with none of them drawn.
+
+So the binding's setter only notes the item, and notes nothing while the
+width is changing: on an unfold the width goes 382, 466, 382, 867 pt, and
+what is reported in between is where the change threw the scroll view. The
+width is the view's own (`onGeometryChange`). The container width in the
+scroll geometry was tried first and was not reported for every change: one
+unfold gave 466 and 382 pt and never 867, the fold back gave nothing, and
+deep in Search's results the list was then left five rows early. The
+item is put back from a task, after the wait, and only at rest. Where that
+leaves the content ending short it scrolls to the bottom edge instead, and a
+scroll view found resting past its end for 300 ms is brought back the same
+way: at the end of Search's results the restore landed 108 pt past the end a
+moment after it had been checked. The position names nothing again as soon
+as either has landed. "Past the end" is the visible rectangle reaching
+beyond the content plus its bottom inset. The container size
+`ScrollGeometry` reports was not usable for this: it read 0 on the outer
+screen during a posture change and leaves out the top inset. The cost is a
+step that can be seen: for a third of a second after a fold the list is
+wherever the resize left it, and then it moves to the row.
+
+**And only once the grid has reached the top of the scroll view.** The first
+version followed the item always. SwiftUI reports the first item as the top
+one for as long as nothing else is, including while the Recently Played shelf
+or Search's filter control is above it, and a fold from near the top of the
+screen then scrolled those away. The grid reports when its own top edge has
+passed the scroll view's. Until then no item is remembered and nothing is
+put back, so the offset is kept, which is right there. The cost is that the
+first row is not followed until it is behind the navigation bar, which is
+one row of drift at most. The grid says where it is again each time it
+appears and never on the way out: clearing on disappearance was tried, a tab
+switch is a disappearance, and place-keeping was then off after a visit to
+another tab until the listener scrolled back above the grid.
+
+**Left alone, and why.**
+
+- *The large title is drawn over the content after a posture change.* Scrolled
+  down, fold or unfold, and "Listen Now" is back at its large size over the
+  rows until the next scroll. It does the same with the place-keeping taken
+  out, so it is the navigation bar's and not this change's.
+- *A search made after unfolding at the end of the results can open blank.*
+  Scroll to the end of Search's results, unfold, and clear the field: the
+  genre screen is not drawn, and neither are the next results, until a
+  scroll. Closing the search brought it back on one run and not on another.
+  The lazy stack goes on reporting a height near the results' (2,437 pt for
+  a screen of a few hundred), so the offset is in bounds as far as the
+  scroll view knows and nothing brings it back. Clearing the field does the
+  same with the place-keeping taken out; closing the search was not tried
+  without it. Search going to its top when the query is replaced would fix
+  it, and is its own change.
+- *Grids, lists and the welcome screen span the fold half open.* Keeping
+  content out of the 80 pt the division reserves would leave a gutter in a
+  grid whose two panes are not the same width (the trailing one is 84 pt
+  narrower, because of the status column), and the content scrolls, so
+  nothing is ever only under the crease.
+- *Now Playing is not an `ArrangementView`.* iOS 27.1's `ArrangementView`
+  would put the artwork on one pane and the controls on the other when the
+  phone is half open on a table. It is the right API for that, and it is a
+  different presentation from the `.large` sheet this app decided on
+  (2026-07-11), so it wants its own decision rather than arriving in a layout
+  pass. Apple's guidance is to lay out from `ArrangementView` or
+  `ReservedRegion` and not from hinge updates, and nothing here reads the
+  hinge.
+- *Favorites is a full-width list on the inner screen.* It stays a `List`
+  for its edit mode (2026-07-11), and a list is at home at that width.
+- *The mini-player truncates the station name on the outer screen.* Its
+  height is the system's (2026-12-23), the outer screen leaves it about 290 pt
+  beside the tab column, and the whole name is one tap away on Now Playing.
+
+**Checked.** In the iPhone Duo simulator (iOS 27.3). On the code that is
+committed: Listen Now does not move when folded and unfolded from the top of
+the screen; from near the end of the grid an unfold rests where the grid ends,
+and folding again puts the same row under the navigation bar (it had been half
+behind the bar, so within a row). Unfolded with the second row at the top,
+scrolled back up to the shelf and folded, it stays at the shelf. Search, deep
+in the results of "rock" with the keyboard up: closed to open and back returns
+to the same row (and twice more on the same code with logging in it); from the
+end of the results an unfold rests at the end, the app idle, and folding again
+is at the end.
+
+On earlier forms of the modifier only, which differ from this one in where
+the width is read and how the wait is started: the middle of Listen Now's
+grid after a visit to another tab; the offset kept while the grid's header
+is still on screen; the rows at an accessibility text size, both ways, and
+changing the text size back; Search's filter control staying when folded
+from the top after scrolling; a new query after a fold opening from its top.
+Now Playing was checked before the place-keeping was rewritten and has not
+changed since: all three postures and both screens turned a quarter (outer
+landscape is still side by side, inner upright stacks), and the sheet stays
+presented through every posture change.
+
+Rotation: on the outer screen, Listen Now turned to landscape and back
+keeps the row at the top both ways. Not looked at: an iPad window, an iPad
+page sheet.
+`NowPlayingLayoutTests` has the three Duo sheet sizes, the outer screen in
+landscape, the 600 pt boundary, and the column limit with its accessibility
+exemption. The place-keeping has no unit test: it is all SwiftUI scroll
+behaviour, and the simulator is where it was exercised.
+
 ## 2026-12-23 (Now Playing: the ceiling keeps the hue, and a small logo gets a flat plate)
 
 The two Now Playing items the iPhone redesign entry below left as each

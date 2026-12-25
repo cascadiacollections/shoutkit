@@ -20,6 +20,10 @@ struct ListenNowStationRows: View {
     let favoriteGlowStationID: Station.ID?
     let onToggleFavorite: (Station) -> Void
     var removeAction: ((Station) -> StationRowAction)?
+    /// Whether these are the rows the screen keeps its place by when it is
+    /// resized (`keepsScrollPlace(by:)`): the directory's stations, standing
+    /// in for the poster grid. Not the Recently Played rows above them.
+    var keepsScrollPlace = false
 
     @Environment(\.playbackController) private var playback
     @Environment(\.libraryStore) private var library
@@ -56,6 +60,7 @@ struct ListenNowStationRows: View {
                 .prefetchStationArtwork(after: index, in: stations, displayScale: displayScale)
             }
         }
+        .scrollPlaceTargets(isEnabled: keepsScrollPlace)
         // The artwork on the section header's margin; the row's own padding
         // is for a card it does not draw here.
         .padding(.leading, -StationRow.leadingPadding)

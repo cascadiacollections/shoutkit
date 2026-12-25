@@ -53,6 +53,7 @@ public struct SearchView: View {
             .padding(.horizontal, ShoutKitSpacing.medium)
             .padding(.vertical, ShoutKitSpacing.medium)
         }
+        .keepsScrollPlace(by: Station.ID.self)
         .background(Color.shoutKitBackground)
         // As on Listen Now: keeps the bars' labels off the artwork.
         .bottomBarScrim()

@@ -94,6 +94,10 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   tinted and clear Home Screens and on the Mac desktop.
 
 ### Changed
+- **Now Playing fills the inner screen of an iPhone Duo.** Unfolded, the
+  player showed its artwork and controls in a strip across the middle of the
+  sheet. It now stacks them as it does on the outer screen, in a centred
+  column.
 - **Stations with no logo are easier to tell apart.** Their initials now sit
   on one of twelve colours chosen so the letters stay readable. On a tile in
   the grid or on the shelf there is also a pattern of rings picked from the
@@ -196,6 +200,11 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **Folding or unfolding an iPhone Duo keeps your place.** Listen Now and
+  Search results stayed at the same distance down the page, which is a
+  different station when the grid goes from seven columns to three. The
+  station at the top of the screen now stays there, and so it does when you
+  rotate the phone.
 - **A Search country filter finds stations again.** Filtering by country
   returned nothing for the United States, the United Kingdom, the Netherlands
   and many others, because the directory's long country names never matched
