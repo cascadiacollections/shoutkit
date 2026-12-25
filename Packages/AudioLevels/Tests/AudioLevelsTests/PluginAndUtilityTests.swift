@@ -85,10 +85,24 @@ struct PeakHoldTests {
         #expect(hold.peaks == [0.8])
 
         hold.update(with: AudioLevels(bands: [0.1]), at: start + .milliseconds(700))
-        #expect(abs(hold.peaks[0] - (0.8 - PeakHold.fallRate * 0.2)) < 0.0001)
+        #expect(abs(hold.peaks[0] - (0.8 - PeakHold.fallRate * 0.1)) < 0.0001)
 
         hold.update(with: AudioLevels(bands: [0.1]), at: start + .seconds(5))
         #expect(hold.peaks == [0.1])
+    }
+
+    @Test(arguments: [100, 500, 600])
+    func `fall starts at hold expiry regardless of frame timing`(lastHeldFrame: Int) {
+        var hold = PeakHold(bandCount: 1)
+        let start = ContinuousClock.now
+        hold.update(with: AudioLevels(bands: [0.8]), at: start)
+        let quiet = AudioLevels(bands: [0.1])
+
+        hold.update(with: quiet, at: start + .milliseconds(lastHeldFrame))
+        #expect(hold.peaks == [0.8])
+
+        hold.update(with: quiet, at: start + .milliseconds(700))
+        #expect(abs(hold.peaks[0] - (0.8 - PeakHold.fallRate * 0.1)) < 0.0001)
     }
 
     @Test func `a change in band count resets the caps`() {
