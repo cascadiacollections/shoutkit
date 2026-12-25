@@ -8,11 +8,13 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 > **0.1.0 through 0.3.0 were internal milestones, not releases.** None was tagged, and
 > no build from them reached a user. `v0.4.0` was tagged 2026-08-30 and moved to `9c3363e`
 > on 2026-11-07, but its GitHub Release was never published. The first public release is
-> 0.5.1, cut from `[Unreleased]` below (`docs/RELEASING.md`, 2026-11-20). Those milestone sections stay as the
+> 0.5.1, below (`docs/RELEASING.md`, 2026-11-20). Those milestone sections stay as the
 > development record. See `docs/RELEASING.md` for how a release is cut and `DECISIONS.md`
 > (2026-08-13) for why the numbering continues rather than restarting at 1.0.0.
 
 ## [Unreleased]
+
+## [0.5.1] — 2026-12-25
 
 ### Added
 - **The bar above the tabs offers your last station back.** With nothing
@@ -385,6 +387,10 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 ### Removed
 - **Station prewarming** (`prewarmStations`, internal-only, never enabled). Measured on
   2026-11-14, it made no difference to how fast a station starts.
+
+### Not yet enabled
+- **CarPlay** is built, as a list of favorites and recents, and cannot be opened. Apple has
+  not granted this team the CarPlay audio entitlement it needs.
 
 ## [0.4.0] — 2026-11-01
 

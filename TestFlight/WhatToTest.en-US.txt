@@ -1,20 +1,24 @@
 ShoutKit 0.5.1
 
-Please try these and report anything that feels wrong.
+The iPhone screens have been redesigned. Please try these and report anything that feels wrong. Shake the device, or use Settings → Feedback & Support, to send a report.
 
-New
-- Shake the iPhone, iPad, or Mac to open a problem report. Settings → Feedback & Support has the same report.
-- Stations whose address is a playlist (.pls, .m3u, .xspf, .asx) now play, and try the next server if the first one fails.
-- Favorites → + to add a station by stream or playlist URL.
-- Favorites, recents, and listening history sync through iCloud. Settings shows whether sync is working.
-- First launch offers a starting genre. Christmas is selected from November 15 through December 31.
-- Now Playing and the mini player show a live level meter. The Quick Play widget shows what's playing.
-- Apple TV has Search and Favorites. Hold Select on a station to favorite it.
+New look
+- Listen Now shows three stations across. Stations on the Recently Played shelf are left out of the grid under it.
+- The bar above the tabs offers your last station when nothing is playing. One tap plays it.
+- Now Playing is dark and takes its color from the artwork. Text and buttons should be readable on every station. Tell us which station if they are not.
+- Rows in Search and Favorites have no play button. Tap anywhere on the row.
+- Stations with no logo get their own color and initials.
+
+Search
+- Typing a station's name should put that station near the top.
+- Filters are at the top of the results. Filtering by country should find stations again.
 
 Please also check
-- Stations start faster than the last beta.
-- Listen Now starts with stations popular in your region. The region comes from the device setting, not location.
-- After you were offline, Listen Now, genres, and Search should load again when you return.
-- The Home Screen name is ShoutKit. Favorites and settings carry over from Holmdel builds.
+- Large text sizes, VoiceOver, light and dark.
+- iPad windows, rotation, and folding or unfolding an iPhone Duo. You should keep your place in the list.
+- Favorites → + adds a station by stream or playlist address.
+- Favorites, recents, and listening history sync through iCloud. Settings shows whether sync is working.
+- Locking the phone while a station plays, then coming back later. ShoutKit should still be playing.
+- The Quick Play widget shows what's playing, and Play Last works on Apple Watch.
 
 Thank you for testing.

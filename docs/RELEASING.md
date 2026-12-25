@@ -15,21 +15,22 @@ who have the app.
 
 In order, once the branch that carries this section is merged:
 
-1. **Cut the changelog.** Rename `[Unreleased]` to `[0.5.1] — <date>` and add an empty
-   `[Unreleased]` above it. Fold in the `[0.4.0]` section's "Not yet enabled" notes if they
-   still apply (CarPlay is the only one left).
-2. **Tag `v0.5.1` on that commit and push the tag.** `release.yml` drafts the GitHub Release
+1. ~~**Cut the changelog.**~~ Done 2026-12-25, with the CarPlay note folded in. If the tag
+   goes on a later day, change the date in the heading. Anything user-facing that merges
+   before the tag belongs in `[0.5.1]`, not `[Unreleased]`.
+2. **Tag `v0.5.1` on the commit you will submit and push the tag.** `release.yml` drafts the GitHub Release
    from the changelog section. If the commit message ends in `[skip ci]`, run the workflow by
    hand with the tag as input.
 3. **Delete the "Holmdel 0.4.0" draft release.** Leave the `v0.4.0` tag where it is.
-4. **Archive 0.5.1 with a build number above 31** (see "Version and tag" below), with
+4. **Archive 0.5.1 with a build number above every one already uploaded** (at least 100, the
+   highest `DECISIONS.md` mentions; see "Version and tag" below), with
    `GIT_COMMIT_SHA` set, and upload it. The Xcode Cloud workflow on `main` does this for a
    push that changes the app, which merging the ShoutKit rename is. Since 2026-12-05 its
    post-clone hook stamps `GIT_COMMIT_SHA`. Xcode Cloud numbers its archives from its own
    counter rather than the committed `CURRENT_PROJECT_VERSION`, so check in its workflow
-   settings that the next build number is above 31 before the first upload of 0.5.1.
+   settings that the next build number is above that.
    To archive from GitHub Actions instead, run **TestFlight** on `main` with `build_number`
-   above 31 and **upload** checked (see "TestFlight uploads (GitHub Actions)" below).
+   above that and **upload** checked (see "TestFlight uploads (GitHub Actions)" below).
    That number has to be higher than both TestFlight and the Xcode Cloud counter, or
    App Store Connect rejects it as a duplicate. Confirm Settings → About on the uploaded
    build reads `0.5.1 (N) · <sha>`.

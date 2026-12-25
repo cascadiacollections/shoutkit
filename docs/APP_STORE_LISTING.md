@@ -1,7 +1,8 @@
 # App Store listing draft
 
-Drafted 2026-11-20 for the first public release (0.5.1), and rechecked against `main` on
-2026-12-05, when the description and What's New gained iCloud sync and the first-run genre.
+Drafted 2026-11-20 for the first public release (0.5.1), and rechecked against `main`
+(`17c910f`) on 2026-12-25, after the iPhone redesign (#391). Apple's field rules were
+rechecked the same day.
 Nothing here has been entered in App Store Connect. Recheck the feature list if the build you
 submit differs. The steps around it are in
 [`RELEASING.md`](RELEASING.md).
@@ -13,13 +14,20 @@ submit differs. The steps around it are in
 | Name | 30 | `ShoutKit` (fall back to `ShoutKit Radio` if the plain name is taken) |
 | Subtitle | 30 | `Free radio. No account, no ads` |
 | Promotional text | 170 | `Free, open-source internet radio. Tens of thousands of stations from the community Radio-Browser directory, with no ads, no account and no tracking.` |
-| Keywords | 100 | `radio,internet radio,fm,stations,stream,music,news,jazz,kexp,open source,shoutcast,icecast,live` |
+| Keywords | 100 | `radio,internet radio,fm,am,stations,stream,music,news,talk,jazz,rock,live,widget,sleep timer` |
 | Primary category | | Music |
 | Secondary category | | News, or none |
 | Price | | Free, no in-app purchases |
+| Copyright | | Required. The year and the owner's legal name, without the © sign |
 
 Check the name is free in App Store Connect before anything else: the listing, the screenshots
 and the site all depend on it.
+
+The keywords no longer include `kexp`, `shoutcast` or `icecast`. Apple's
+[field rules](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/)
+say names of other apps or companies aren't allowed there, and
+[guideline 2.3.7](https://developer.apple.com/app-store/review/guidelines/) says the same of
+trademarked terms.
 
 **Description**
 
@@ -31,9 +39,11 @@ FIND SOMETHING TO LISTEN TO
 • Listen Now starts with the most-played stations in your region
 • Search by name, or narrow by genre, country and bitrate
 • Browse by genre
+• Add any station by its stream or playlist address
+• One tap brings back the last station you played
 
 LISTEN YOUR WAY
-• Live track titles and album art for the song on air
+• Live track titles and album art for the song on air, on a player that takes its color from the artwork
 • Lock Screen and Control Center controls, and playback in the background
 • Favorites, recently played stations and the tracks you heard, synced through your own iCloud
 • Sleep timer, equalizer presets and a live level meter
@@ -58,14 +68,21 @@ Stations are provided by their broadcasters. ShoutKit doesn't host or control th
 
 Left out on purpose: CarPlay (not reachable without the entitlement), Apple TV and Mac
 (not part of this submission), and Handoff and the "View in Apple Music" link (true, but not
-worth a line). Adding a station by its stream URL (#310) is not listed either: add a line under
-LISTEN YOUR WAY ("• Add any station by its stream address") only if the build you submit
-contains it.
+worth a line).
 
 **What's New (0.5.1)**
 
+App Store Connect doesn't offer this field for an app's first version (same field rules), so
+there is nowhere to enter it if 0.5.1 is the first. It is kept for the GitHub Release or an
+announcement.
+
 ```text
-The first App Store release. Since the beta:
+The first App Store release. Since the first beta:
+• Redesigned iPhone screens that show more stations at once
+• A Now Playing screen that stays readable over any artwork
+• One tap brings back the last station you played
+• Search puts the station you named first, and its filters are easy to reach
+• Add a station by its stream or playlist address
 • Stations start playing in about half the time
 • A live level meter on Now Playing and the mini player
 • The Quick Play widget shows what's playing
@@ -83,6 +100,9 @@ The first App Store release. Since the beta:
 | Support URL | `https://github.com/cascadiacollections/shoutkit/issues` |
 | Marketing URL | `https://cascadiacollections.github.io/shoutkit/` |
 | Privacy Policy URL | `https://cascadiacollections.github.io/shoutkit/privacy/` |
+
+Apple says the Support URL must lead to actual contact information, such as an email address.
+The issues page shows none, so add a contact there or point the field at a page that has one.
 
 ## App privacy questionnaire
 
@@ -116,14 +136,19 @@ Tracking: **No**.
 
 ## Age rating
 
-A suggestion, not a ruling: answer "None" to every content question except these two, and
-expect a rating around 12+.
+A suggestion, not a ruling: answer "None" to every content question except these three, and
+expect **13+**. Apple's
+[current ratings](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/)
+are 4+, 9+, 13+, 16+ and 18+, so the 12+ this draft used to predict no longer exists.
 
-- Mature or suggestive themes: Infrequent/Mild. Stations are live, third-party broadcasts and
+- Mature or suggestive themes: Infrequent. Stations are live, third-party broadcasts and
   some play music with explicit lyrics.
-- Profanity or crude humor: Infrequent/Mild, for the same reason.
+- Profanity or crude humor: Infrequent, for the same reason.
+- Alcohol, tobacco, or drug use or references: Infrequent, for the same reason. This is the
+  answer that makes it 13+; the other two alone give 9+.
 
 Unrestricted web access: No. The app plays audio streams and has no browser.
+User-generated content, messaging and advertising: No. The app has none of its own.
 
 ## App Review notes
 
@@ -141,7 +166,20 @@ The Apple Watch app is included. Motion access is requested only if the user tur
 
 ## Screenshots
 
-None are in the repo. Take them from the build you submit, so they show the ShoutKit name:
-Listen Now, Now Playing with the level meter and album art, Search with filters open,
-Favorites, and the Quick Play widget. Check App Store Connect for the iPhone and iPad sizes
-it currently requires. Don't show CarPlay.
+None at store size are in the repo; the ones in `site/assets/screens` are for the website.
+Take them from the build you submit, so they show the redesign: Listen Now with the Recently
+Played shelf, Now Playing with the level meter and album art, Search results with filters set,
+Favorites, and the Quick Play widget. Don't show CarPlay.
+
+Sizes in portrait pixels, from Apple's
+[specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
+on 2026-12-25. Images can't have transparency.
+
+| Device | Needed because | Size |
+|---|---|---|
+| iPhone | The app runs on iPhone | 1206 × 2622 or 1179 × 2556 |
+| iPad 13-inch | The app runs on iPad | 2064 × 2752 or 2048 × 2732 |
+| Apple Watch | The watch app is embedded | One size throughout, such as 416 × 496 (Series 10 to 12) or 422 × 514 (Ultra 3 and 4) |
+
+If this submission also offers the Mac app, it needs Mac screenshots too (2880 × 1800, for
+example), and the description would need a Mac line.
