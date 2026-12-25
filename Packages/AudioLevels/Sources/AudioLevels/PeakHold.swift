@@ -25,7 +25,7 @@ public struct PeakHold: Sendable, Equatable {
             self = PeakHold(bandCount: levels.bands.count)
         }
         let effectiveNow = lastUpdate.map { max($0, now) } ?? now
-        let elapsed = lastUpdate.map { Self.seconds(effectiveNow - $0) } ?? 0
+        let previousUpdate = lastUpdate ?? effectiveNow
         lastUpdate = effectiveNow
         for (band, rawLevel) in levels.bands.enumerated() {
             let level = rawLevel.isFinite ? min(1, max(0, rawLevel)) : 0
@@ -34,10 +34,15 @@ public struct PeakHold: Sendable, Equatable {
                 heldSince[band] = effectiveNow
                 continue
             }
-            if let since = heldSince[band], effectiveNow - since < Self.holdDuration {
-                continue
+            var decayStart = previousUpdate
+            if let since = heldSince[band] {
+                let expiry = since + Self.holdDuration
+                guard effectiveNow >= expiry else { continue }
+                // Only the portion of this interval after the hold can decay.
+                decayStart = max(previousUpdate, expiry)
+                heldSince[band] = nil
             }
-            heldSince[band] = nil
+            let elapsed = Self.seconds(effectiveNow - decayStart)
             peaks[band] = max(level, peaks[band] - Self.fallRate * elapsed)
         }
     }
