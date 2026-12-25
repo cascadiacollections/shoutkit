@@ -34,7 +34,15 @@ extension NowPlayingView {
             routePicker.padding(.bottom, ShoutKitSpacing.large)
         }
         .padding(.horizontal, ShoutKitSpacing.large)
-        .frame(minHeight: size.height)
+        // In a sheet wider than a phone the column stops growing and is
+        // centred, so the title starts nearer the artwork's edge than the
+        // edge of the sheet. Further out than on a phone, still.
+        .frame(maxWidth: verticalColumnLimit.map { $0 + ShoutKitSpacing.large * 2 })
+        .frame(maxWidth: .infinity, minHeight: size.height)
+    }
+
+    private var verticalColumnLimit: CGFloat? {
+        NowPlayingLayout.verticalColumnWidthLimit(isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
     }
 
     func compactContent(

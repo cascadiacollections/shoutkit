@@ -47,6 +47,7 @@ extension SearchView {
                 .prefetchStationArtwork(after: index, in: stations, displayScale: displayScale)
             }
         }
+        .scrollPlaceTargets()
         // The artwork on the margin the search field and Filters are on. The
         // row's own padding is for the card it does not draw here.
         .padding(.leading, -StationRow.leadingPadding)

@@ -58,6 +58,7 @@ public struct ListenNowView: View {
             .padding(.horizontal, ShoutKitSpacing.medium)
             .padding(.vertical, ShoutKitSpacing.medium)
         }
+        .keepsScrollPlace(by: Station.ID.self)
         .background(Color.shoutKitBackground)
         // Content dissolves under the toolbar's glass rather than colliding
         // with a hard edge. `.soft` because what scrolls under this bar is
@@ -306,7 +307,11 @@ public struct ListenNowView: View {
         dismissUndoExpiryTask?.cancel()
         dismissUndo = nil
     }
+}
 
+// MARK: - Popular stations
+
+extension ListenNowView {
     /// Every popular station the shelf above is not already showing, as one
     /// poster grid.
     ///
@@ -336,6 +341,7 @@ public struct ListenNowView: View {
                     favoriteGlowTrigger: favoriteGlowTrigger,
                     favoriteGlowStationID: favoriteGlowStationID,
                     onToggleFavorite: toggleFavorite,
+                    keepsScrollPlace: true,
                 )
             } else {
                 popularGrid(stations)
@@ -374,5 +380,6 @@ public struct ListenNowView: View {
                 )
             }
         }
+        .scrollPlaceTargets()
     }
 }

@@ -107,6 +107,7 @@ struct ListenNowGenreSection: View {
                 favoriteGlowTrigger: favoriteGlowTrigger,
                 favoriteGlowStationID: favoriteGlowStationID,
                 onToggleFavorite: onToggleFavorite,
+                keepsScrollPlace: true,
             )
         } else {
             posterGrid(stations)
@@ -142,5 +143,6 @@ struct ListenNowGenreSection: View {
                 )
             }
         }
+        .scrollPlaceTargets()
     }
 }

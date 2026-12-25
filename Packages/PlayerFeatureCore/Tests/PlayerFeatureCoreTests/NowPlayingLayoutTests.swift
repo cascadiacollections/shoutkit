@@ -28,6 +28,39 @@ struct NowPlayingLayoutTests {
         #expect(layout(1000, 400) == .sideBySide)
     }
 
+    /// The sheet's measured sizes on an iPhone Duo (iOS 27.3 simulator): the
+    /// open inner screen, the same screen half open, and the closed outer
+    /// screen. All three stack, so folding and unfolding with the player up
+    /// never swaps one arrangement for the other.
+    @Test(arguments: [(653.0, 627.0), (459.0, 627.0), (374.0, 636.0)])
+    func `every iPhone Duo posture stacks`(width: Double, height: Double) {
+        #expect(layout(CGFloat(width), CGFloat(height)) == .vertical)
+    }
+
+    /// The Duo's outer screen turned on its side is as short as any iPhone.
+    @Test func `the iPhone Duo outer screen in landscape goes side by side`() {
+        #expect(layout(636, 374) == .sideBySide)
+    }
+
+    /// Accessibility sizes stack on an iPhone in landscape too, where the
+    /// column is the width of the screen and the text needs it.
+    @Test func `the stack's column is limited except at accessibility text sizes`() {
+        #expect(NowPlayingLayout.verticalColumnWidthLimit(isAccessibilitySize: false) == 440)
+        #expect(NowPlayingLayout.verticalColumnWidthLimit(isAccessibilitySize: true) == nil)
+    }
+
+    @Test func `the column limit is wider than any iPhone's column in portrait`() {
+        // 440 pt is the widest iPhone; 24 pt of padding either side.
+        #expect(NowPlayingLayout.maximumVerticalColumnWidth >= 440 - 24 * 2)
+    }
+
+    /// The boundary: a container wider than tall stacks from this height up.
+    @Test func `the minimum vertical height is inclusive`() {
+        let height = NowPlayingLayout.minimumVerticalHeight
+        #expect(layout(1000, height) == .vertical)
+        #expect(layout(1000, height - 1) == .sideBySide)
+    }
+
     @Test func `accessibility text sizes always stack`() {
         #expect(layout(874, 402, accessibility: true) == .vertical)
     }
