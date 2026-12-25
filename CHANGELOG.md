@@ -196,6 +196,10 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
   roughly halves the Mac app's code size.
 
 ### Fixed
+- **A Search country filter finds stations again.** Filtering by country
+  returned nothing for the United States, the United Kingdom, the Netherlands
+  and many others, because the directory's long country names never matched
+  the shorter ones the app compared them with.
 - **Now Playing no longer skips songs that sound like a station plug.**
   "Not Like Us", "People Like Us" and every track by Don Airey were taken for
   promotional copy, so the previous song stayed on screen. Plugs are now

@@ -99,4 +99,48 @@ struct RadioBrowserSearchFiltersTests {
         let queryItems = await transport.firstRequestQueryItems()
         #expect(queryItems.contains(URLQueryItem(name: "tagList", value: "jazz,live")))
     }
+
+    /// Radio-Browser calls the US "The United States Of America", not "United
+    /// States", so a second, local check of the country dropped every station
+    /// the server had just matched on `countrycode`.
+    @Test(arguments: [
+        ("US", "The United States Of America"),
+        ("GB", "The United Kingdom Of Great Britain And Northern Ireland"),
+        ("NL", "The Netherlands"),
+    ])
+    func `a country filter keeps the stations the server matched`(code: String, country: String) async throws {
+        let endpointURL = try #require(URL(string: "https://all.api.radio-browser.info/json/stations/search"))
+        let response = try #require(HTTPURLResponse(
+            url: endpointURL,
+            statusCode: 200,
+            httpVersion: nil,
+            headerFields: nil,
+        ))
+        let stationJSON = """
+        [{
+            "stationuuid": "6a7508a9-27ab-11e8-91bf-52543be04c81",
+            "name": "KEXP 90.3 Seattle, WA",
+            "url": "http://live-mp3-128.kexp.org/kexp128.mp3",
+            "url_resolved": "http://live-mp3-128.kexp.org/kexp128.mp3",
+            "tags": "jazz",
+            "country": "\(country)",
+            "bitrate": 128
+        }]
+        """
+        let transport = FilterRequestRecordingTransport([
+            .success((Data(stationJSON.utf8), response)),
+            .success((Data(stationJSON.utf8), response)),
+        ])
+        let directory = RadioBrowserDirectoryClient(
+            transport: transport,
+            retryPolicy: RetryPolicy(maximumRetries: 0, timeout: 1, baseDelay: 0),
+        )
+        let filters = StationSearchFilters(countryCode: code)
+
+        let searched = try await directory.searchStations(matching: "kexp", limit: 40, filters: filters)
+        let browsed = try await directory.stations(inGenre: "jazz", limit: 40, filters: filters)
+
+        #expect(searched.count == 1)
+        #expect(browsed.count == 1)
+    }
 }

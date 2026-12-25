@@ -160,7 +160,7 @@ public actor RadioBrowserDirectoryClient: RadioDirectoryProviding, StationPlayRe
         )
         // The same floor the request was sent with. `prefix` traps on a
         // negative count.
-        return Array(normalizedFilters.apply(to: stations).prefix(max(limit, 1)))
+        return Array(normalizedFilters.serverFiltered.apply(to: stations).prefix(max(limit, 1)))
     }
 
     public func stations(inGenre genre: String, limit: Int) async throws(RadioDirectoryError) -> [Station] {
@@ -196,7 +196,7 @@ public actor RadioBrowserDirectoryClient: RadioDirectoryProviding, StationPlayRe
         )
         // The same floor the request was sent with. `prefix` traps on a
         // negative count.
-        return Array(normalizedFilters.apply(to: stations).prefix(max(limit, 1)))
+        return Array(normalizedFilters.serverFiltered.apply(to: stations).prefix(max(limit, 1)))
     }
 
     public func station(id: Station.ID) async throws(RadioDirectoryError) -> Station? {

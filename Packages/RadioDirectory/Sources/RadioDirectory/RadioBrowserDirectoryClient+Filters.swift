@@ -22,4 +22,16 @@ extension StationSearchFilters {
 
         return queryItems
     }
+
+    /// These filters for checking a response that `countrycode` already
+    /// narrowed. Radio-Browser names a country by its long ISO name ("The
+    /// United States Of America", "The Netherlands"), which the local check's
+    /// comparison with the region's display name ("United States") misses, so
+    /// checking the country again dropped nearly every station the server had
+    /// matched.
+    var serverFiltered: StationSearchFilters {
+        var filters = self
+        filters.countryCode = nil
+        return filters
+    }
 }
