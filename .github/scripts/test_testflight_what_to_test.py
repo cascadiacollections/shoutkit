@@ -526,6 +526,78 @@ class ApplyNotesTests(unittest.TestCase):
         self.assertNotRegex(joined, r"eyJ[A-Za-z0-9_-]+\.")
         self.assertNotIn(self.key_path.read_text(encoding="utf-8").splitlines()[1], joined)
 
+    def test_rejects_cross_origin_pagination_without_leaking_jwt(self) -> None:
+        bad_links = [
+            "https://evil.example/v1/builds?cursor=2",
+            "http://api.appstoreconnect.apple.com/v1/builds?cursor=2",
+            "https://api.appstoreconnect.apple.com:8443/v1/builds?cursor=2",
+            "https://user:pass@api.appstoreconnect.apple.com/v1/builds?cursor=2",
+            "//evil.example/v1/builds?cursor=2",
+            "file:///etc/passwd",
+        ]
+        for bad_next in bad_links:
+            with self.subTest(bad_next=bad_next):
+                http = FakeHttp()
+
+                def handler(method, url, headers, body, fake, nxt=bad_next):
+                    if len(fake.calls) == 1:
+                        return json_response(200, {"data": [], "links": {"next": nxt}})
+                    return json_response(200, {"data": []})
+
+                http.add(handler)
+                client = mod.AppStoreConnect(
+                    mod.TokenSource(
+                        "TESTKEY01A",
+                        "00000000-0000-0000-0000-000000000000",
+                        self.key_path,
+                        self.clock.time,
+                    ),
+                    http,
+                )
+                with self.assertRaises(mod.ApplyError):
+                    client.get_pages("/v1/builds")
+                self.assertEqual(
+                    len(http.calls),
+                    1,
+                    f"must not send Authorization header to untrusted next URL: {bad_next}",
+                )
+
+    def test_rejects_cyclic_pagination_links(self) -> None:
+        http = FakeHttp()
+        loop_url = "https://api.appstoreconnect.apple.com/v1/builds?cursor=loop"
+
+        def handler(method, url, headers, body, fake):
+            if len(fake.calls) > 4:
+                raise AssertionError("pagination looped past cycle boundary")
+            return json_response(200, {"data": [], "links": {"next": loop_url}})
+
+        http.add(handler)
+        client = mod.AppStoreConnect(
+            mod.TokenSource(
+                "TESTKEY01A",
+                "00000000-0000-0000-0000-000000000000",
+                self.key_path,
+                self.clock.time,
+            ),
+            http,
+        )
+        with self.assertRaises(mod.ApplyError):
+            client.get_pages("/v1/builds")
+        self.assertEqual(len(http.calls), 2)
+
+    def test_malformed_pagination_links_raise_apply_error_and_stay_non_fatal(self) -> None:
+        for links in (["not-a-dict"], "not-a-dict", {"next": 123}, {"next": {"href": "/v1/builds"}}):
+            with self.subTest(links=links):
+                http = FakeHttp()
+
+                def handler(method, url, headers, body, fake, bad_links=links):
+                    return json_response(200, {"data": [], "links": bad_links})
+
+                http.add(handler)
+                code = self.apply(http, timeout=0, interval=1)
+                self.assertEqual(code, 0)
+                self.assertEqual(len(http.calls), 1)
+
 
 class CliAndArchiveHookTests(unittest.TestCase):
     def test_validate_cli_on_repo(self) -> None:
