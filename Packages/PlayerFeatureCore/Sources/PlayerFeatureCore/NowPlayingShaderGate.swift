@@ -27,15 +27,20 @@ public enum NowPlayingShaderGate: Sendable {
 public enum NowPlayingShaderDrive: Sendable {
     public static func meanEnergy(bands: [Float]) -> Float {
         guard bands.isEmpty == false else { return 0 }
-        let total = bands.reduce(Float(0), +)
+        let total = bands.reduce(Float(0)) { sum, band in
+            guard band.isFinite, band > 0 else { return sum }
+            return sum + band
+        }
         return min(1, max(0, total / Float(bands.count)))
     }
 
     public static func intensity(energy: Float) -> Float {
-        min(0.42, 0.16 + max(0, energy) * 0.28)
+        let level = energy.isFinite ? max(0, energy) : 0
+        return min(0.42, 0.16 + level * 0.28)
     }
 
     public static func speed(energy: Float) -> Float {
-        min(1.4, 0.4 + max(0, energy) * 0.9)
+        let level = energy.isFinite ? max(0, energy) : 0
+        return min(1.4, 0.4 + level * 0.9)
     }
 }
