@@ -97,4 +97,18 @@ struct NowPlayingShaderDriveTests {
         #expect(NowPlayingShaderDrive.intensity(energy: 4) == 0.42)
         #expect(NowPlayingShaderDrive.speed(energy: 4) == 1.4)
     }
+
+    @Test func `non-finite and negative bands do not poison mean energy`() {
+        #expect(NowPlayingShaderDrive.meanEnergy(bands: [.nan, 0.6]) == 0.3)
+        #expect(NowPlayingShaderDrive.meanEnergy(bands: [.infinity, 0]) == 0)
+        #expect(NowPlayingShaderDrive.meanEnergy(bands: [-0.6, 0.6]) == 0.3)
+        #expect(NowPlayingShaderDrive.meanEnergy(bands: [.nan, .infinity, -.infinity]) == 0)
+    }
+
+    @Test func `non-finite energy keeps intensity and speed at idle`() {
+        for energy in [Float.nan, .infinity, -.infinity] {
+            #expect(NowPlayingShaderDrive.intensity(energy: energy) == 0.16)
+            #expect(NowPlayingShaderDrive.speed(energy: energy) == 0.4)
+        }
+    }
 }
