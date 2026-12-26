@@ -48,6 +48,7 @@ JWT_LIFETIME_SECONDS = 15 * 60
 JWT_AUDIENCE = "appstoreconnect-v1"
 DEFAULT_TIMEOUT_SECONDS = 12 * 60
 DEFAULT_INTERVAL_SECONDS = 15
+MAX_PAGES = 100
 USER_AGENT = "shoutkit-testflight-what-to-test"
 
 HttpFn = Callable[[str, str, Mapping[str, str], bytes | None], "HttpResponse"]
@@ -364,8 +365,54 @@ class AppStoreConnect:
                 parsed = None
         return response.status, parsed
 
+    @staticmethod
+    def _origin(url: str) -> tuple[str, str, int | None] | None:
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.username is not None or parsed.password is not None:
+            return None
+        scheme = parsed.scheme.lower()
+        hostname = (parsed.hostname or "").lower()
+        if scheme not in ("http", "https") or not hostname:
+            return None
+        try:
+            port = parsed.port
+        except ValueError:
+            return None
+        if port is None:
+            port = 443 if scheme == "https" else 80
+        return (scheme, hostname, port)
+
+    def _validated_next_url(self, links: Any) -> str | None:
+        if links is None:
+            return None
+        if not isinstance(links, dict):
+            raise ApplyError("App Store Connect returned malformed pagination links.")
+        nxt = links.get("next")
+        if nxt is None or nxt == "":
+            return None
+        if not isinstance(nxt, str):
+            raise ApplyError("App Store Connect returned a non-string pagination link.")
+        if nxt.startswith("/"):
+            if nxt.startswith("//"):
+                raise ApplyError(
+                    "Refusing cross-origin pagination link from App Store Connect."
+                )
+            return f"{self.api_base}{nxt}"
+        base_origin = self._origin(self.api_base)
+        next_origin = self._origin(nxt)
+        if base_origin is None or next_origin != base_origin:
+            raise ApplyError(
+                "Refusing cross-origin pagination link from App Store Connect."
+            )
+        return nxt
+
     def get_pages(self, path: str, query: Mapping[str, str] | None = None) -> list[Any]:
         items: list[Any] = []
+        first_url = path if path.startswith("http") else f"{self.api_base}{path}"
+        if query:
+            first_url = f"{first_url}?{urllib.parse.urlencode(query)}"
+        seen: set[str] = {first_url}
+        pages = 1
         status, payload = self.request("GET", path, query=query)
         while True:
             if status != 200 or not isinstance(payload, dict):
@@ -377,9 +424,17 @@ class AppStoreConnect:
                 items.extend(data)
             elif data is not None:
                 items.append(data)
-            nxt = (payload.get("links") or {}).get("next")
+            nxt = self._validated_next_url(payload.get("links"))
             if not nxt:
                 return items
+            if nxt in seen:
+                raise ApplyError("App Store Connect pagination loop detected.")
+            pages += 1
+            if pages > MAX_PAGES:
+                raise ApplyError(
+                    f"App Store Connect pagination exceeded {MAX_PAGES} pages."
+                )
+            seen.add(nxt)
             status, payload = self.request("GET", nxt)
 
     def find_app_id(self, bundle_id: str) -> str:
