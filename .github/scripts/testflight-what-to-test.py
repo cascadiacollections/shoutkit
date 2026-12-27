@@ -453,7 +453,7 @@ class AppStoreConnect:
             # filter[bundleId] is exact; some responses omit attributes when
             # fields[apps] is honored, so accept a single filtered row.
             filtered = [app for app in apps if isinstance(app, dict) and app.get("id")]
-            if len(filtered) == 1:
+            if len(filtered) == 1 and "bundleId" not in (filtered[0].get("attributes") or {}):
                 return str(filtered[0]["id"])
             raise ApplyError(f"No App Store Connect app has bundle id {bundle_id}.")
         return str(matches[0]["id"])
