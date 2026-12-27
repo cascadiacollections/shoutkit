@@ -17,6 +17,7 @@ import unittest
 import urllib.parse
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 SCRIPT = Path(__file__).resolve().parent / "testflight-what-to-test.py"
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -272,6 +273,16 @@ def jose_to_der(jose: bytes) -> bytes:
 
     body = encode_int(jose[:32]) + encode_int(jose[32:])
     return b"\x30" + bytes([len(body)]) + body
+
+
+class AppLookupTests(unittest.TestCase):
+    def test_single_app_with_different_bundle_id_is_rejected(self) -> None:
+        client = mod.AppStoreConnect(Mock(), FakeHttp())
+        client.get_pages = Mock(return_value=[
+            {"id": "123", "attributes": {"bundleId": "com.example.other"}}
+        ])
+        with self.assertRaises(mod.ApplyError):
+            client.find_app_id("com.example.expected")
 
 
 class ApplyNotesTests(unittest.TestCase):
