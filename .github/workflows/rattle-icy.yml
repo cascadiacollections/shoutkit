@@ -34,7 +34,7 @@ jobs:
           persist-credentials: false
 
       - name: Dual-build rustc and proved Rattle
-        uses: KevinTCoughlin/rattle-action@223ce5595babcc962ee82311b2f341d0f110c9a8 # v1
+        uses: KevinTCoughlin/rattle-action@8456c59021f6dc8d04299fbff9bc0c269921905f # v1.0.2
         with:
           crate: icy
           working-directory: Tools/rattle-icy
