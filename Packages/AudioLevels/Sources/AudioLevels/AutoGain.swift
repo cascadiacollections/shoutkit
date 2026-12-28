@@ -26,7 +26,8 @@ public struct AutoGain: Sendable, Equatable {
         let effectiveNow = lastUpdate.map { max($0, now) } ?? now
         let elapsed = lastUpdate.map { Self.seconds(effectiveNow - $0) } ?? 0
         lastUpdate = effectiveNow
-        let sanitized = levels.bands.map { $0.isFinite && $0 > 0 ? $0 : 0 }
+        // Keep an overrange frame from suppressing later frames while the reference decays.
+        let sanitized = levels.bands.map { $0.isFinite ? min(1, max(0, $0)) : 0 }
         let loudest = sanitized.max() ?? 0
         reference = max(Self.minimumReference, loudest, reference - Self.decayRate * elapsed)
         return AudioLevels(bands: sanitized.map { min(1, max(0, $0 / reference)) })
