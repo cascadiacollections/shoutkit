@@ -40,6 +40,7 @@ public extension RadioDirectoryProviding {
         limit: Int,
         filters: StationSearchFilters,
     ) async throws(RadioDirectoryError) -> [Station] {
+        guard limit > 0 else { return [] }
         let filters = filters.normalized
         let stations = try await searchStations(matching: query, limit: filteredFetchLimit(limit, filters: filters))
         return Array(filters.apply(to: stations).prefix(limit))
@@ -56,6 +57,7 @@ public extension RadioDirectoryProviding {
         limit: Int,
         filters: StationSearchFilters,
     ) async throws(RadioDirectoryError) -> [Station] {
+        guard limit > 0 else { return [] }
         let filters = filters.normalized
         let stations = try await stations(inGenre: genre, limit: filteredFetchLimit(limit, filters: filters))
         return Array(filters.apply(to: stations).prefix(limit))
@@ -134,6 +136,7 @@ public struct PreferredRadioDirectory: RadioDirectoryProviding {
     }
 
     public func topStations(limit: Int) async throws(RadioDirectoryError) -> [Station] {
+        guard limit > 0 else { return [] }
         let remainingLimit = max(limit - preferredStations.count, 0)
         let stations = try await base.topStations(limit: remainingLimit)
         return Array((preferredStations + stations).uniqued { $0.name.lowercased() }.prefix(limit))
@@ -148,6 +151,7 @@ public struct PreferredRadioDirectory: RadioDirectoryProviding {
         limit: Int,
         filters: StationSearchFilters,
     ) async throws(RadioDirectoryError) -> [Station] {
+        guard limit > 0 else { return [] }
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmedQuery.isEmpty == false else {
             return []
@@ -173,6 +177,7 @@ public struct PreferredRadioDirectory: RadioDirectoryProviding {
         limit: Int,
         filters: StationSearchFilters,
     ) async throws(RadioDirectoryError) -> [Station] {
+        guard limit > 0 else { return [] }
         // Forward to the base's real genre query (the protocol default would
         // degrade this into a name search), layering matching preferred stations
         // on top as everywhere else.
@@ -221,10 +226,12 @@ public struct BundledRadioDirectory: RadioDirectoryProviding {
     }
 
     public func topStations(limit: Int) async throws(RadioDirectoryError) -> [Station] {
-        Array(stations.prefix(limit))
+        guard limit > 0 else { return [] }
+        return Array(stations.prefix(limit))
     }
 
     public func searchStations(matching query: String, limit: Int) async throws(RadioDirectoryError) -> [Station] {
+        guard limit > 0 else { return [] }
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmedQuery.isEmpty == false else {
             return []
@@ -267,11 +274,12 @@ public struct PreviewRadioDirectory: RadioDirectoryProviding {
     }
 
     public func topStations(limit: Int) async throws(RadioDirectoryError) -> [Station] {
-        Array(Self.sampleStations.prefix(limit))
+        guard limit > 0 else { return [] }
+        return Array(Self.sampleStations.prefix(limit))
     }
 
     public func searchStations(matching query: String, limit: Int) async throws(RadioDirectoryError) -> [Station] {
-        guard query.isEmpty == false else {
+        guard limit > 0, query.isEmpty == false else {
             return []
         }
 

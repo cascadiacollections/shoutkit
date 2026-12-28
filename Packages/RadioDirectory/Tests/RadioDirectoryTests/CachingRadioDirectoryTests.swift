@@ -251,4 +251,20 @@ struct CachingRadioDirectoryInFlightTests {
             #expect(await counting.topStationsCalls == 2)
         }
     }
+
+    @Test func `non-positive limit returns empty without calling base or trapping`() async throws {
+        let counting = CountingDirectory()
+        let cache = CachingRadioDirectory(base: counting)
+
+        #expect(try await cache.topStations(limit: 0).isEmpty)
+        #expect(try await cache.topStations(limit: -1).isEmpty)
+        #expect(await counting.topStationsCalls == 0)
+
+        // With a populated cache, non-positive limits still return empty without trapping.
+        let populated = try await cache.topStations(limit: 2)
+        #expect(populated.count == 2)
+        #expect(try await cache.topStations(limit: 0).isEmpty)
+        #expect(try await cache.topStations(limit: -1).isEmpty)
+        #expect(await counting.topStationsCalls == 1)
+    }
 }
