@@ -201,6 +201,17 @@ struct AutoGainTests {
         #expect(gain.reference == AutoGain.minimumReference)
     }
 
+    @Test func `overrange bands do not suppress later frames`() {
+        var gain = AutoGain()
+        let start = ContinuousClock.now
+        let loud = gain.apply(to: AudioLevels(bands: [10, 0.5]), at: start)
+        #expect(loud.bands == [1, 0.5])
+        #expect(gain.reference == 1)
+
+        _ = gain.apply(to: AudioLevels(bands: [0.2]), at: start + .seconds(5))
+        #expect(gain.reference == AutoGain.minimumReference)
+    }
+
     @Test func `silence stays silent`() {
         var gain = AutoGain()
         #expect(gain.apply(to: .silent()).bands.allSatisfy { $0 == 0 })
