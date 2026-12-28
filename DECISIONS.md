@@ -1,5 +1,19 @@
 # Decisions
 
+## 2026-12-28 (AudioStreaming pin moves to 1.5.1 plus #174)
+
+**The pin is still a commit.** Upstream `1.5.1` is `f963907737f86c53d8e2616ae308111ee5c78136`, the latest tag. `PlaybackEngineAudioStreaming` now declares `revision: "153c68bf5970d41ed8f3921afdc3c0b60fe1dfbd"` against `https://github.com/KevinTCoughlin/AudioStreaming`, branch `shoutkit/1.5.1-plus-174`. That commit's parent is the `1.5.1` tag. The previous pin was `9ee51418e8974da80361fb8db2a26f3eda8e0147` (`shoutkit/1.5.0-plus-156-169-170-174`, 2026-12-22). Switch the declaration back to an upstream `exact:` tag once [#174](https://github.com/dimitris-c/AudioStreaming/pull/174) is in a release.
+
+**What 1.5.1 contains.** The tag includes [#156](https://github.com/dimitris-c/AudioStreaming/pull/156), with later stall-recovery fixes: a 60 s first-data wait, a known/unchanged length check for non-range resume, and a one-shot gap timer. It also includes [#169](https://github.com/dimitris-c/AudioStreaming/pull/169), [#170](https://github.com/dimitris-c/AudioStreaming/pull/170), and the [#172](https://github.com/dimitris-c/AudioStreaming/pull/172) refactor that moved resume and gap watch into their own types. #156, #169, and #170 were the reason the 2026-12-14 pin stayed on a fork of `1.5.0`; 2026-12-22 added #174 on that same fork. Those three are now in a release, so the fork no longer carries them as unreleased patches.
+
+**What the new commit is.** [#174](https://github.com/dimitris-c/AudioStreaming/pull/174) is still open upstream, so the fork was rebased onto `1.5.1` and kept that pull request. Original author Chrizz Gelbach. `RemoteIOAudioOutput` creates its `AVAudioUnit` asynchronously and used to hold a placeholder unit until then. A player that played right after creation called `start()` on the placeholder; the real unit was never started by that call. The unit is now optional. A `start()` before it exists is remembered and carried out when creation finishes. `pause()`, `stop()`, and `shutdown()` in between cancel the pending start. A lock guards the unit and the pending start. `start()` never waits: creation may need the calling thread. The unit factory can be injected so tests control when creation completes. This is the iOS and tvOS RemoteIO path. Same fix as 2026-12-22, now on top of `1.5.1`.
+
+**Lockfiles were hand-edited.** The three resolved files that pin AudioStreaming (`Packages/PlaybackEngineAudioStreaming`, the workspace, and the nested project workspace) record revision `153c68bf5970d41ed8f3921afdc3c0b60fe1dfbd` and still omit `"version"` because this commit is not a tag. The fork URL did not change, so `originHash` stays. Same shape as 2026-12-22. AudioStreaming's own `Package.swift` is unchanged from the previous pin: same AudioXCFrameworks 1.0.0 ogg and vorbis binaries.
+
+**The license stays MIT.** `THIRD_PARTY_LICENSES.md` names the new revision, branch, `1.5.1`, and #174. The in-app Licenses footer still says the pin is from `KevinTCoughlin/AudioStreaming` until the open fixes are tagged.
+
+**This machine could not run the package tests.** There is no Swift toolchain here. `swift build` and `swift test` were not run. CI's simulator resolve is the check that the revision is fetchable.
+
 ## 2026-12-27 (defer background CloudKit writes and keep the store lock covered across post-audio suspension)
 
 TestFlight 0.5.1 (131) hit `EXC_CRASH (SIGKILL)` / `RUNNINGBOARD 0xdead10cc`

@@ -14,6 +14,9 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 
 ## [Unreleased]
 
+### Changed
+- **The playback engine now uses AudioStreaming 1.5.1, plus one fix that is not in a release yet.** The tagged release includes the stall, skip, and loop-tracking fixes that previously lived only on the fork, and later stall-recovery refinements: a 60-second wait for a stream's first data, a length check before resuming a stream that cannot seek, and a one-shot gap timer. Starting playback right after the player is created still waits until the real audio unit exists. A normal live station still opens one request through ShoutKit's own source. The pin stays a commit on a fork until upstream tags a release that includes the remaining fix.
+
 ### Fixed
 - **Prevent iOS from closing ShoutKit when iCloud sync runs in the background.**
   With iCloud sync on, listening-history and station updates made while ShoutKit
