@@ -297,14 +297,31 @@ def redact(text: str) -> str:
     return redacted
 
 
+class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urllib.parse.urljoin(req.full_url, newurl)
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch == "\\" for ch in target):
+            if fp is not None:
+                fp.close()
+            raise ApplyError("Refusing malformed redirect from App Store Connect.")
+        source_origin = AppStoreConnect._origin(req.full_url)
+        target_origin = AppStoreConnect._origin(target)
+        if source_origin is None or target_origin != source_origin:
+            if fp is not None:
+                fp.close()
+            raise ApplyError("Refusing cross-origin redirect from App Store Connect.")
+        return super().redirect_request(req, fp, code, msg, headers, target)
+
+
 def urllib_http(
     method: str, url: str, headers: Mapping[str, str], body: bytes | None
 ) -> HttpResponse:
     request = urllib.request.Request(url, data=body, method=method)
     for key, value in headers.items():
         request.add_header(key, value)
+    opener = urllib.request.build_opener(_SameOriginRedirectHandler())
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with opener.open(request, timeout=60) as response:
             return HttpResponse(
                 status=getattr(response, "status", 200),
                 body=response.read(),
@@ -411,13 +428,20 @@ class AppStoreConnect:
             return None
         if not isinstance(nxt, str):
             raise ApplyError("App Store Connect returned a non-string pagination link.")
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch == "\\" for ch in nxt):
+            raise ApplyError("App Store Connect returned a malformed pagination link.")
+        base_origin = self._origin(self.api_base)
         if nxt.startswith("/"):
             if nxt.startswith("//"):
                 raise ApplyError(
                     "Refusing cross-origin pagination link from App Store Connect."
                 )
-            return f"{self.api_base}{nxt}"
-        base_origin = self._origin(self.api_base)
+            candidate = f"{self.api_base}{nxt}"
+            if base_origin is None or self._origin(candidate) != base_origin:
+                raise ApplyError(
+                    "Refusing cross-origin pagination link from App Store Connect."
+                )
+            return candidate
         next_origin = self._origin(nxt)
         if base_origin is None or next_origin != base_origin:
             raise ApplyError(
@@ -505,14 +529,14 @@ class AppStoreConnect:
 
     def localizations(self, build_id: str) -> list[Any]:
         return self.get_pages(
-            f"/v1/builds/{urllib.parse.quote(build_id)}/betaBuildLocalizations",
+            f"/v1/builds/{urllib.parse.quote(build_id, safe='')}/betaBuildLocalizations",
             {"fields[betaBuildLocalizations]": "locale,whatsNew", "limit": "50"},
         )
 
     def patch_localization(self, loc_id: str, whats_new: str) -> None:
         status, _ = self.request(
             "PATCH",
-            f"/v1/betaBuildLocalizations/{urllib.parse.quote(loc_id)}",
+            f"/v1/betaBuildLocalizations/{urllib.parse.quote(loc_id, safe='')}",
             payload={
                 "data": {
                     "type": "betaBuildLocalizations",

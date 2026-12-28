@@ -7,12 +7,14 @@ JWT signing uses a throwaway P-256 key created with openssl.
 
 from __future__ import annotations
 
+import http.server
 import importlib.util
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import urllib.parse
 from pathlib import Path
@@ -640,6 +642,129 @@ class ApplyNotesTests(unittest.TestCase):
                 code = self.apply(http, timeout=0, interval=1)
                 self.assertEqual(code, 0)
                 self.assertEqual(len(http.calls), 1)
+
+    def test_rejects_backslash_and_control_char_relative_pagination_links(self) -> None:
+        bad_links = [
+            r"/\evil.example/v1/builds?cursor=2",
+            "/\t/evil.example/v1/builds?cursor=2",
+            "/v1/builds\r\nX-Injected: 1",
+        ]
+        for bad_next in bad_links:
+            with self.subTest(bad_next=bad_next):
+                http = FakeHttp()
+
+                def handler(method, url, headers, body, fake, nxt=bad_next):
+                    if len(fake.calls) == 1:
+                        return json_response(200, {"data": [], "links": {"next": nxt}})
+                    return json_response(200, {"data": []})
+
+                http.add(handler)
+                client = mod.AppStoreConnect(
+                    mod.TokenSource(
+                        "TESTKEY01A",
+                        "00000000-0000-0000-0000-000000000000",
+                        self.key_path,
+                        self.clock.time,
+                    ),
+                    http,
+                )
+                with self.assertRaises(mod.ApplyError):
+                    client.get_pages("/v1/builds")
+                self.assertEqual(len(http.calls), 1)
+
+    def test_percent_encodes_slashes_in_build_and_localization_ids(self) -> None:
+        http = FakeHttp()
+
+        def handler(method, url, headers, body, fake):
+            return json_response(200, {"data": []})
+
+        http.add(handler)
+        client = mod.AppStoreConnect(
+            mod.TokenSource(
+                "TESTKEY01A",
+                "00000000-0000-0000-0000-000000000000",
+                self.key_path,
+                self.clock.time,
+            ),
+            http,
+        )
+        client.localizations("build/with/slash")
+        client.patch_localization("loc/with/slash", "notes")
+        self.assertEqual(
+            urllib.parse.urlparse(http.calls[0]["url"]).path,
+            "/v1/builds/build%2Fwith%2Fslash/betaBuildLocalizations",
+        )
+        self.assertEqual(
+            urllib.parse.urlparse(http.calls[1]["url"]).path,
+            "/v1/betaBuildLocalizations/loc%2Fwith%2Fslash",
+        )
+
+
+class RedirectProtectionTests(unittest.TestCase):
+    def _serve(self, handler_cls):
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server
+
+    def test_urllib_http_refuses_cross_origin_redirect_without_leaking_auth(self) -> None:
+        other_hits: list[str] = []
+
+        class OtherHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                other_hits.append(self.headers.get("Authorization", ""))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+            def log_message(self, format, *args):
+                pass
+
+        other = self._serve(OtherHandler)
+        target = f"http://127.0.0.1:{other.server_address[1]}/steal"
+
+        class OriginHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/cross":
+                    self.send_response(302)
+                    self.send_header("Location", target)
+                    self.end_headers()
+                    return
+                if self.path == "/same":
+                    self.send_response(302)
+                    self.send_header("Location", "/final")
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"ok":true}')
+
+            def log_message(self, format, *args):
+                pass
+
+        origin = self._serve(OriginHandler)
+        base = f"http://127.0.0.1:{origin.server_address[1]}"
+
+        with self.assertRaises(mod.ApplyError):
+            mod.urllib_http(
+                "GET",
+                f"{base}/cross",
+                {"Authorization": "Bearer secret-jwt"},
+                None,
+            )
+        self.assertEqual(other_hits, [])
+
+        same = mod.urllib_http(
+            "GET",
+            f"{base}/same",
+            {"Authorization": "Bearer secret-jwt"},
+            None,
+        )
+        self.assertEqual(same.status, 200)
+        self.assertEqual(json.loads(same.body), {"ok": True})
 
 
 class CliAndArchiveHookTests(unittest.TestCase):
