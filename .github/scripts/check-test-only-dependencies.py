@@ -27,16 +27,46 @@ BANNED = (
 )
 
 PRODUCTION_TARGETS = (
-    ".target(",
-    ".executableTarget(",
-    ".macro(",
-    ".plugin(",
+    ".target",
+    ".executableTarget",
+    ".macro",
+    ".plugin",
 )
 
-TARGET_PREFIXES = (
-    *[(prefix, "library") for prefix in PRODUCTION_TARGETS],
-    (".testTarget(", "test"),
+TARGET_NAMES = (
+    *[(name, "library") for name in PRODUCTION_TARGETS],
+    (".testTarget", "test"),
 )
+
+
+def _skip_string_literal(text: str, start: int) -> int | None:
+    """Return the index just past a Swift string literal starting at start."""
+    length = len(text)
+    if start >= length:
+        return None
+    i = start
+    while i < length and text[i] == "#":
+        i += 1
+    if i >= length or text[i] != '"':
+        return None
+    close_hashes = "#" * (i - start)
+    escape_prefix = "\\" + close_hashes
+    if text.startswith('"""', i):
+        closing = '"""' + close_hashes
+        i += 3
+    else:
+        closing = '"' + close_hashes
+        i += 1
+    while i < length:
+        if text.startswith(escape_prefix, i):
+            i += len(escape_prefix)
+            if i < length:
+                i += 1
+            continue
+        if text.startswith(closing, i):
+            return i + len(closing)
+        i += 1
+    return length
 
 
 def strip_swift_comments(text: str) -> str:
@@ -45,35 +75,12 @@ def strip_swift_comments(text: str) -> str:
     i = 0
     length = len(text)
     while i < length:
+        string_end = _skip_string_literal(text, i)
+        if string_end is not None:
+            out.append(text[i:string_end])
+            i = string_end
+            continue
         ch = text[i]
-        if text.startswith('"""', i):
-            out.append('"""')
-            i += 3
-            while i < length:
-                if text[i] == "\\" and i + 1 < length:
-                    out.append(text[i : i + 2])
-                    i += 2
-                    continue
-                if text.startswith('"""', i):
-                    out.append('"""')
-                    i += 3
-                    break
-                out.append(text[i])
-                i += 1
-            continue
-        if ch == '"':
-            out.append(ch)
-            i += 1
-            while i < length:
-                c = text[i]
-                out.append(c)
-                i += 1
-                if c == "\\" and i < length:
-                    out.append(text[i])
-                    i += 1
-                elif c == '"':
-                    break
-            continue
         if ch == "/" and i + 1 < length and text[i + 1] == "/":
             while i < length and text[i] != "\n":
                 out.append(" ")
@@ -107,28 +114,11 @@ def _find_matching_paren(text: str, open_at: int) -> int | None:
     i = open_at
     length = len(text)
     while i < length:
-        if text.startswith('"""', i):
-            i += 3
-            while i < length:
-                if text[i] == "\\" and i + 1 < length:
-                    i += 2
-                    continue
-                if text.startswith('"""', i):
-                    i += 3
-                    break
-                i += 1
+        string_end = _skip_string_literal(text, i)
+        if string_end is not None:
+            i = string_end
             continue
         ch = text[i]
-        if ch == '"':
-            i += 1
-            while i < length:
-                c = text[i]
-                i += 1
-                if c == "\\" and i < length:
-                    i += 1
-                elif c == '"':
-                    break
-            continue
         if ch == "(":
             depth += 1
         elif ch == ")":
@@ -144,31 +134,18 @@ def _find_next_target(text: str, start: int) -> tuple[int, str] | None:
     i = start
     length = len(text)
     while i < length:
-        if text.startswith('"""', i):
-            i += 3
-            while i < length:
-                if text[i] == "\\" and i + 1 < length:
-                    i += 2
-                    continue
-                if text.startswith('"""', i):
-                    i += 3
-                    break
-                i += 1
-            continue
-        if text[i] == '"':
-            i += 1
-            while i < length:
-                c = text[i]
-                i += 1
-                if c == "\\" and i < length:
-                    i += 1
-                elif c == '"':
-                    break
+        string_end = _skip_string_literal(text, i)
+        if string_end is not None:
+            i = string_end
             continue
         if text[i] == ".":
-            for prefix, kind in TARGET_PREFIXES:
-                if text.startswith(prefix, i):
-                    return i, kind
+            for name, kind in TARGET_NAMES:
+                if text.startswith(name, i):
+                    after = i + len(name)
+                    while after < length and text[after].isspace():
+                        after += 1
+                    if after < length and text[after] == "(":
+                        return i, kind
         i += 1
     return None
 
@@ -308,6 +285,48 @@ def self_test() -> int:
             and "InlineSnapshotTesting" in ctor_blocks[0][1],
             f"{ctor} must be checked as a production target",
         )
+
+    # 4b. Whitespace or comments before '(' must not bypass the production target check.
+    ws_manifest = """
+    let package = Package(
+        targets: [
+            .target /* spaced */ (
+                name: "Leaky",
+                dependencies: ["SnapshotTesting"]
+            ),
+        ]
+    )
+    """
+    ws_blocks = target_blocks(ws_manifest)
+    check(
+        len(ws_blocks) == 1
+        and ws_blocks[0][0] == "library"
+        and "SnapshotTesting" in ws_blocks[0][1],
+        "whitespace or comment before '(' must not hide .target(",
+    )
+
+    # 4c. Extended (raw) string literals with trailing backslashes or inner quotes must parse cleanly.
+    raw_string_manifest = r'''
+    let package = Package(
+        targets: [
+            .target(
+                name: #"Foo\"#,
+                dependencies: ["SnapshotTesting"]
+            ),
+            .target(
+                name: #"Bar) "Baz" // .target("#,
+                dependencies: ["CustomDump"]
+            ),
+        ]
+    )
+    '''
+    raw_blocks = target_blocks(raw_string_manifest)
+    check(
+        len(raw_blocks) == 2
+        and "SnapshotTesting" in raw_blocks[0][1]
+        and "CustomDump" in raw_blocks[1][1],
+        "extended string literals must not break target scanning",
+    )
 
     # 5. Custom packages_dir checks its sibling HolmdelApp project, not CWD.
     tmp = Path(tempfile.mkdtemp(prefix="test-only-deps-"))
