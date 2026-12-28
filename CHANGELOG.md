@@ -14,6 +14,12 @@ All notable changes to ShoutKit (this app; it was named Holmdel between 2026-08-
 
 ## [Unreleased]
 
+### Fixed
+- **Prevent iOS from closing ShoutKit when iCloud sync runs in the background.**
+  With iCloud sync on, listening-history and station updates made while ShoutKit
+  is in the background now wait in memory until you open the app again, instead
+  of waking iCloud mirroring right as playback pauses or the phone locks.
+
 ## [0.5.1] — 2026-12-25
 
 ### Added

@@ -29,7 +29,10 @@ struct HolmdelApp: App {
                 welcomeGenreRouter: services.welcomeGenreRouter,
                 isPersistentStoreAvailable: services.isPersistentStoreAvailable,
             )
-            .modelContainer(services.container)
+            // Use `.modelContext` instead of `.modelContainer`: the container
+            // modifier resets `mainContext.autosaveEnabled` back to `true`,
+            // which can start unbracketed SQLite writes during suspension.
+            .modelContext(services.container.mainContext)
             .libraryStore(services.libraryStore)
             .playbackController(services.playbackController)
             .sleepTimer(services.sleepTimer)

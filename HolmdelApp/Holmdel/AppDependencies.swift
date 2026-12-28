@@ -29,6 +29,9 @@ struct AppServices {
     /// what keeps the Quick Play widget's now-playing snapshot and artwork
     /// following playback for the app's lifetime.
     let nowPlayingWidgetCoordinator: NowPlayingWidgetCoordinator
+    /// Retained here so UIKit lifecycle and post-audio lease observers stay
+    /// alive for the app's lifetime.
+    let storeLifecycleObserver: StoreLifecycleObserver
     let stationLaunchRouter: StationLaunchRouter
     let welcomeGenreRouter: WelcomeGenreRouter
 }
@@ -58,16 +61,8 @@ enum AppDependencies {
         installProcessWideServices()
 
         let settings = SettingsStore()
-        // Before the container opens, so a CloudKit setup event is observed
-        // rather than missed. The phone is the process the 0xdead10cc crash
-        // was recorded on; watch and TV keep the unbracketed save.
-        let storeLock = StoreBackgroundAssertion.makeCoordinator()
-        storeLock.observeMirrorEvents()
-        let container = makeLibraryContainer(settings: settings, lockCoordinator: storeLock)
+        let (container, store) = makeLibraryServices(settings: settings)
         let isPersistentStoreAvailable = ShoutKitModelContainer.isPersistentStoreAvailable
-        storeLock.coversMirrorFollowUp = ShoutKitModelContainer.isCloudSyncActive
-        let store = LibraryStore(context: container.mainContext, lockCoordinator: storeLock)
-        store.observeRemoteChanges()
         let featureFlags = sharedFeatureFlags()
         let diagnosticsService = makeDiagnosticsService(settings: settings, featureFlags: featureFlags)
         let directoryServices = makeDirectory()
@@ -106,6 +101,10 @@ enum AppDependencies {
             directory: directory,
             directoryDiscoveryCache: directoryServices.discoveryCache,
             nowPlayingWidgetCoordinator: nowPlayingWidgetCoordinator,
+            storeLifecycleObserver: StoreBackgroundAssertion.observeLifecycle(
+                store: store,
+                playbackController: controller,
+            ),
             stationLaunchRouter: StationLaunchRouter(),
             welcomeGenreRouter: WelcomeGenreRouter(),
         )
@@ -116,5 +115,21 @@ enum AppDependencies {
 
         Self.services = services
         return services
+    }
+
+    /// Before the container opens, attach the mirror observer so a CloudKit
+    /// setup event is never missed. The phone is the process where 0xdead10cc
+    /// was recorded; watch and TV keep unbracketed saves.
+    private static func makeLibraryServices(
+        settings: SettingsStore,
+    ) -> (container: ModelContainer, store: LibraryStore) {
+        let storeLock = StoreBackgroundAssertion.makeCoordinator()
+        storeLock.observeMirrorEvents()
+        let container = makeLibraryContainer(settings: settings, lockCoordinator: storeLock)
+        storeLock.coversMirrorFollowUp = ShoutKitModelContainer.isCloudSyncActive
+        storeLock.defersBackgroundSaves = ShoutKitModelContainer.isCloudSyncActive
+        let store = LibraryStore(context: container.mainContext, lockCoordinator: storeLock)
+        store.observeRemoteChanges()
+        return (container, store)
     }
 }

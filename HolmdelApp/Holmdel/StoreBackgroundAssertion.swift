@@ -1,4 +1,7 @@
+import Foundation
+import Observation
 import Persistence
+import Playback
 import UIKit
 
 /// The phone's end of ``StoreLockCoordinator``.
@@ -8,11 +11,13 @@ import UIKit
 /// store. The coordinator decides when one task is enough; this type only
 /// talks to `UIApplication`.
 enum StoreBackgroundAssertion {
-    /// How long a save keeps the task after it returns, when iCloud mirroring
-    /// is on. The export starts on another queue once `save()` has returned,
-    /// and its event notification is what extends the task for the real lock.
-    /// One second is the gap between those two, not a per-query assertion.
+    /// How long a save or mirror event keeps the task after it returns, when
+    /// iCloud mirroring is on. One second covers the gap between `save()` or
+    /// `endDate != nil` and trailing Core Data SQLite work on another queue.
     static let mirrorFollowUp: Duration = .seconds(1)
+    /// Minimum remaining background execution time required before starting a
+    /// fresh assertion after an earlier task expired or was refused.
+    private static let minimumFreshBackgroundTime: TimeInterval = 10
 
     @MainActor
     static func makeCoordinator() -> StoreLockCoordinator {
@@ -21,6 +26,9 @@ enum StoreBackgroundAssertion {
             phase: { Self.phase() },
             beginAssertion: { tasks.begin() },
             endAssertion: { tasks.end() },
+            canRetryAfterExpiration: {
+                UIApplication.shared.backgroundTimeRemaining > Self.minimumFreshBackgroundTime
+            },
             scheduleMirrorFollowUp: { finish in
                 Task { @MainActor in
                     try? await Task.sleep(for: mirrorFollowUp)
@@ -35,6 +43,14 @@ enum StoreBackgroundAssertion {
     }
 
     @MainActor
+    static func observeLifecycle(
+        store: LibraryStore,
+        playbackController: PlaybackController,
+    ) -> StoreLifecycleObserver {
+        StoreLifecycleObserver(store: store, playbackController: playbackController)
+    }
+
+    @MainActor
     private static func phase() -> StoreExecutionPhase {
         switch UIApplication.shared.applicationState {
         case .active:
@@ -46,6 +62,56 @@ enum StoreBackgroundAssertion {
         @unknown default:
             .background
         }
+    }
+}
+
+/// Bridges UIKit lifecycle notifications and audio-session stop transitions to
+/// ``LibraryStore`` so suspension locks are updated even before SwiftUI
+/// delivers `scenePhase` or when playback pauses from the lock screen.
+@MainActor
+final class StoreLifecycleObserver {
+    private let notificationCenter: NotificationCenter
+    private var notificationObservers: [any NSObjectProtocol] = []
+    private var playbackTask: Task<Void, Never>?
+
+    init(
+        store: LibraryStore,
+        playbackController: PlaybackController,
+        center: NotificationCenter = .default,
+    ) {
+        notificationCenter = center
+        let names: [Notification.Name] = [
+            UIApplication.willResignActiveNotification,
+            UIApplication.didEnterBackgroundNotification,
+            UIApplication.didBecomeActiveNotification,
+        ]
+        notificationObservers = names.map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak store] _ in
+                MainActor.assumeIsolated {
+                    store?.noteScenePhaseForLock()
+                }
+            }
+        }
+        playbackTask = Task { @MainActor [weak store, weak playbackController] in
+            var wasStreaming = playbackController?.state.handoffStation != nil
+            let streamStates = Observations { [weak playbackController] in
+                playbackController.map { $0.state.handoffStation != nil }
+            }
+            for await isStreaming in streamStates {
+                guard Task.isCancelled == false, let store, let isStreaming else { return }
+                if wasStreaming, isStreaming == false {
+                    store.noteBackgroundExecutionRenewed()
+                }
+                wasStreaming = isStreaming
+            }
+        }
+    }
+
+    isolated deinit {
+        for observer in notificationObservers {
+            notificationCenter.removeObserver(observer)
+        }
+        playbackTask?.cancel()
     }
 }
 
