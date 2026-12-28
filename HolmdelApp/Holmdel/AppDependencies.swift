@@ -120,7 +120,9 @@ enum AppDependencies {
     /// Before the container opens, attach the mirror observer so a CloudKit
     /// setup event is never missed. The phone is the process where 0xdead10cc
     /// was recorded; watch and TV keep unbracketed saves.
-    private static func makeLibraryServices(settings: SettingsStore) -> (container: ModelContainer, store: LibraryStore) {
+    private static func makeLibraryServices(
+        settings: SettingsStore,
+    ) -> (container: ModelContainer, store: LibraryStore) {
         let storeLock = StoreBackgroundAssertion.makeCoordinator()
         storeLock.observeMirrorEvents()
         let container = makeLibraryContainer(settings: settings, lockCoordinator: storeLock)
