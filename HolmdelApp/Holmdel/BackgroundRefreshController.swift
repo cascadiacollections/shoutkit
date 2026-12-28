@@ -124,6 +124,7 @@ final class BackgroundRefreshController {
         // the existing dependency graph, while a background-only launch rebuilds
         // the same single set of services the app would normally construct.
         let services = AppDependencies.bootstrap()
+        services.libraryStore.noteBackgroundExecutionRenewed()
         return await refresh(
             store: services.libraryStore,
             directory: services.directory,

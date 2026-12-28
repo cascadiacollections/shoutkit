@@ -59,6 +59,7 @@ struct PlayStationIntent: AudioPlaybackIntent {
         // Reaches the same PlaybackController the app UI drives; bootstrap() is
         // idempotent, so this is safe even when the intent cold-launches the app.
         let services = AppDependencies.bootstrap()
+        services.libraryStore.noteBackgroundExecutionRenewed()
         services.playbackController.play(station.station, trigger: .appIntent)
         return .result(dialog: "Playing \(station.name)")
     }
@@ -124,6 +125,7 @@ struct PlayRadioAudioIntent {
         // Reaches the same PlaybackController the app UI drives; bootstrap() is
         // idempotent, so this is safe even when the intent cold-launches the app.
         let services = AppDependencies.bootstrap()
+        services.libraryStore.noteBackgroundExecutionRenewed()
         services.playbackController.play(station.station, trigger: .appIntent)
         return .result(dialog: "Playing \(station.name)")
     }

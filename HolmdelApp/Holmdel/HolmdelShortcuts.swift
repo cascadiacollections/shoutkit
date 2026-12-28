@@ -321,6 +321,7 @@ struct ToggleFavoriteIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let services = AppDependencies.bootstrap()
+        services.libraryStore.noteBackgroundExecutionRenewed()
         guard let station = services.playbackController.currentStation else {
             return .result(dialog: "Nothing is playing right now.")
         }

@@ -37,6 +37,7 @@ public final class LibraryStore {
     /// Installed by the phone app. Nil on watch, TV, and in tests that are not
     /// exercising suspension. Internal so ``LibraryStore+Lock`` can reach it.
     @ObservationIgnored let lockCoordinator: StoreLockCoordinator?
+    @ObservationIgnored var hasDeferredRemoteChange = false
     @ObservationIgnored private let logger = Logger(subsystem: "ShoutKit.Persistence", category: "LibraryStore")
 
     /// Without a coordinator, saves behave as before, except autosave stays off:

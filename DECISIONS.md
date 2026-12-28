@@ -1,5 +1,53 @@
 # Decisions
 
+## 2026-12-27 (defer background CloudKit writes and keep the store lock covered across post-audio suspension)
+
+TestFlight 0.5.1 (131) hit `EXC_CRASH (SIGKILL)` / `RUNNINGBOARD 0xdead10cc`
+again after an 8m 20s session on iPhone OS 27.4 (24D5036l), even after #326
+and #340. Thread 0 was parked in the run loop; Thread 12 was inside Core Data
+(`NSPersistentCloudKitContainer` / `NSCloudKitMirroringDelegate`) and
+`libsqlite3.dylib` with no app or SwiftData frames on the stack. (As in prior
+reports, `ogg_*` and `crc_lookup` labels on system library addresses are
+false symbolication collisions.)
+
+Five gaps remained in the phone's lock coordination:
+
+1. **Background commits woke uncancellable CloudKit exports.** With iCloud sync
+   on, saving listening history on every ICY track change (or refreshed stream
+   URLs from background refresh) ran `context.save()` in `.background`, which
+   starts `NSCloudKitMirroringDelegate` work on another queue that
+   `endBackgroundTask` cannot abort. `StoreLockCoordinator.defersBackgroundSaves`
+   (enabled on the phone whenever `ShoutKitModelContainer.isCloudSyncActive`)
+   now keeps background edits in memory until the app returns to `.active`,
+   reusing the existing deferred-save path.
+2. **One expired task poisoned the rest of a background session.** After an
+   expiration invalidated the task, `refused` stayed `true` until `.foreground`,
+   so later background wakes (`remote-notification`, `BGAppRefreshTask`, Siri
+   intents) and the post-audio pause window left CloudKit mirror events
+   unprotected. `CoalescedBackgroundAssertion` now distinguishes system refusal
+   from expiration, accepts `canRetryAfterExpiration` (checking
+   `UIApplication.shared.backgroundTimeRemaining > 10`), and exposes
+   `noteBackgroundExecutionRenewed()` for fresh background leases (including
+   when streaming transitions from active to paused/stopped/failed).
+3. **No tail hold after `noteMirrorEventEnded`.** `endDate != nil` released the
+   background task immediately, before trailing Core Data metadata/WAL work.
+   When `coversMirrorFollowUp` is on and the last active mirror event ends with
+   a live hold (or in the foreground), the coordinator now arms the 1s follow-up
+   before releasing that hold.
+4. **Unbracketed background `.NSPersistentStoreRemoteChange` work.**
+   `LibraryStore.observeRemoteChanges` ran duplicate-merge fetches and saves
+   immediately on `.main` while backgrounded. It now records
+   `hasDeferredRemoteChange` while `lockCoordinator?.isBackground == true` and
+   reconciles once active, before flushing deferred edits.
+5. **SwiftUI `.modelContainer` re-enabled autosave.** `HolmdelApp` switched from
+   `.modelContainer(services.container)` to
+   `.modelContext(services.container.mainContext)` so SwiftUI does not flip
+   `autosaveEnabled` back to `true`, `commit()` reasserts
+   `autosaveEnabled = false`, and `StoreLifecycleObserver` (in
+   `StoreBackgroundAssertion.swift`) hooks UIKit resign-active,
+   enter-background, and become-active notifications directly alongside the
+   post-audio transition observer.
+
 ## 2026-12-25 (Search goes to its top whenever what it shows is replaced)
 
 Scrolled to the end of its results on an iPhone Duo, unfolded, and then

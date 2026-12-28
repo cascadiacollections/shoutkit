@@ -30,25 +30,42 @@ private final class CoalescedBackgroundAssertion {
         fileprivate let id: Int
     }
 
+    private enum BlockReason {
+        case refusedBySystem
+        case expired
+    }
+
     private let begin: () -> Bool
     private let end: () -> Void
+    private let canRetryAfterExpiration: () -> Bool
     private var generation = 0
     private var nextID = 0
     private var outstanding: Set<Int> = []
-    private var refused = false
+    private var blockReason: BlockReason?
 
-    init(begin: @escaping () -> Bool, end: @escaping () -> Void) {
+    init(
+        begin: @escaping () -> Bool,
+        end: @escaping () -> Void,
+        canRetryAfterExpiration: @escaping () -> Bool,
+    ) {
         self.begin = begin
         self.end = end
+        self.canRetryAfterExpiration = canRetryAfterExpiration
     }
 
     func acquire() -> Hold? {
-        if refused {
+        switch blockReason {
+        case .refusedBySystem:
             return nil
+        case .expired:
+            guard canRetryAfterExpiration() else { return nil }
+            blockReason = nil
+        case nil:
+            break
         }
         if outstanding.isEmpty {
             guard begin() else {
-                refused = true
+                blockReason = .refusedBySystem
                 return nil
             }
         }
@@ -67,13 +84,19 @@ private final class CoalescedBackgroundAssertion {
     }
 
     func resetRefusal() {
-        refused = false
+        blockReason = nil
+    }
+
+    func renewIfBudgetAvailable() {
+        if blockReason != nil, canRetryAfterExpiration() {
+            blockReason = nil
+        }
     }
 
     /// The system already ended the task. Forget every ticket without ending
     /// a second time.
     func invalidate() {
-        refused = true
+        blockReason = .expired
         generation += 1
         outstanding.removeAll()
     }
@@ -96,9 +119,13 @@ public final class StoreLockCoordinator {
     private let scheduleMirrorFollowUp: (@MainActor @escaping () -> Void) -> Void
     private let assertion: CoalescedBackgroundAssertion
 
-    /// Keep the assertion up briefly after a save so the CloudKit export that
-    /// starts once `save()` has returned is still covered when its event arrives.
+    /// Keep the assertion up briefly after a save or mirror event so trailing
+    /// Core Data SQLite work stays covered after the notification arrives.
     public var coversMirrorFollowUp = false
+
+    /// Skip background commits outright instead of saving and waking CloudKit
+    /// mirroring during a locked-screen session or background wake.
+    public var defersBackgroundSaves = false
 
     private var deferred = false
     private var mirrorIDs: Set<UUID> = []
@@ -109,17 +136,26 @@ public final class StoreLockCoordinator {
     private var mirrorObserver: any NSObjectProtocol?
     private var mirrorCenter: NotificationCenter?
 
+    var isBackground: Bool {
+        phase() == .background
+    }
+
     public init(
         phase: @escaping @MainActor () -> StoreExecutionPhase,
         beginAssertion: @escaping @MainActor () -> Bool,
         endAssertion: @escaping @MainActor () -> Void,
+        canRetryAfterExpiration: @escaping @MainActor () -> Bool = { false },
         scheduleMirrorFollowUp: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void = { finish in
             finish()
         },
     ) {
         self.phase = phase
         self.scheduleMirrorFollowUp = scheduleMirrorFollowUp
-        assertion = CoalescedBackgroundAssertion(begin: beginAssertion, end: endAssertion)
+        assertion = CoalescedBackgroundAssertion(
+            begin: beginAssertion,
+            end: endAssertion,
+            canRetryAfterExpiration: canRetryAfterExpiration,
+        )
     }
 
     isolated deinit {
@@ -134,6 +170,10 @@ public final class StoreLockCoordinator {
         let background = phase() == .background
         let saveHold: CoalescedBackgroundAssertion.Hold?
         if background {
+            if defersBackgroundSaves {
+                deferred = true
+                return .deferred
+            }
             guard let hold = assertion.acquire() else {
                 deferred = true
                 return .deferred
@@ -175,6 +215,15 @@ public final class StoreLockCoordinator {
         return false
     }
 
+    /// Called when a new background lease begins (app refresh, Siri intent, or
+    /// post-audio pause) so an earlier expiration does not leave active mirror
+    /// events unprotected when fresh background execution time is available.
+    public func noteBackgroundExecutionRenewed() {
+        guard phase() == .background else { return }
+        assertion.renewIfBudgetAvailable()
+        refreshBackgroundHolds()
+    }
+
     /// Nothing unsaved remains, so a later foreground pass should not flush.
     func clearDeferred() {
         deferred = false
@@ -208,9 +257,15 @@ public final class StoreLockCoordinator {
     }
 
     func noteMirrorEventEnded(_ id: UUID) {
-        mirrorIDs.remove(id)
-        guard let hold = mirrorHolds.removeValue(forKey: id) else { return }
-        assertion.release(hold)
+        guard mirrorIDs.remove(id) != nil else { return }
+        let hold = mirrorHolds.removeValue(forKey: id)
+        let background = phase() == .background
+        if coversMirrorFollowUp, mirrorIDs.isEmpty, hold != nil || background == false {
+            armMirrorFollowUp(whileBackground: background)
+        }
+        if let hold {
+            assertion.release(hold)
+        }
     }
 
     /// CloudKit posts one notification when an import, export, or setup
