@@ -178,27 +178,46 @@ def der_ecdsa_to_jose(der: bytes) -> bytes:
     """Convert an OpenSSL DER ECDSA signature to the JWT R||S form (P-256)."""
     if len(der) < 8 or der[0] != 0x30:
         raise ApplyError("OpenSSL returned a signature that is not DER ECDSA.")
-    index = 2
-    if der[1] & 0x80:
-        index = 2 + (der[1] & 0x7F)
+    length_byte = der[1]
+    if length_byte & 0x80:
+        num_len_bytes = length_byte & 0x7F
+        if num_len_bytes == 0 or 2 + num_len_bytes > len(der):
+            raise ApplyError("OpenSSL returned a malformed ECDSA signature.")
+        seq_length = int.from_bytes(der[2 : 2 + num_len_bytes], "big")
+        if seq_length < 0x80 or der[2] == 0:
+            raise ApplyError("OpenSSL returned a non-canonical ECDSA signature.")
+        index = 2 + num_len_bytes
+    else:
+        seq_length = length_byte
+        index = 2
+    seq_end = index + seq_length
+    if seq_end != len(der):
+        raise ApplyError("OpenSSL returned a malformed ECDSA signature.")
 
     def read_int(offset: int) -> tuple[bytes, int]:
-        if offset + 1 >= len(der) or der[offset] != 0x02:
+        if offset + 1 >= seq_end or der[offset] != 0x02:
             raise ApplyError("OpenSSL returned a malformed ECDSA signature.")
         length = der[offset + 1]
         if length == 0 or length & 0x80:
             raise ApplyError("OpenSSL returned a malformed ECDSA signature.")
         start = offset + 2
         end = start + length
-        if end > len(der):
+        if end > seq_end:
             raise ApplyError("OpenSSL returned a truncated ECDSA signature.")
-        value = der[start:end].lstrip(b"\x00") or b"\x00"
+        raw = der[start:end]
+        if raw[0] & 0x80:
+            raise ApplyError("OpenSSL returned a malformed ECDSA signature.")
+        if len(raw) > 1 and raw[0] == 0x00 and (raw[1] & 0x80) == 0:
+            raise ApplyError("OpenSSL returned a non-canonical ECDSA signature.")
+        value = raw.lstrip(b"\x00") or b"\x00"
         if len(value) > 32:
             raise ApplyError("ECDSA signature integer is longer than P-256.")
         return value.rjust(32, b"\x00"), end
 
     r_bytes, index = read_int(index)
-    s_bytes, _ = read_int(index)
+    s_bytes, index = read_int(index)
+    if index != seq_end:
+        raise ApplyError("OpenSSL returned trailing bytes in the ECDSA signature.")
     return r_bytes + s_bytes
 
 
@@ -446,15 +465,18 @@ class AppStoreConnect:
             app
             for app in apps
             if isinstance(app, dict)
-            and (app.get("attributes") or {}).get("bundleId") == bundle_id
+            and isinstance(app.get("attributes"), dict)
+            and app["attributes"].get("bundleId") == bundle_id
             and app.get("id")
         ]
         if not matches:
             # filter[bundleId] is exact; some responses omit attributes when
             # fields[apps] is honored, so accept a single filtered row.
             filtered = [app for app in apps if isinstance(app, dict) and app.get("id")]
-            if len(filtered) == 1 and "bundleId" not in (filtered[0].get("attributes") or {}):
-                return str(filtered[0]["id"])
+            if len(filtered) == 1:
+                attrs = filtered[0].get("attributes")
+                if attrs is None or (isinstance(attrs, dict) and "bundleId" not in attrs):
+                    return str(filtered[0]["id"])
             raise ApplyError(f"No App Store Connect app has bundle id {bundle_id}.")
         return str(matches[0]["id"])
 
@@ -474,7 +496,9 @@ class AppStoreConnect:
         for item in builds:
             if not isinstance(item, dict):
                 continue
-            attributes = item.get("attributes") or {}
+            attributes = item.get("attributes")
+            if not isinstance(attributes, dict):
+                continue
             if str(attributes.get("version", "")) == str(build) and item.get("id"):
                 return item
         return None
@@ -526,7 +550,9 @@ def locale_id(localizations: list[Any], locale: str) -> str | None:
     for item in localizations:
         if not isinstance(item, dict):
             continue
-        attributes = item.get("attributes") or {}
+        attributes = item.get("attributes")
+        if not isinstance(attributes, dict):
+            continue
         if attributes.get("locale") == locale and item.get("id"):
             return str(item["id"])
     return None
@@ -571,7 +597,12 @@ def apply_notes(
                 app_id = client.find_app_id(bundle_id)
             found = client.find_build(app_id, version, build)
             if found is not None:
-                state = str((found.get("attributes") or {}).get("processingState") or "")
+                attributes = found.get("attributes")
+                state = (
+                    str(attributes.get("processingState") or "")
+                    if isinstance(attributes, dict)
+                    else ""
+                )
                 if state in {"FAILED", "INVALID"}:
                     emit(
                         f"::warning::Build {version} ({build}) is {state} in App Store "

@@ -262,6 +262,25 @@ class JwtTests(unittest.TestCase):
         # Long-form length byte on a P-256 INTEGER.
         with self.assertRaises(mod.ApplyError):
             mod.der_ecdsa_to_jose(b"\x30\x07\x02\x81\x01\x01\x02\x01\x01")
+        # Trailing garbage after a valid R||S sequence.
+        with self.assertRaises(mod.ApplyError):
+            mod.der_ecdsa_to_jose(b"\x30\x06\x02\x01\x01\x02\x01\x02\x00")
+        # Indefinite-length SEQUENCE.
+        with self.assertRaises(mod.ApplyError):
+            mod.der_ecdsa_to_jose(b"\x30\x80\x02\x01\x01\x02\x01\x02\x00\x00")
+        # Non-canonical long-form SEQUENCE length for a short body.
+        with self.assertRaises(mod.ApplyError):
+            mod.der_ecdsa_to_jose(b"\x30\x81\x06\x02\x01\x01\x02\x01\x02")
+        # SEQUENCE length shorter or longer than the remaining bytes.
+        with self.assertRaises(mod.ApplyError):
+            mod.der_ecdsa_to_jose(b"\x30\x04\x02\x01\x01\x02\x01\x02")
+        with self.assertRaises(mod.ApplyError):
+            mod.der_ecdsa_to_jose(b"\x30\x20\x02\x01\x01\x02\x01\x02")
+        # Negative integer (high bit set without leading 0x00) and non-minimal leading zero.
+        with self.assertRaises(mod.ApplyError):
+            mod.der_ecdsa_to_jose(b"\x30\x06\x02\x01\x80\x02\x01\x02")
+        with self.assertRaises(mod.ApplyError):
+            mod.der_ecdsa_to_jose(b"\x30\x07\x02\x02\x00\x01\x02\x01\x02")
 
 
 def jose_to_der(jose: bytes) -> bytes:
@@ -283,6 +302,19 @@ class AppLookupTests(unittest.TestCase):
         ])
         with self.assertRaises(mod.ApplyError):
             client.find_app_id("com.example.expected")
+
+    def test_malformed_non_dict_attributes_do_not_crash(self) -> None:
+        client = mod.AppStoreConnect(Mock(), FakeHttp())
+        client.get_pages = Mock(return_value=[{"id": "123", "attributes": "bad"}])
+        with self.assertRaises(mod.ApplyError):
+            client.find_app_id("com.example.expected")
+
+        client.get_pages = Mock(return_value=[{"id": "build-1", "attributes": ["bad"]}])
+        self.assertIsNone(client.find_build("app-1", "0.5.1", "32"))
+
+        self.assertIsNone(
+            mod.locale_id([{"id": "loc-1", "attributes": "bad"}], "en-US")
+        )
 
 
 class ApplyNotesTests(unittest.TestCase):
