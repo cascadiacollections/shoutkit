@@ -75,10 +75,10 @@ public enum StationGenre {
     /// Capitalizing every word is right for "Classic Rock" and wrong in two
     /// ways this repairs: a plural or possessive "s" after a digit or an
     /// apostrophe ("1980S", "80'S"), and initialisms ("Edm"). Everything else
-    /// is left exactly as it arrived, including its punctuation. Applying it
-    /// to its own output changes nothing.
+    /// is left as it arrived, including its punctuation, except that whitespace
+    /// is collapsed to single spaces. Applying it to its own output changes nothing.
     public static func label(for name: String) -> String {
-        name.split(separator: " ")
+        name.split(whereSeparator: \.isWhitespace)
             .map { displayWord(String($0)) }
             .joined(separator: " ")
     }
