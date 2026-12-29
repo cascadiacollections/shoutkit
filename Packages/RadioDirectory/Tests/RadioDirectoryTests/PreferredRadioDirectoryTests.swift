@@ -75,3 +75,25 @@ func `bundled directory resolves KEXP without shoutcast key`() async throws {
     #expect(endpoint.url.absoluteString == "https://kexp.streamguys1.com/kexp64.aac")
     #expect(endpoint.format == .aac)
 }
+
+@Test
+func `non-positive limits return empty without trapping`() async throws {
+    let preferred = PreferredRadioDirectory(
+        base: PreviewRadioDirectory(),
+        preferredStations: PreferredStations.all,
+    )
+    let bundled = BundledRadioDirectory(stations: PreferredStations.all)
+    let preview = PreviewRadioDirectory()
+
+    for limit in [0, -1] {
+        #expect(try await preferred.topStations(limit: limit).isEmpty)
+        #expect(try await preferred.searchStations(matching: "kexp", limit: limit).isEmpty)
+        #expect(try await preferred.stations(inGenre: "Indie", limit: limit).isEmpty)
+        #expect(try await bundled.topStations(limit: limit).isEmpty)
+        #expect(try await bundled.searchStations(matching: "kexp", limit: limit).isEmpty)
+        #expect(try await preview.topStations(limit: limit).isEmpty)
+        #expect(try await preview.searchStations(matching: "jazz", limit: limit).isEmpty)
+        #expect(try await preview.searchStations(matching: "jazz", limit: limit, filters: .none).isEmpty)
+        #expect(try await preview.stations(inGenre: "Jazz", limit: limit, filters: .none).isEmpty)
+    }
+}

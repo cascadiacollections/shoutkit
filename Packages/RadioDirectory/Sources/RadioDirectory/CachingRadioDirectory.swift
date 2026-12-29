@@ -129,6 +129,7 @@ public actor CachingRadioDirectory<C: Clock>: RadioDirectoryProviding, Directory
     }
 
     public func topStations(limit: Int) async throws(RadioDirectoryError) -> [Station] {
+        guard limit > 0 else { return [] }
         let identity = await snapshotIdentity()
         // A larger cached fetch can serve any smaller request, but only for
         // the region it was fetched under.
