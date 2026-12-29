@@ -280,4 +280,30 @@ struct ICYMetadataParserTests {
         #expect(info.artist == nil)
         #expect(info.title == "Orphan Title")
     }
+
+    // MARK: - Whitespace around equals
+
+    @Test func `whitespace after equals before quoted value parses cleanly`() {
+        let info = ICYMetadataParser.parseTrack(
+            from: "text = \"Journey - Don't Stop Believin\" amgTrackId = \"123\"",
+        )
+        #expect(info.artist == "Journey")
+        #expect(info.title == "Don't Stop Believin")
+    }
+
+    @Test func `ad cue marker with whitespace around equals is suppressed`() {
+        let info = ICYMetadataParser.parseTrack(
+            from: "text= \"Spot Block End\" amgTrackId= \"9876543\" length= \"00:00:00\"",
+        )
+        #expect(info.artist == nil)
+        #expect(info.title == nil)
+    }
+
+    @Test func `field boundary skips whitespace before equals`() throws {
+        let fields = try #require(ICYMetadataParser.fields(
+            from: "text=\"A - B\" amgTrackId = \"123\"",
+        ))
+        #expect(fields["text"] == "A - B")
+        #expect(fields["amgtrackid"] == "123")
+    }
 }

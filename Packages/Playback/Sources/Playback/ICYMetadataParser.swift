@@ -167,7 +167,7 @@ public enum ICYMetadataParser {
             guard let equals = rest.firstIndex(of: "=") else { return nil }
             let key = rest[..<equals].trimmingCharacters(in: .whitespaces).lowercased()
             guard !key.isEmpty, key.allSatisfy(isKeyCharacter) else { return nil }
-            rest = rest[rest.index(after: equals)...]
+            rest = rest[rest.index(after: equals)...].drop(while: \.isWhitespace)
 
             let value: String
             if let quote = rest.first, quote == "'" || quote == "\"" {
@@ -242,7 +242,11 @@ public enum ICYMetadataParser {
         while keyEnd != text.endIndex, isKeyCharacter(text[keyEnd]) {
             keyEnd = text.index(after: keyEnd)
         }
-        return keyEnd != cursor && keyEnd != text.endIndex && text[keyEnd] == "="
+        guard keyEnd != cursor else { return false }
+        while keyEnd != text.endIndex, text[keyEnd].isWhitespace {
+            keyEnd = text.index(after: keyEnd)
+        }
+        return keyEnd != text.endIndex && text[keyEnd] == "="
     }
 
     private static func isKeyCharacter(_ character: Character) -> Bool {
