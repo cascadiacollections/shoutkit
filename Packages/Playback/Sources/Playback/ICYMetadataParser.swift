@@ -139,7 +139,7 @@ public enum ICYMetadataParser {
     }
 
     private static func looksLikeKeyValueSoup(_ text: String) -> Bool {
-        text.contains("=\"") || text.contains("='")
+        text.range(of: #"=\s*["']"#, options: .regularExpression) != nil
     }
 
     /// Tokenizes a wire-format metadata block into lowercased-key fields, e.g.
@@ -167,7 +167,11 @@ public enum ICYMetadataParser {
             guard let equals = rest.firstIndex(of: "=") else { return nil }
             let key = rest[..<equals].trimmingCharacters(in: .whitespaces).lowercased()
             guard !key.isEmpty, key.allSatisfy(isKeyCharacter) else { return nil }
-            rest = rest[rest.index(after: equals)...]
+            let afterEquals = rest[rest.index(after: equals)...]
+            let trimmedAfterEquals = afterEquals.drop { $0.isWhitespace }
+            rest = (trimmedAfterEquals.first == "'" || trimmedAfterEquals.first == "\"")
+                ? trimmedAfterEquals
+                : afterEquals
 
             let value: String
             if let quote = rest.first, quote == "'" || quote == "\"" {
@@ -242,7 +246,11 @@ public enum ICYMetadataParser {
         while keyEnd != text.endIndex, isKeyCharacter(text[keyEnd]) {
             keyEnd = text.index(after: keyEnd)
         }
-        return keyEnd != cursor && keyEnd != text.endIndex && text[keyEnd] == "="
+        let hasKey = keyEnd != cursor
+        while keyEnd != text.endIndex, text[keyEnd].isWhitespace {
+            keyEnd = text.index(after: keyEnd)
+        }
+        return hasKey && keyEnd != text.endIndex && text[keyEnd] == "="
     }
 
     private static func isKeyCharacter(_ character: Character) -> Bool {
