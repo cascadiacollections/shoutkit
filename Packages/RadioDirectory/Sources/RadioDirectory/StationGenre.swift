@@ -79,7 +79,11 @@ public enum StationGenre {
     /// is collapsed to single spaces. Applying it to its own output changes nothing.
     public static func label(for name: String) -> String {
         name.split(whereSeparator: \.isWhitespace)
-            .map { displayWord(String($0)) }
+            .map { token in
+                token.split(separator: "/", omittingEmptySubsequences: false)
+                    .map { displayWord(String($0)) }
+                    .joined(separator: "/")
+            }
             .joined(separator: " ")
     }
 

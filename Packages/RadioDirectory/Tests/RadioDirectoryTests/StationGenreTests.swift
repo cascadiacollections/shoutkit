@@ -84,6 +84,7 @@ struct StationGenreTests {
     // MARK: - How it is printed
 
     @Test(arguments: [
+        ("80s/90s", "80s/90s"),
         ("1980s", "1980s"), ("80's", "80's"), ("edm", "EDM"), ("uk garage", "UK Garage"),
         ("rnb", "R&B"), ("classic rock", "Classic Rock"), ("hip-hop", "Hip-Hop"), ("children's", "Children's"),
     ])
