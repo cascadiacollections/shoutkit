@@ -105,6 +105,24 @@ struct PeakHoldTests {
         #expect(abs(hold.peaks[0] - (0.8 - PeakHold.fallRate * 0.1)) < 0.0001)
     }
 
+    @Test func `a sample that catches a falling cap starts a new hold`() {
+        var hold = PeakHold(bandCount: 1)
+        let start = ContinuousClock.now
+        let catchTime = start + .milliseconds(1200)
+        let quiet = AudioLevels(bands: [0.1])
+        hold.update(with: AudioLevels(bands: [1]), at: start)
+
+        // The cap would decay below 0.5 this frame, so the sample catches it.
+        hold.update(with: AudioLevels(bands: [0.5]), at: catchTime)
+        #expect(hold.peaks == [0.5])
+
+        hold.update(with: quiet, at: catchTime + .milliseconds(500))
+        #expect(hold.peaks == [0.5])
+
+        hold.update(with: quiet, at: catchTime + .milliseconds(700))
+        #expect(abs(hold.peaks[0] - (0.5 - PeakHold.fallRate * 0.1)) < 0.0001)
+    }
+
     @Test func `a change in band count resets the caps`() {
         var hold = PeakHold(bandCount: 2)
         hold.update(with: AudioLevels(bands: [0.5, 0.5]))
