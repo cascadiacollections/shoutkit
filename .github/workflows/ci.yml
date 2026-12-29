@@ -169,6 +169,8 @@ jobs:
         run: python3 .github/scripts/test_testflight_what_to_test.py
       - name: Check Xcode 27 selection
         run: python3 .github/scripts/select_xcode_27.py --self-test
+      - name: Check Xcode and simulator pairing
+        run: python3 .github/scripts/test_select_xcode_and_simulator.py
       - name: Test baseline summaries
         run: python3 .github/scripts/test_baseline_summary.py
       # The helper retries `xcrun metal` after a download. Ubuntu can stub

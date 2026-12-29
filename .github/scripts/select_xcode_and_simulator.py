@@ -17,14 +17,13 @@ to dlopen and the job burns ~20 minutes before reporting "Failed to load the
 test bundle". Run 35958089959 is the worked example: Xcode 27.2 beta against
 the only installed runtime, iOS 27.0.
 
-So: the newest Xcode whose iOS Simulator SDK (major.minor) has a matching
-installed iOS runtime with an available iPhone wins. If no Xcode matches,
-fall back to the image's default Xcode (`/Applications/Xcode.app`, which
-GitHub keeps pointed at the stable release) and the newest iPhone, with a
-warning — better a run that might work than a guaranteed red one.
+So: the newest Xcode with an iOS 27 device SDK whose iOS Simulator SDK
+(major.minor) has a matching installed runtime with an available iPhone wins.
+If no Xcode matches, fall back to the image's default Xcode
+(`/Applications/Xcode.app`), provided it has an iOS 27 device SDK, and the
+newest iPhone, with a warning.
 
-Diagnostics and `::warning::`/`::error::` annotations go to stderr. Exits
-non-zero only when there is no available iPhone simulator at all.
+Diagnostics and `::warning::`/`::error::` annotations go to stderr.
 
 Environment overrides, used only to exercise this off-runner:
   XCODE_GLOB  glob for Xcode bundles (default /Applications/Xcode*.app)
@@ -120,25 +119,31 @@ def main() -> int:
     # Newest SDK first; path is the tiebreak so the choice is stable run to run.
     candidates.sort(reverse=True)
     for sdk, bundle, developer_dir in candidates:
-        if sdk in iphones:
-            chosen_dir, runtime = developer_dir, sdk
-            log(f"Selected {bundle} with its matching iOS {'.'.join(map(str, sdk))} runtime")
-            break
+        if sdk not in iphones:
+            continue
+        device_sdk = sdk_version(developer_dir, "iphoneos")
+        if device_sdk is None or device_sdk[0] != 27:
+            shown = ".".join(map(str, device_sdk)) if device_sdk else "missing"
+            log(f"  {bundle}: skipping; iphoneos SDK is {shown}, expected 27.x")
+            continue
+        chosen_dir, runtime = developer_dir, sdk
+        log(f"Selected {bundle} with its matching iOS {'.'.join(map(str, sdk))} runtime")
+        break
     else:
         default = os.path.realpath(os.environ.get("XCODE_DEFAULT", "/Applications/Xcode.app"))
         chosen_dir = os.path.join(default, "Contents", "Developer")
         runtime = max(iphones)
         log(
-            "::warning::No installed Xcode has an iOS Simulator SDK matching an installed "
+            "::warning::No eligible Xcode has an iOS Simulator SDK matching an installed "
             f"iPhone runtime; falling back to {default} on iOS {'.'.join(map(str, runtime))}. "
             "If the test bundle fails to load, this mismatch is why."
         )
 
-    device_sdk = sdk_version(chosen_dir, "iphoneos")
-    if device_sdk is None or device_sdk[0] != 27:
-        shown = ".".join(map(str, device_sdk)) if device_sdk else "missing"
-        log(f"::error::Selected Xcode iphoneos SDK is {shown}; expected 27.x")
-        return 1
+        device_sdk = sdk_version(chosen_dir, "iphoneos")
+        if device_sdk is None or device_sdk[0] != 27:
+            shown = ".".join(map(str, device_sdk)) if device_sdk else "missing"
+            log(f"::error::Default Xcode iphoneos SDK is {shown}; expected 27.x")
+            return 1
     log(f"iphoneos SDK {'.'.join(map(str, device_sdk))}")
 
     # Device name is the tiebreak so a runner with several iPhones on the
