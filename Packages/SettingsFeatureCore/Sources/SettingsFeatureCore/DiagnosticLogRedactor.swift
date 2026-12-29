@@ -30,6 +30,7 @@ public enum DiagnosticLogRedactor {
 
     /// Keeps the newest suffix of `text` when it exceeds `maxCharacters`.
     public static func capped(_ text: String, maxCharacters: Int = defaultMaxCharacters) -> String {
+        guard maxCharacters > 0 else { return "" }
         guard text.count > maxCharacters else { return text }
         let start = text.index(text.endIndex, offsetBy: -maxCharacters)
         return "…\n" + text[start...]
