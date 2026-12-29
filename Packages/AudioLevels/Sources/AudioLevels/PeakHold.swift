@@ -1,7 +1,7 @@
 /// Peak caps for a level meter: each band's cap jumps to any louder level,
 /// holds there for ``holdDuration``, then falls at ``fallRate`` until a level
-/// catches it. Time-based rather than frame-based, so caps behave the same
-/// whether frames arrive ten or thirty times a second.
+/// catches it and starts a new hold. Decay is time-based rather than
+/// frame-based, so the fall rate is independent of frame timing.
 public struct PeakHold: Sendable, Equatable {
     public static let holdDuration = Duration.milliseconds(600)
 
@@ -43,7 +43,11 @@ public struct PeakHold: Sendable, Equatable {
                 heldSince[band] = nil
             }
             let elapsed = Self.seconds(effectiveNow - decayStart)
-            peaks[band] = max(level, peaks[band] - Self.fallRate * elapsed)
+            let decayedPeak = peaks[band] - Self.fallRate * elapsed
+            peaks[band] = max(level, decayedPeak)
+            if level >= decayedPeak {
+                heldSince[band] = effectiveNow
+            }
         }
     }
 
