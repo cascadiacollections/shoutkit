@@ -139,7 +139,7 @@ public enum ICYMetadataParser {
     }
 
     private static func looksLikeKeyValueSoup(_ text: String) -> Bool {
-        text.contains("=\"") || text.contains("='")
+        text.range(of: #"=\s*["']"#, options: .regularExpression) != nil
     }
 
     /// Tokenizes a wire-format metadata block into lowercased-key fields, e.g.

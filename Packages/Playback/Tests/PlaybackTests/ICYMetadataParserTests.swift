@@ -252,6 +252,35 @@ struct ICYMetadataParserTests {
         #expect(info.artist == "Big Audio Dynamite")
     }
 
+    @Test(arguments: [
+        "text = \"Spot Block End\" amgTrackId = \"123\"",
+        "x-key = \"value\" other = \"thing\"",
+        "title = 'x = \"y\"',artist=Someone",
+    ])
+    func `key value soup with whitespace around equals is suppressed`(metadata: String) {
+        let info = ICYMetadataParser.parseTrack(from: metadata)
+        #expect(info.artist == nil)
+        #expect(info.title == nil)
+    }
+
+    @Test func `whitespace around equals in quoted fields still parses`() {
+        let info = ICYMetadataParser.parseTrack(
+            from: "StreamTitle = 'Journey - Don't Stop Believin' amgTrackId = \"123\"",
+        )
+        #expect(info.artist == "Journey")
+        #expect(info.title == "Don't Stop Believin")
+    }
+
+    @Test func `whitespace after equals before quoted value parses without leaking quotes`() {
+        let info = ICYMetadataParser.parseTrack(from: "StreamTitle= 'Artist - Song';StreamUrl= '';")
+        #expect(info.artist == "Artist")
+        #expect(info.title == "Song")
+
+        let unquoted = ICYMetadataParser.parseTrack(from: "StreamTitle= - Orphan Title;")
+        #expect(unquoted.artist == nil)
+        #expect(unquoted.title == "Orphan Title")
+    }
+
     // MARK: - Fields tokenizer
 
     @Test func `fields tokenizes all pairs`() throws {
