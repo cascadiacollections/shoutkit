@@ -96,6 +96,11 @@ struct StationGenreTests {
         #expect(StationGenre.label(for: capitalized) == label)
     }
 
+    @Test func `genre labels recognize words separated by non-space whitespace`() {
+        #expect(StationGenre.label(for: "Uk\tGarage") == "UK Garage")
+        #expect(StationGenre.first(in: ["90s\u{00A0}edm"]) == "90s EDM")
+    }
+
     @Test(arguments: ["1980s", "EDM", "R&B", "Classic Rock", "Alternative / Indie", "Top 40", "", "DJs"])
     func `a label that is already right is left alone`(label: String) {
         #expect(StationGenre.label(for: label) == label)
