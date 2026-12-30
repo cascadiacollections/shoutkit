@@ -54,7 +54,9 @@ public enum StationGenre {
     }
 
     private static func isDecadeTag(_ tag: String, words: [String]) -> Bool {
-        if isDecade(words) { return true }
+        if isDecade(words) {
+            return true
+        }
         let parts = tag.split(separator: "/", omittingEmptySubsequences: false)
         return parts.count > 1 && parts.allSatisfy { isDecade(GenreNoise.significantWords(in: String($0))) }
     }
