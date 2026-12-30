@@ -35,9 +35,9 @@ public enum StationGenre {
     ///   directory records for this station. No list of the world's states
     ///   and provinces is needed to know that "california" on a station in
     ///   California is not its genre.
-    /// - A decade, while there is a style to print instead. "1980s, 1990s,
-    ///   hard rock" is a hard rock station. A station tagged with nothing but
-    ///   decades is captioned with the first of them, which is its format.
+    /// - A decade or a slash-separated list of decades, while there is a style
+    ///   to print instead. "1980s, 1990s, hard rock" is a hard rock station.
+    ///   A station tagged with nothing but decades keeps its first decade tag.
     ///
     /// Capitalized before it is labelled, as the genre strip's names are,
     /// because the directory's tags are lowercase.
@@ -47,10 +47,16 @@ public enum StationGenre {
         for tag in tags ?? [] {
             let words = GenreNoise.significantWords(in: tag)
             guard GenreNoise.isNoise(words) == false, places.contains(words) == false else { continue }
-            guard isDecade(words) else { return label(for: tag.capitalized) }
+            guard isDecadeTag(tag, words: words) else { return label(for: tag.capitalized) }
             decade = decade ?? tag
         }
         return decade.map { label(for: $0.capitalized) }
+    }
+
+    private static func isDecadeTag(_ tag: String, words: [String]) -> Bool {
+        if isDecade(words) { return true }
+        let parts = tag.split(separator: "/", omittingEmptySubsequences: false)
+        return parts.count > 1 && parts.allSatisfy { isDecade(GenreNoise.significantWords(in: String($0))) }
     }
 
     /// "80s", "1980s", "80's", and either with "music" after it, which is

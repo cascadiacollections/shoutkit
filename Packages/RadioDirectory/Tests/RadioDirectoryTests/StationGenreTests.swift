@@ -60,6 +60,13 @@ struct StationGenreTests {
         #expect(StationGenre.first(in: tags("usa,80s,90s")) == "80s")
     }
 
+    @Test func `slash-separated decades give way to a style but remain a fallback`() {
+        #expect(StationGenre.first(in: tags("80s/90s,hard rock")) == "Hard Rock")
+        #expect(StationGenre.first(in: tags("80s / 90's music,hard rock")) == "Hard Rock")
+        #expect(StationGenre.first(in: tags("80s/90s,2000s")) == "80s/90s")
+        #expect(StationGenre.first(in: tags("80s/rock,pop")) == "80s/Rock")
+    }
+
     @Test func `a decade with a style in the same tag is that style's genre`() {
         #expect(StationGenre.first(in: tags("1990s,90s hip hop,rap")) == "90s Hip Hop")
     }
