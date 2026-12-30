@@ -29,11 +29,18 @@ WANTED = {
 }
 
 
-def describe(identifier: str):
+def describe(identifier: object):
+    if not isinstance(identifier, str):
+        return None
     for suffix, spec in WANTED.items():
         if identifier.endswith(suffix):
             return spec
     return None
+
+
+def records(value: object):
+    if isinstance(value, list):
+        yield from (entry for entry in value if isinstance(entry, dict))
 
 
 def main() -> int:
@@ -44,14 +51,18 @@ def main() -> int:
         return 0
 
     rows = []
-    for test in tests if isinstance(tests, list) else []:
-        name = test.get("testIdentifier", "").split("/")[-1].removesuffix("()")
-        for run in test.get("testRuns", []):
-            device = run.get("device", {}).get("deviceName", "?")
-            for metric in run.get("metrics", []):
-                spec = describe(metric.get("identifier", ""))
-                values = metric.get("measurements") or []
-                if spec is None or not values:
+    for test in records(tests):
+        identifier = test.get("testIdentifier")
+        name = identifier.split("/")[-1].removesuffix("()") if isinstance(identifier, str) else "?"
+        for run in records(test.get("testRuns")):
+            device_info = run.get("device")
+            device = (device_info.get("deviceName") or "?") if isinstance(device_info, dict) else "?"
+            for metric in records(run.get("metrics")):
+                spec = describe(metric.get("identifier"))
+                values = metric.get("measurements")
+                if spec is None or not isinstance(values, list) or not values:
+                    continue
+                if any(type(value) not in (int, float) for value in values):
                     continue
                 label, scale, unit = spec
                 scaled = [value * scale for value in values]
