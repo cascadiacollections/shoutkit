@@ -132,7 +132,9 @@ struct ICYMetadataDemuxer {
             if let separator = key.lastIndex(of: ";") {
                 key = key[key.index(after: separator)...]
             }
-            rest = rest[rest.index(after: equals)...]
+            let afterEquals = rest[rest.index(after: equals)...]
+            let trimmedAfterEquals = afterEquals.drop { $0.isWhitespace }
+            rest = trimmedAfterEquals.first == "'" ? trimmedAfterEquals : afterEquals
 
             let value: Substring
             if rest.first == "'" {
@@ -182,7 +184,11 @@ struct ICYMetadataDemuxer {
 
     private static func startsWithKey(_ text: Substring) -> Bool {
         guard let equals = text.firstIndex(of: "=") else { return false }
-        let key = text[..<equals]
+        var keyEnd = equals
+        while keyEnd > text.startIndex, text[text.index(before: keyEnd)].isWhitespace {
+            keyEnd = text.index(before: keyEnd)
+        }
+        let key = text[..<keyEnd]
         return key.isEmpty == false && key.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
     }
 }
