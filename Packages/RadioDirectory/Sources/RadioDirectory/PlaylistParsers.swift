@@ -51,44 +51,6 @@ enum PlaylistParsers {
         return false
     }
 
-    /// `FileN=` values, keys matched without regard to case, ordered by N and
-    /// then by line. Blank values are skipped.
-    static func parsePLS(_ text: String) -> [String] {
-        let body = PlaylistText(text)
-        var found: [(order: PLSOrder, url: String)] = []
-        for (line, range) in body.lines.enumerated() {
-            guard let entry = plsEntry(in: body, range) else { continue }
-            found.append((PLSOrder(number: entry.number, line: line), entry.value))
-        }
-        return found.sorted { $0.order < $1.order }.map(\.url)
-    }
-
-    /// Where a `FileN=` entry goes: by N, then by line.
-    private struct PLSOrder: Comparable {
-        let number: Int
-        let line: Int
-
-        static func < (lhs: Self, rhs: Self) -> Bool {
-            (lhs.number, lhs.line) < (rhs.number, rhs.line)
-        }
-    }
-
-    /// `^\s*file(\d{1,9})\s*=(.*)$` on one line: the number and the trimmed value.
-    private static func plsEntry(in body: PlaylistText, _ range: Range<Int>) -> (number: Int, value: String)? {
-        let key = body.skippingSpaces(from: range.lowerBound, before: range.upperBound)
-        guard body.hasLiteral("file", at: key), key + 4 <= range.upperBound else { return nil }
-        let digitsEnd = body.skippingDigits(from: key + 4, before: range.upperBound)
-        guard (1 ... 9).contains(digitsEnd - key - 4) else { return nil }
-        let equals = body.skippingSpaces(from: digitsEnd, before: range.upperBound)
-        guard body.scalar(at: equals) == "=", equals < range.upperBound,
-              let number = Int(body.string(key + 4 ..< digitsEnd))
-        else {
-            return nil
-        }
-        let value = body.trimmed(equals + 1 ..< range.upperBound)
-        return value.isEmpty ? nil : (number, body.string(value))
-    }
-
     /// Plain and extended M3U: every line that is not blank or a `#` comment.
     static func parseM3U(_ text: String) -> [String] {
         let body = PlaylistText(text)

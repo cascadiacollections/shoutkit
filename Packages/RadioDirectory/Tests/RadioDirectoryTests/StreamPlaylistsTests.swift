@@ -27,7 +27,7 @@ private func entryURL(_ raw: String) -> String? {
     StreamPlaylists.entryURL(raw, base: base)?.absoluteString
 }
 
-private func entries(_ text: String, base: String = "https://radio.example/playlists/live.m3u") throws -> [String] {
+func entries(_ text: String, base: String = "https://radio.example/playlists/live.m3u") throws -> [String] {
     try StreamPlaylists.entries(in: text, base: url(base)).urls.map(\.absoluteString)
 }
 
@@ -102,33 +102,6 @@ func `reads the format from the body, not the name`() {
     #expect(PlaylistParsers.sniffFormat("File1=http://x") == .pls)
     #expect(PlaylistParsers.sniffFormat("\u{FEFF}File1=http://x") == .pls)
     #expect(PlaylistParsers.sniffFormat("http://x") == .m3u)
-}
-
-// MARK: - PLS
-
-@Test
-func `reads a SomaFM playlist in order`() throws {
-    #expect(try PlaylistParsers.parsePLS(playlistFixture("somafm-groovesalad.pls")) == [
-        "https://ice1.somafm.com/groovesalad-128-mp3",
-        "https://ice2.somafm.com/groovesalad-128-mp3",
-        "https://ice4.somafm.com/groovesalad-128-mp3",
-        "https://ice5.somafm.com/groovesalad-128-mp3",
-        "https://ice6.somafm.com/groovesalad-128-mp3",
-    ])
-}
-
-@Test
-func `reads mixed-case keys, CRLF, and out-of-order numbers`() throws {
-    #expect(try PlaylistParsers.parsePLS(playlistFixture("shoutcast-tunein.pls")) == [
-        "http://203.0.113.10:8000/;stream.nsv",
-        "http://203.0.113.20:8010/stream",
-        "http://203.0.113.30:8000/",
-    ])
-}
-
-@Test
-func `ignores titles, lengths and blank entries`() {
-    #expect(PlaylistParsers.parsePLS("[playlist]\nTitle1=http://not.example/\nFile1=\nFile2= x ") == ["x"])
 }
 
 // MARK: - M3U
