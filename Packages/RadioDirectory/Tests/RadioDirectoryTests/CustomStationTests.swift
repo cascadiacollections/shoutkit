@@ -78,10 +78,14 @@ func `station uses the given name and the host as subtitle`() throws {
     #expect(station.preferredStreamURL == url)
 }
 
-@Test
-func `station falls back to the host when the name is blank`() throws {
-    let url = try #require(URL(string: "http://www.radio.example.com:8000/live"))
-    #expect(CustomStation.station(name: " ", streamURL: url).name == "radio.example.com")
+@Test(arguments: ["www.", "WwW."])
+func `station falls back to the host when the name is blank`(prefix: String) throws {
+    let url = try #require(URL(string: "http://\(prefix)radio.example.com:8000/live"))
+    let station = CustomStation.station(name: " ", streamURL: url)
+
+    #expect(station.name == "radio.example.com")
+    #expect(station.genre == "radio.example.com")
+    #expect(station.preferredStreamURL == url)
 }
 
 /// Dropping `www.` from a host that is only `www.` left the station unnamed.
