@@ -35,6 +35,135 @@ is_mit() {
 violations=0
 checked=0
 
+extract_local_package_paths() {
+    python3 - "$1" <<'PY'
+import pathlib
+import re
+import sys
+
+text = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+
+
+def skip_string(src: str, start: int) -> int | None:
+    n = len(src)
+    i = start
+    while i < n and src[i] == "#":
+        i += 1
+    if i >= n or src[i] != '"':
+        return None
+    hashes = "#" * (i - start)
+    esc = "\\" + hashes
+    if src.startswith('"""', i):
+        close = '"""' + hashes
+        i += 3
+    else:
+        close = '"' + hashes
+        i += 1
+    while i < n:
+        if src.startswith(esc, i):
+            i += len(esc)
+            if i < n:
+                if src[i] == "(":
+                    depth = 1
+                    i += 1
+                    while i < n and depth > 0:
+                        nested = skip_string(src, i)
+                        if nested is not None:
+                            i = nested
+                            continue
+                        if src[i] == "(":
+                            depth += 1
+                        elif src[i] == ")":
+                            depth -= 1
+                        i += 1
+                    continue
+                i += 1
+            continue
+        if src.startswith(close, i):
+            return i + len(close)
+        i += 1
+    return n
+
+
+# Strip // and nested /* */ comments while preserving string literals.
+out = []
+i = 0
+n = len(text)
+while i < n:
+    end = skip_string(text, i)
+    if end is not None:
+        out.append(text[i:end])
+        i = end
+        continue
+    if text.startswith("//", i):
+        while i < n and text[i] != "\n":
+            out.append(" ")
+            i += 1
+        continue
+    if text.startswith("/*", i):
+        depth = 1
+        out.append("  ")
+        i += 2
+        while i < n and depth > 0:
+            if text.startswith("/*", i):
+                depth += 1
+                out.append("  ")
+                i += 2
+            elif text.startswith("*/", i):
+                depth -= 1
+                out.append("  ")
+                i += 2
+            else:
+                out.append("\n" if text[i] == "\n" else " ")
+                i += 1
+        continue
+    out.append(text[i])
+    i += 1
+
+cleaned = "".join(out)
+i = 0
+n = len(cleaned)
+token = ".package"
+while i < n:
+    end = skip_string(cleaned, i)
+    if end is not None:
+        i = end
+        continue
+    if cleaned.startswith(token, i):
+        j = i + len(token)
+        while j < n and cleaned[j].isspace():
+            j += 1
+        if j < n and cleaned[j] == "(":
+            depth = 1
+            k = j + 1
+            arg_start = k
+            args = []
+            while k < n and depth > 0:
+                str_end = skip_string(cleaned, k)
+                if str_end is not None:
+                    k = str_end
+                    continue
+                ch = cleaned[k]
+                if ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                    if depth == 0:
+                        args.append(cleaned[arg_start:k])
+                elif ch == "," and depth == 1:
+                    args.append(cleaned[arg_start:k])
+                    arg_start = k + 1
+                k += 1
+            for arg in args:
+                match = re.match(r'^\s*path\s*:\s*"([^"]+)"\s*$', arg)
+                if match:
+                    print(match.group(1))
+            i = k
+            continue
+    i += 1
+PY
+}
+
 # Package.swift lives at <pkg>/Package.swift; packages nest one level deep
 # (Packages/Foo) or two (Packages/Features/BrowseFeature).
 while IFS= read -r manifest; do
@@ -44,11 +173,16 @@ while IFS= read -r manifest; do
     is_mit "$pkg_dir" || continue
     checked=$((checked + 1))
 
-    # Extract the relative path from each `.package(path: "../Foo")` entry.
+    # Extract each local `.package(..., path: "../Foo", ...)` dependency path.
     while IFS= read -r rel_path; do
         [ -n "$rel_path" ] || continue
-        dep_dir=$(cd "$pkg_dir" && cd "$(dirname "$rel_path")" 2>/dev/null && pwd)/$(basename "$rel_path")
         dep_name=$(basename "$rel_path")
+        if ! parent_dir=$(cd "$pkg_dir" && cd "$(dirname "$rel_path")" 2>/dev/null && pwd); then
+            echo "error: $pkg_name declares .package(path: \"$rel_path\") but its parent directory does not exist" >&2
+            violations=$((violations + 1))
+            continue
+        fi
+        dep_dir="$parent_dir/$dep_name"
 
         if [ ! -d "$dep_dir" ]; then
             echo "error: $pkg_name declares .package(path: \"$rel_path\") but $dep_dir does not exist" >&2
@@ -63,7 +197,7 @@ while IFS= read -r manifest; do
             echo "       or by removing the dependency." >&2
             violations=$((violations + 1))
         fi
-    done < <(grep -oE '\.package\(path: *"[^"]+"' "$manifest" | grep -oE '"[^"]+"' | tr -d '"')
+    done < <(extract_local_package_paths "$manifest")
 done < <(find "$packages_dir" -name Package.swift -not -path '*/.build/*')
 
 if [ "$checked" -eq 0 ]; then

@@ -159,6 +159,44 @@ struct DiagnosticsPayloadStoreTests {
         #expect(transaction.averageTLSMilliseconds == nil)
     }
 
+    @Test func `honors explicit unit alongside network transaction duration`() throws {
+        let payload = try JSONSerialization.data(withJSONObject: [
+            "networkTransactionMetrics": [
+                [
+                    "domain": "stream.example",
+                    "dns": ["duration": 150, "unit": "ms"],
+                    "connect": ["duration": 2500, "unit": "us"],
+                    "tls": ["duration": "125", "unit": "ms"],
+                    "request": ["duration": 1.5, "unit": "s"],
+                    "response": ["duration": 2_000_000, "unit": "ns"],
+                    "cumulative": ["duration": "2 s", "unit": "ms"],
+                ],
+                [
+                    "domain": "nested.example",
+                    "dns": ["duration": ["value": 2, "unit": "s"], "unit": "ms"],
+                    "connect": ["duration": 1.5],
+                    "tls": ["average": 100, "duration": 250, "unit": "ms"],
+                ],
+            ],
+        ])
+        let store = try DiagnosticsPayloadStore.inMemory()
+        try store.persist(metricPayloads: [payload], diagnosticPayloads: [], receivedAt: Date())
+
+        let summary = try #require(store.metricPayloadSummaries(limit: 1).first)
+        let first = try #require(summary.networkTransactions.first)
+        #expect(first.averageDNSMilliseconds == 150)
+        #expect(first.averageConnectMilliseconds == 2.5)
+        #expect(first.averageTLSMilliseconds == 125)
+        #expect(first.averageRequestMilliseconds == 1500)
+        #expect(first.averageResponseMilliseconds == 2)
+        #expect(first.averageTotalMilliseconds == 2000)
+
+        let second = try #require(summary.networkTransactions.last)
+        #expect(second.averageDNSMilliseconds == 2000)
+        #expect(second.averageConnectMilliseconds == 1500)
+        #expect(second.averageTLSMilliseconds == 250)
+    }
+
     @Test func `ignores a histogram whose bucket counts do not fit an Int`() throws {
         let store = try DiagnosticsPayloadStore.inMemory()
         for counts in [[1e19], [1e308, 1e308]] {

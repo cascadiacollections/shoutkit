@@ -107,6 +107,26 @@ struct ICYMetadataDemuxerTests {
         #expect(ICYMetadataDemuxer.parse(Data("StreamTitle='Rock 'n' Roll'".utf8))?["StreamTitle"] == "Rock 'n' Roll")
     }
 
+    @Test func `whitespace around equals in quoted fields still parses`() {
+        let both = ICYMetadataDemuxer.parse(
+            Data("StreamTitle = 'Artist - Song';StreamUrl = 'https://x.example';".utf8),
+        )
+        #expect(both?["StreamTitle"] == "Artist - Song")
+        #expect(both?["StreamUrl"] == "https://x.example")
+
+        let spacedKey = ICYMetadataDemuxer.parse(
+            Data("StreamTitle='Artist - Song'; StreamUrl = 'https://x.example';".utf8),
+        )
+        #expect(spacedKey?["StreamTitle"] == "Artist - Song")
+        #expect(spacedKey?["StreamUrl"] == "https://x.example")
+
+        let apostrophe = ICYMetadataDemuxer.parse(
+            Data("StreamTitle = 'Journey - Don't Stop Believin''; StreamUrl\t=\t'';".utf8),
+        )
+        #expect(apostrophe?["StreamTitle"] == "Journey - Don't Stop Believin'")
+        #expect(apostrophe?["StreamUrl"] == "")
+    }
+
     // `icy-metaint` is a count of bytes. `Int(_:)` also takes a sign, so
     // `+16` meant 16 and titles were read from the wrong bytes, which is the
     // rule shoutkit-browser-extension#290 made strict: digits only.

@@ -249,7 +249,8 @@ enum DiagnosticsMetricSummaryExtractor {
     ) -> Double? {
         if let dictionary = dictionary(forKeys: dictionaryKeys, in: object) {
             if let duration = dictionary["duration"] {
-                return durationMilliseconds(from: duration, defaultUnit: .seconds)
+                let explicitUnit = DurationUnit(rawValue: string(forKeys: ["unit"], in: dictionary) ?? "")
+                return durationMilliseconds(from: duration, defaultUnit: explicitUnit ?? .seconds)
             }
             return durationMilliseconds(from: dictionary, defaultUnit: .seconds)
         }

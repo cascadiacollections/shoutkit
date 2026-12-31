@@ -39,6 +39,58 @@ TARGET_NAMES = (
 )
 
 
+def _skip_comment(text: str, start: int) -> int | None:
+    """Return the index just past a // or nested /* */ Swift comment starting at start."""
+    length = len(text)
+    if start + 1 >= length or text[start] != "/":
+        return None
+    nxt = text[start + 1]
+    if nxt == "/":
+        i = start + 2
+        while i < length and text[i] != "\n":
+            i += 1
+        return i
+    if nxt == "*":
+        depth = 1
+        i = start + 2
+        while i < length and depth > 0:
+            if i + 1 < length and text[i] == "/" and text[i + 1] == "*":
+                depth += 1
+                i += 2
+            elif i + 1 < length and text[i] == "*" and text[i + 1] == "/":
+                depth -= 1
+                i += 2
+            else:
+                i += 1
+        return i
+    return None
+
+
+def _skip_interpolation(text: str, open_paren: int) -> int:
+    """Return the index just past the ')' matching '(' at open_paren."""
+    depth = 1
+    i = open_paren + 1
+    length = len(text)
+    while i < length:
+        string_end = _skip_string_literal(text, i)
+        if string_end is not None:
+            i = string_end
+            continue
+        comment_end = _skip_comment(text, i)
+        if comment_end is not None:
+            i = comment_end
+            continue
+        ch = text[i]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return length
+
+
 def _skip_string_literal(text: str, start: int) -> int | None:
     """Return the index just past a Swift string literal starting at start."""
     length = len(text)
@@ -61,6 +113,9 @@ def _skip_string_literal(text: str, start: int) -> int | None:
         if text.startswith(escape_prefix, i):
             i += len(escape_prefix)
             if i < length:
+                if text[i] == "(":
+                    i = _skip_interpolation(text, i)
+                    continue
                 i += 1
             continue
         if text.startswith(closing, i):
@@ -326,6 +381,51 @@ def self_test() -> int:
         and "SnapshotTesting" in raw_blocks[0][1]
         and "CustomDump" in raw_blocks[1][1],
         "extended string literals must not break target scanning",
+    )
+
+    # 4d. String interpolation containing nested strings, parens, or comments must not close early.
+    interp_manifest = r'''
+    let package = Package(
+        targets: [
+            .target(
+                name: "pkg-\(")")",
+                dependencies: ["SnapshotTesting"]
+            ),
+            .target(
+                name: "pkg-\(foo("a)b"))",
+                dependencies: ["CustomDump"]
+            ),
+            .target(
+                name: #"\#("a\"#)")"#,
+                dependencies: ["SnapshotTesting"]
+            ),
+            .target(
+                name: "cmt-\(/* ) */ "x)y")",
+                dependencies: ["InlineSnapshotTesting"]
+            ),
+            .target(
+                name: """
+                ml-\(")")
+                """,
+                dependencies: ["SnapshotTesting"]
+            ),
+            .target(
+                name: #"\(")")"#,
+                dependencies: ["CustomDump"]
+            ),
+        ]
+    )
+    '''
+    interp_blocks = target_blocks(interp_manifest)
+    check(
+        len(interp_blocks) == 6
+        and "SnapshotTesting" in interp_blocks[0][1]
+        and "CustomDump" in interp_blocks[1][1]
+        and "SnapshotTesting" in interp_blocks[2][1]
+        and "InlineSnapshotTesting" in interp_blocks[3][1]
+        and "SnapshotTesting" in interp_blocks[4][1]
+        and "CustomDump" in interp_blocks[5][1],
+        "string interpolation must not truncate .target( before banned dependencies",
     )
 
     # 5. Custom packages_dir checks its sibling HolmdelApp project, not CWD.
