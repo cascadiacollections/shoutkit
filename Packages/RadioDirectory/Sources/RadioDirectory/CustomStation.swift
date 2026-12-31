@@ -149,6 +149,6 @@ public enum CustomStation {
         let host = url.host() ?? url.absoluteString
         // Not for a host that is nothing but the prefix: `www.` would leave
         // the station with no name at all.
-        return host.hasPrefix("www.") && host.count > 4 ? String(host.dropFirst(4)) : host
+        return host.count > 4 && host.prefix(4).lowercased() == "www." ? String(host.dropFirst(4)) : host
     }
 }
