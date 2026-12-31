@@ -51,16 +51,31 @@ enum PlaylistParsers {
         return false
     }
 
-    /// `FileN=` values, keys matched without regard to case, ordered by N and
-    /// then by line. Blank values are skipped.
+    /// `FileN=` values from `[playlist]` (or from a headerless file), ordered
+    /// by N and then by line. Keys are case-insensitive and blank values are skipped.
     static func parsePLS(_ text: String) -> [String] {
         let body = PlaylistText(text)
         var found: [(order: PLSOrder, url: String)] = []
-        for (line, range) in body.lines.enumerated() {
+        for (line, range) in plsEntryLines(in: body).enumerated() {
             guard let entry = plsEntry(in: body, range) else { continue }
             found.append((PLSOrder(number: entry.number, line: line), entry.value))
         }
         return found.sorted { $0.order < $1.order }.map(\.url)
+    }
+
+    private static func plsEntryLines(in body: PlaylistText) -> ArraySlice<Range<Int>> {
+        func isSection(_ line: Range<Int>) -> Bool {
+            let text = body.trimmed(line)
+            return text.count >= 2 && body.scalars[text.lowerBound] == "[" && body.scalars[text.upperBound - 1] == "]"
+        }
+
+        let lines = body.lines
+        guard let firstSection = lines.firstIndex(where: isSection) else { return lines[...] }
+        guard let playlist = lines[firstSection...].firstIndex(where: { line in
+            let text = body.trimmed(line)
+            return text.count == 10 && body.hasLiteral("[playlist]", at: text.lowerBound)
+        }) else { return [] }
+        return lines[(playlist + 1)...].prefix { isSection($0) == false }
     }
 
     /// Where a `FileN=` entry goes: by N, then by line.

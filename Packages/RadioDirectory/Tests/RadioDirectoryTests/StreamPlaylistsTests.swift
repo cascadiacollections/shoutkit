@@ -131,6 +131,28 @@ func `ignores titles, lengths and blank entries`() {
     #expect(PlaylistParsers.parsePLS("[playlist]\nTitle1=http://not.example/\nFile1=\nFile2= x ") == ["x"])
 }
 
+@Test
+func `reads PLS entries only from the playlist section`() throws {
+    let text = """
+    [metadata]
+    File1=https://radio.example/preview
+      [Playlist]
+    File3=https://radio.example/backup
+    File2=https://radio.example/live
+    [archive]
+    File4=https://radio.example/old
+    """
+    #expect(try entries(text) == ["https://radio.example/live", "https://radio.example/backup"])
+}
+
+@Test
+func `keeps supporting headerless PLS entries`() throws {
+    #expect(try entries("File2=https://radio.example/backup\nFile1=https://radio.example/live") == [
+        "https://radio.example/live",
+        "https://radio.example/backup",
+    ])
+}
+
 // MARK: - M3U
 
 @Test
