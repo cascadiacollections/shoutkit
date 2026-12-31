@@ -20,6 +20,11 @@ struct StationNameFormatterTests {
         #expect(StationNameFormatter.normalize("Radio (Foo]") == "Radio (Foo]")
     }
 
+    @Test func `an unmatched opener before a tag does not swallow name text`() {
+        #expect(StationNameFormatter.normalize("Radio (Live (128k)") == "Radio (Live")
+        #expect(StationNameFormatter.normalize("Radio [Live [HD]") == "Radio [Live")
+    }
+
     @Test func `whitespace runs collapse`() {
         #expect(StationNameFormatter.normalize("Classic   Rock_101") == "Classic Rock 101")
     }

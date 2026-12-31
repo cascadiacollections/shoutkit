@@ -7,7 +7,9 @@ import Foundation
 /// (`[HD]`, `(128k)`) that describe the feed rather than the station.
 public enum StationNameFormatter {
     /// Matches a bracketed or parenthesized clutter tag, e.g. `[HD]` or `(128k)`.
-    private static let clutterTagPattern = #"\[[^\]]{0,24}\]|\([^\)]{0,24}\)"#
+    /// A second opener of the same kind starts a new candidate, so an unmatched
+    /// opener in the name cannot swallow text before a valid tag.
+    private static let clutterTagPattern = #"\[[^\[\]]{0,24}\]|\([^()]{0,24}\)"#
 
     public static func normalize(_ rawName: String) -> String {
         let name = rawName
