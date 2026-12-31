@@ -167,7 +167,11 @@ public enum ICYMetadataParser {
             guard let equals = rest.firstIndex(of: "=") else { return nil }
             let key = rest[..<equals].trimmingCharacters(in: .whitespaces).lowercased()
             guard !key.isEmpty, key.allSatisfy(isKeyCharacter) else { return nil }
-            rest = rest[rest.index(after: equals)...].drop(while: \.isWhitespace)
+            let afterEquals = rest[rest.index(after: equals)...]
+            let trimmedAfterEquals = afterEquals.drop { $0.isWhitespace }
+            rest = (trimmedAfterEquals.first == "'" || trimmedAfterEquals.first == "\"")
+                ? trimmedAfterEquals
+                : afterEquals
 
             let value: String
             if let quote = rest.first, quote == "'" || quote == "\"" {
