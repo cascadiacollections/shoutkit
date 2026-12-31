@@ -15,6 +15,7 @@ kilobytes, so neither adds anything.
 from __future__ import annotations
 
 import json
+import math
 import statistics
 import sys
 
@@ -65,7 +66,12 @@ def main() -> int:
                 if any(type(value) not in (int, float) for value in values):
                     continue
                 label, scale, unit = spec
-                scaled = [value * scale for value in values]
+                try:
+                    scaled = [value * scale for value in values]
+                except OverflowError:
+                    continue
+                if not all(math.isfinite(value) for value in scaled):
+                    continue
                 rows.append(
                     f"| {name} | {label} | {statistics.median(scaled):.2f} {unit} "
                     f"| {min(scaled):.2f}–{max(scaled):.2f} | {len(scaled)} | {device} |"
