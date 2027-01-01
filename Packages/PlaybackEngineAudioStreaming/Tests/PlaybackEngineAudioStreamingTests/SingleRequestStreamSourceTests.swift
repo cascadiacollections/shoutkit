@@ -231,4 +231,62 @@ struct SingleRequestStreamSourceTests {
         #expect(delegate.audio.withLock { $0 } == body)
         #expect(delegate.endOfFile.withLock { $0 })
     }
+
+    /// The player's `pause()` suspends the source with body bytes still queued
+    /// behind it. Those queued behind the `resume()` used to be delivered first.
+    @Test func `audio arriving just after a resume stays behind the audio held while suspended`() {
+        let queue = DispatchQueue(label: "test.source.order")
+        let delegate = RecordingSourceDelegate()
+        let source = makeSource(queue: queue)
+        source.delegate = delegate
+        queue.sync {
+            source.suspend()
+            source.receive(Data([1, 2]))
+            source.resume()
+            source.receive(Data([3, 4]))
+        }
+        queue.sync {}
+
+        #expect(delegate.audio.withLock { $0 } == Data([1, 2, 3, 4]))
+    }
+
+    /// The player stops reading at the end of the file, so an end reported
+    /// ahead of the held audio cut off the last seconds of a paused programme.
+    @Test func `the end of the stream waits for audio held while suspended`() {
+        let queue = DispatchQueue(label: "test.source.end")
+        let delegate = RecordingSourceDelegate()
+        let source = makeSource(queue: queue)
+        source.delegate = delegate
+        queue.sync {
+            source.suspend()
+            source.receive(Data([1, 2]))
+            source.complete(error: nil)
+        }
+        #expect(delegate.endOfFile.withLock { $0 } == false)
+
+        source.resume()
+        queue.sync {}
+        #expect(delegate.audio.withLock { $0 } == Data([1, 2]))
+        #expect(delegate.endOfFile.withLock { $0 })
+    }
+
+    /// Held audio counts: the stream did start, so its error is the player's.
+    @Test func `an error behind held audio goes to the player, not the fallback`() {
+        let queue = DispatchQueue(label: "test.source.error")
+        let fallbacks = FallbackCounter()
+        let delegate = RecordingSourceDelegate()
+        let source = makeSource(queue: queue, fallbacks: fallbacks)
+        source.delegate = delegate
+        queue.sync {
+            source.suspend()
+            source.receive(Data([1, 2]))
+            source.complete(error: URLError(.networkConnectionLost))
+        }
+        source.resume()
+        queue.sync {}
+
+        #expect(delegate.audio.withLock { $0 } == Data([1, 2]))
+        #expect(delegate.errors.withLock { $0 } == 1)
+        #expect(fallbacks.count.withLock { $0 } == 0)
+    }
 }

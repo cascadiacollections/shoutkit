@@ -47,8 +47,15 @@ final class SingleRequestStreamSource: NSObject, CoreAudioStreamSource, @uncheck
         var hasDeliveredAudio = false
         var isSuspended = false
         var pending: [Data] = []
+        /// Set when the request ended while `pending` still held audio.
+        var heldCompletion: Completion?
         var didFallBack = false
         var isClosed = false
+    }
+
+    /// How the request ended; `error` is nil at the end of the body.
+    private struct Completion {
+        let error: Error?
     }
 
     /// Whether this source should handle `url`: http(s), and not a file
@@ -128,6 +135,7 @@ final class SingleRequestStreamSource: NSObject, CoreAudioStreamSource, @uncheck
         let (session, task) = state.withLock { state -> (URLSession?, URLSessionDataTask?) in
             state.isClosed = true
             state.pending.removeAll()
+            state.heldCompletion = nil
             defer {
                 state.session = nil
                 state.task = nil
@@ -195,14 +203,76 @@ final class SingleRequestStreamSource: NSObject, CoreAudioStreamSource, @uncheck
     }
 
     private func flushPending() {
-        let chunks = state.withLock { state -> [Data] in
-            guard state.isSuspended == false else { return [] }
-            defer { state.pending.removeAll() }
-            return state.pending
+        let (chunks, completion) = state.withLock { state -> ([Data], Completion?) in
+            guard state.isSuspended == false else { return ([], nil) }
+            defer {
+                state.pending.removeAll()
+                state.heldCompletion = nil
+            }
+            return (state.pending, state.heldCompletion)
         }
         for chunk in chunks {
             deliver(chunk)
         }
+        if let completion {
+            finish(completion)
+        }
+    }
+
+    /// Delivers body bytes, or holds them while the player has no room. Bytes
+    /// that arrive after `resume()` but before its flush has run are held too:
+    /// delivered at once, they would overtake the ones already waiting.
+    func receive(_ data: Data) {
+        let held = state.withLock { state -> Bool in
+            guard state.isSuspended || state.pending.isEmpty == false else { return false }
+            state.pending.append(data)
+            return true
+        }
+        if held == false {
+            deliver(data)
+        }
+    }
+
+    /// The request ended. The player drops audio that arrives after the end of
+    /// the file, so the end waits for any audio still held.
+    func complete(error: Error?) {
+        let completion = Completion(error: error)
+        let held = state.withLock { state -> Bool in
+            guard state.pending.isEmpty == false else { return false }
+            state.heldCompletion = completion
+            return true
+        }
+        if held == false {
+            finish(completion)
+        }
+    }
+
+    private func finish(_ completion: Completion) {
+        // A body shorter than the header prefix ("IC", "HT") is held until the
+        // next bytes prove what it is. The connection ending is that proof:
+        // hand the bytes on, or a tiny response is dropped and a longer one
+        // that died mid-header loses the audio already withheld.
+        let undecided = state.withLock { state -> Data in
+            guard var reader = state.inBodyHeaders else { return Data() }
+            let buffered = reader.takeBuffered()
+            state.inBodyHeaders = nil
+            return buffered
+        }
+        if undecided.isEmpty == false {
+            deliver(undecided)
+        }
+        guard let error = completion.error else {
+            delegate?.endOfFileOccurred(source: self)
+            return
+        }
+        if (error as? URLError)?.code == .cancelled {
+            return
+        }
+        if state.withLock({ $0.hasDeliveredAudio }) == false {
+            fallBack()
+            return
+        }
+        delegate?.errorOccurred(source: self, error: error)
     }
 
     /// Strips in-body ICY headers and metadata, then passes the audio on.
@@ -290,43 +360,11 @@ extension SingleRequestStreamSource: URLSessionDataDelegate {
 
     func urlSession(_: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard isCurrent(dataTask) else { return }
-        let held = state.withLock { state -> Bool in
-            guard state.isSuspended else { return false }
-            state.pending.append(data)
-            return true
-        }
-        if held == false {
-            deliver(data)
-        }
+        receive(data)
     }
 
     func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard isCurrent(task) else { return }
-        // A body shorter than the header prefix ("IC", "HT") is held until the
-        // next bytes prove what it is. The connection ending is that proof:
-        // hand the bytes on, or a tiny response is dropped and a longer one
-        // that died mid-header loses the audio already withheld.
-        let undecided = state.withLock { state -> Data in
-            guard var reader = state.inBodyHeaders else { return Data() }
-            let buffered = reader.takeBuffered()
-            state.inBodyHeaders = nil
-            return buffered
-        }
-        if undecided.isEmpty == false {
-            deliver(undecided)
-        }
-        let deliveredAudio = state.withLock { $0.hasDeliveredAudio }
-        if let error {
-            if (error as? URLError)?.code == .cancelled {
-                return
-            }
-            if deliveredAudio == false {
-                fallBack()
-                return
-            }
-            delegate?.errorOccurred(source: self, error: error)
-        } else {
-            delegate?.endOfFileOccurred(source: self)
-        }
+        complete(error: error)
     }
 }
