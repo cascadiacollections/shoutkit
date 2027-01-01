@@ -21,11 +21,13 @@ extension PlaylistParsers {
 
         let lines = body.lines
         guard let firstSection = lines.firstIndex(where: isSection) else { return lines[...] }
-        guard let playlist = lines[firstSection...].firstIndex(where: { line in
-            let text = body.trimmed(line)
-            return text.count == 10 && body.hasLiteral("[playlist]", at: text.lowerBound)
-        }) else { return [] }
+        guard let playlist = lines[firstSection...].firstIndex(where: { isPLSHeader(in: body, $0) }) else { return [] }
         return lines[(playlist + 1)...].prefix { isSection($0) == false }
+    }
+
+    static func isPLSHeader(in body: PlaylistText, _ line: Range<Int>) -> Bool {
+        let text = body.trimmed(line)
+        return text.count == 10 && body.hasLiteral("[playlist]", at: text.lowerBound)
     }
 
     /// Where a `FileN=` entry goes: by N, then by line.
