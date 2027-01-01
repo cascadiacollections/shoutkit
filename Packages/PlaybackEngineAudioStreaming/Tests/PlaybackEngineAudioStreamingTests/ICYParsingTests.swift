@@ -210,6 +210,22 @@ struct ICYInBodyHeadersTests {
         #expect(reader.process(header + Data([9])).fields?.metadataStep == 0)
     }
 
+    @Test func `empty or whitespace header values keep defaults and earlier valid values`() {
+        let empty = Data("ICY 200 OK\r\nicy-metaint: 8192\r\ncontent-type:\r\n\r\n".utf8)
+        #expect(ICYInBodyHeaders.parse(empty) == .init(metadataStep: 8192, fileType: kAudioFileMP3Type))
+
+        let whitespace = Data("ICY 200 OK\r\nicy-metaint: 8192\r\ncontent-type:   \r\n\r\n".utf8)
+        #expect(ICYInBodyHeaders.parse(whitespace) == .init(metadataStep: 8192, fileType: kAudioFileMP3Type))
+
+        let clobber = Data(
+            "ICY 200 OK\r\nicy-metaint: 8192\r\nicy-metaint:\r\ncontent-type: audio/aacp\r\ncontent-type:\r\n\r\n".utf8,
+        )
+        #expect(ICYInBodyHeaders.parse(clobber) == .init(metadataStep: 8192, fileType: kAudioFileAAC_ADTSType))
+
+        let emptyKey = Data("ICY 200 OK\r\n: ignored\r\nicy-metaint: 16\r\n\r\n".utf8)
+        #expect(ICYInBodyHeaders.parse(emptyKey) == .init(metadataStep: 16, fileType: kAudioFileMP3Type))
+    }
+
     @Test func `a prefix that is not a header is released with the deciding bytes`() {
         var reader = ICYInBodyHeaders()
         #expect(reader.process(Data("IC".utf8)).remainder.isEmpty)
