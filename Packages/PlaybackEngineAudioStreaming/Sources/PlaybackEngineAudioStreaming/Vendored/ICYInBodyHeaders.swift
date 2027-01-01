@@ -130,9 +130,12 @@ struct ICYInBodyHeaders {
         let text = ICYText.decode(block)
         var fields: [String: String] = [:]
         for line in text.components(separatedBy: CharacterSet(charactersIn: "\r\n")) where line.isEmpty == false {
-            let parts = line.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: true)
-            if let key = parts.first, let value = parts.last {
-                fields[key.lowercased()] = value.trimmingCharacters(in: .whitespaces)
+            let parts = line.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2 else { continue }
+            let key = parts[0].lowercased()
+            let value = parts[1].trimmingCharacters(in: .whitespaces)
+            if key.isEmpty == false, value.isEmpty == false {
+                fields[key] = value
             }
         }
         let step = ICYMetadataDemuxer.metadataStep(fromHeaderValue: fields["icy-metaint"])
