@@ -172,7 +172,9 @@ jobs:
       - name: Check Xcode and simulator pairing
         run: python3 .github/scripts/test_select_xcode_and_simulator.py
       - name: Test baseline summaries
-        run: python3 .github/scripts/test_baseline_summary.py
+        run: |
+          python3 .github/scripts/test_baseline_summary.py
+          python3 .github/scripts/test_xccov_summary.py
       # The helper retries `xcrun metal` after a download. Ubuntu can stub
       # that race; the mac jobs should not pay for the check.
       - name: Check Metal Toolchain helper

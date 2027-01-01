@@ -29,7 +29,13 @@ def main() -> int:
         # is close to fully covered by construction.
         if name.endswith(".xctest"):
             continue
-        rows.append(f"| {name} | {target.get('lineCoverage', 0.0) * 100:.1f}% |")
+        coverage = target.get("lineCoverage")
+        # Zero executable lines has no denominator, unlike a measured 0%.
+        if coverage is None or target.get("executableLines") == 0:
+            percent = "no data"
+        else:
+            percent = f"{coverage * 100:.1f}%"
+        rows.append(f"| {name} | {percent} |")
 
     if not rows:
         print("Coverage report contained no non-test targets.")
