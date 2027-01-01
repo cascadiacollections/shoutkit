@@ -43,6 +43,18 @@ func `reads PLS entries only from the playlist section`() throws {
 }
 
 @Test
+func `detects the PLS section after a comment and another section`() throws {
+    let text = """
+    ; Station directory export
+    [metadata]
+    Title=Radio Example
+      [Playlist]
+    \u{00A0}File1=https://radio.example/live
+    """
+    #expect(try entries(text) == ["https://radio.example/live"])
+}
+
+@Test
 func `keeps supporting headerless PLS entries`() throws {
     #expect(try entries("File2=https://radio.example/backup\nFile1=https://radio.example/live") == [
         "https://radio.example/live",

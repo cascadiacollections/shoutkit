@@ -232,7 +232,8 @@ enum PlaylistParsers {
     }
 
     private static func sniffBody(_ body: PlaylistText) -> PlaylistFormat {
-        if hasPLSKeyLine(body) {
+        // A PLS header can follow comments or other INI sections.
+        if hasPLSKeyLine(body) || body.lines.contains(where: { isPLSHeader(in: body, $0) }) {
             return .pls
         }
         if nextASXAttributes(in: body, from: body.startIndex) != nil {
