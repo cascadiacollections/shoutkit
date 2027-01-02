@@ -45,6 +45,29 @@ mode = sys.argv[1]
 text = pathlib.Path(sys.argv[2]).read_text(encoding="utf-8")
 
 
+def skip_comment(src: str, start: int) -> int | None:
+    n = len(src)
+    if src.startswith("//", start):
+        i = start + 2
+        while i < n and src[i] != "\n":
+            i += 1
+        return i
+    if src.startswith("/*", start):
+        depth = 1
+        i = start + 2
+        while i < n and depth > 0:
+            if src.startswith("/*", i):
+                depth += 1
+                i += 2
+            elif src.startswith("*/", i):
+                depth -= 1
+                i += 2
+            else:
+                i += 1
+        return i
+    return None
+
+
 def skip_string(src: str, start: int) -> int | None:
     n = len(src)
     i = start
@@ -71,6 +94,10 @@ def skip_string(src: str, start: int) -> int | None:
                         nested = skip_string(src, i)
                         if nested is not None:
                             i = nested
+                            continue
+                        comment = skip_comment(src, i)
+                        if comment is not None:
+                            i = comment
                             continue
                         if src[i] == "(":
                             depth += 1
