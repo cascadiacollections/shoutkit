@@ -115,6 +115,39 @@ class CheckLicenseBoundaryTests(unittest.TestCase):
         result = run_check(self.packages)
         self.assertEqual(result.returncode, 0, msg=result.stderr)
 
+    def test_extended_string_local_package_path_is_caught(self) -> None:
+        for literal in ('#"../GplPkg"#', '##"../GplPkg"##'):
+            with self.subTest(literal=literal):
+                self.write_manifest(
+                    f"""
+                    let package = Package(
+                        dependencies: [
+                            .package(name: "GplPkg", path: {literal}),
+                        ]
+                    )
+                    """
+                )
+                result = run_check(self.packages)
+                self.assertEqual(result.returncode, 1, msg=result.stdout)
+                self.assertIn(
+                    "MIT package 'MitPkg' depends on GPL-3.0 package 'GplPkg'",
+                    result.stderr,
+                )
+
+    def test_commented_extended_string_local_package_path_is_ignored(self) -> None:
+        self.write_manifest(
+            """
+            // .package(path: #"../GplPkg"#)
+            /* .package(name: "GplPkg", path: ##"../GplPkg"##) */
+            let package = Package(
+                name: "MitPkg",
+                dependencies: []
+            )
+            """
+        )
+        result = run_check(self.packages)
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

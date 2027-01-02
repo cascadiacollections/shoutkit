@@ -155,9 +155,9 @@ while i < n:
                     arg_start = k + 1
                 k += 1
             for arg in args:
-                match = re.match(r'^\s*path\s*:\s*"([^"]+)"\s*$', arg)
+                match = re.match(r'^\s*path\s*:\s*(#*)"([^"\r\n]+)"\1\s*$', arg)
                 if match:
-                    print(match.group(1))
+                    print(match.group(2))
             i = k
             continue
     i += 1
