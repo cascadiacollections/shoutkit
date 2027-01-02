@@ -192,6 +192,49 @@ class CheckLicenseBoundaryTests(unittest.TestCase):
                 result = run_check(self.packages)
                 self.assertEqual(result.returncode, 1, msg=result.stdout)
 
+    def test_comments_in_string_interpolation_do_not_hide_violations(self) -> None:
+        cases = (
+            (
+                "block comment with paren and quote before local dep",
+                r'''name: "x-\(/* ) " */ "y")",''',
+                '.package(path: "../GplPkg"),',
+                "MIT package 'MitPkg' depends on GPL-3.0 package 'GplPkg'",
+            ),
+            (
+                "nested block comment with paren and quote before local dep",
+                r'''name: "x-\(/* outer /* ) */ " */ "y")",''',
+                '.package(path: "../GplPkg"),',
+                "MIT package 'MitPkg' depends on GPL-3.0 package 'GplPkg'",
+            ),
+            (
+                "line comment with paren and quote before local dep",
+                'name: """\n        x-\\( // ) """\n            "y"\n        )\n        """,',
+                '.package(path: "../GplPkg"),',
+                "MIT package 'MitPkg' depends on GPL-3.0 package 'GplPkg'",
+            ),
+            (
+                "block comment with paren and quote before Pow",
+                r'''name: "x-\(/* ) " */ "y")",''',
+                '.package(url: "https://github.com/EmergeTools/Pow.git", from: "1.0.0"),',
+                "depends on Pow",
+            ),
+        )
+        for label, name_line, dep_line, expected in cases:
+            with self.subTest(case=label):
+                self.write_manifest(
+                    f"""
+                    let package = Package(
+                        {name_line}
+                        dependencies: [
+                            {dep_line}
+                        ]
+                    )
+                    """
+                )
+                result = run_check(self.packages)
+                self.assertEqual(result.returncode, 1, msg=result.stdout)
+                self.assertIn(expected, result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
