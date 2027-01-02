@@ -57,6 +57,12 @@ struct DiagnosticLogRedactorTests {
         #expect(capped.hasSuffix("TAIL"))
         #expect(capped.hasPrefix("…"))
     }
+
+    @Test(arguments: [0, -1, Int.min])
+    func `non-positive log cap returns empty without trapping`(maxCharacters: Int) {
+        #expect(DiagnosticLogRedactor.capped("abc", maxCharacters: maxCharacters).isEmpty)
+        #expect(DiagnosticLogRedactor.capped("", maxCharacters: maxCharacters).isEmpty)
+    }
 }
 
 struct DiagnosticReportFormatterTests {
