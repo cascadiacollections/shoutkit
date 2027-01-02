@@ -162,13 +162,13 @@ struct ICYMetadataDemuxer {
     }
 
     /// The `'` that closes a quoted value: the first one at the end of the
-    /// block, or followed by `;` and then the end of the block or a `key=`.
-    /// Any other `'` is part of the value.
+    /// block, or followed by optional whitespace and `;` and then the end of
+    /// the block or a `key=`. Any other `'` is part of the value.
     private static func closingQuote(in text: Substring) -> Substring.Index? {
         var searchFrom = text.startIndex
         while let quote = text[searchFrom...].firstIndex(of: "'") {
-            let after = text[text.index(after: quote)...]
-            if after.allSatisfy(\.isWhitespace) {
+            let after = text[text.index(after: quote)...].drop { $0.isWhitespace }
+            if after.isEmpty {
                 return quote
             }
             if after.first == ";" {
