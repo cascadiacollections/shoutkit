@@ -35,13 +35,14 @@ is_mit() {
 violations=0
 checked=0
 
-extract_local_package_paths() {
-    python3 - "$1" <<'PY'
+scan_swift_manifest() {
+    python3 - "$1" "$2" <<'PY'
 import pathlib
 import re
 import sys
 
-text = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+mode = sys.argv[1]
+text = pathlib.Path(sys.argv[2]).read_text(encoding="utf-8")
 
 
 def skip_string(src: str, start: int) -> int | None:
@@ -121,6 +122,10 @@ while i < n:
     i += 1
 
 cleaned = "".join(out)
+if mode == "strip":
+    sys.stdout.write(cleaned)
+    sys.exit(0)
+
 i = 0
 n = len(cleaned)
 token = ".package"
@@ -197,7 +202,7 @@ while IFS= read -r manifest; do
             echo "       or by removing the dependency." >&2
             violations=$((violations + 1))
         fi
-    done < <(extract_local_package_paths "$manifest")
+    done < <(scan_swift_manifest paths "$manifest")
 done < <(find "$packages_dir" -name Package.swift -not -path '*/.build/*')
 
 if [ "$checked" -eq 0 ]; then
@@ -222,7 +227,7 @@ while IFS= read -r manifest; do
     pkg_dir=$(dirname "$manifest")
     pkg_name=$(basename "$pkg_dir")
     is_mit "$pkg_dir" || continue
-    if grep -v '^ *//' "$manifest" | grep -qi 'EmergeTools/Pow' \
+    if scan_swift_manifest strip "$manifest" | grep -qi 'EmergeTools/Pow' \
         || { [ -f "$pkg_dir/Package.resolved" ] && grep -qi '"pow"' "$pkg_dir/Package.resolved"; }; then
         echo "error: MIT package '$pkg_name' depends on Pow. Pow belongs in the GPL-3.0 feature packages." >&2
         pow_violations=$((pow_violations + 1))
@@ -248,7 +253,7 @@ while IFS= read -r manifest; do
     pkg_name=$(basename "$pkg_dir")
     is_mit "$pkg_dir" || continue
     resolved="$pkg_dir/Package.resolved"
-    if grep -v '^ *//' "$manifest" | grep -qiE 'krispuckett/SwiftUIShaders|twostraws/Vortex|exyte/PopupView' \
+    if scan_swift_manifest strip "$manifest" | grep -qiE 'krispuckett/SwiftUIShaders|twostraws/Vortex|exyte/PopupView' \
         || { [ -f "$resolved" ] && grep -qiE '"swiftuishaders"|"vortex"|"popupview"' "$resolved"; }; then
         echo "error: MIT package '$pkg_name' depends on SwiftUIShaders, Vortex, or PopupView." >&2
         echo "       Those libraries belong in the GPL-3.0 feature packages." >&2

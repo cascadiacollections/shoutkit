@@ -148,6 +148,50 @@ class CheckLicenseBoundaryTests(unittest.TestCase):
         result = run_check(self.packages)
         self.assertEqual(result.returncode, 0, msg=result.stderr)
 
+    def test_commented_banned_ui_dependencies_are_ignored(self) -> None:
+        cases = (
+            ("tab line comment pow", '\t// EmergeTools/Pow belongs in feature packages.\n'),
+            ("inline comment pow", "dependencies: [], // do not add EmergeTools/Pow\n"),
+            ("block comment pow", "/* EmergeTools/Pow is GPL-only here. */\n"),
+            ("tab line comment ui", "\t// krispuckett/SwiftUIShaders is excluded.\n"),
+            ("inline comment ui", "dependencies: [], // no twostraws/Vortex here\n"),
+            ("block comment ui", "/* outer /* nested */ exyte/PopupView is excluded */\n"),
+        )
+        for label, snippet in cases:
+            with self.subTest(case=label):
+                self.write_manifest(
+                    f"""
+                    let package = Package(
+                        name: "MitPkg",
+                        {snippet}
+                    )
+                    """
+                )
+                result = run_check(self.packages)
+                self.assertEqual(result.returncode, 0, msg=result.stderr)
+
+    def test_active_banned_ui_dependencies_are_still_caught(self) -> None:
+        for url in (
+            "https://github.com/EmergeTools/Pow.git",
+            "https://github.com/krispuckett/SwiftUIShaders.git",
+            "https://github.com/twostraws/Vortex.git",
+            "https://github.com/exyte/PopupView.git",
+        ):
+            with self.subTest(url=url):
+                self.write_manifest(
+                    f"""
+                    /* comment */
+                    let package = Package(
+                        name: "MitPkg",
+                        dependencies: [
+                            .package(url: "{url}", from: "1.0.0"),
+                        ]
+                    )
+                    """
+                )
+                result = run_check(self.packages)
+                self.assertEqual(result.returncode, 1, msg=result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
